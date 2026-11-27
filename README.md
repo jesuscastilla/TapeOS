@@ -1,25 +1,27 @@
-﻿<div align="center">
+<div align="center">
 
-<img src="tools/assets/diplotech-logo.png" alt="DiploTech" width="180" />
+<img src="docs/assets/diplotech-logo.png" alt="DiploTech" width="180" />
 
 # TapeOS
-### Çîttema operatibo baçao en XromiumÔ, con identidá andalûh y ôççión de îttalaçión çin çerbiçiô de terçerô.(Ediçiôn Moderna & Legacy EFI)
-**Detêtta tu hardware, dehkarga la ûrtima berçiôn ofiçiâh de ChromeOS, aplika parcheh retro y la graba dirêttamente en tu pendraîh.**
+
+### Android de êccritorio en tu PC, con identidá andaluça
+
+**Dôh ediçionê: TapeOS Free (Android-x86, çin Google) y TapeOS (Aluminium OS / GoogleBook OS, con Google).**
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPL_v3-blue.svg)](LICENSE)
-[![Platform: Windows / Linux](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-brightgreen.svg)]()
-[![Hardware: Modern & Legacy](https://img.shields.io/badge/Hardware-Modern%20%26%20Legacy%20EFI-orange.svg)]()
-[![Google CDN: Realtime API](https://img.shields.io/badge/ChromeOS-Chromium%20Dash%20API-informational.svg)]()
-[![GitHub Issues](https://img.shields.io/github/issues/jesuscastilla/TapeOS?color=red)](../../issues)
+[![Base: Android-x86](https://img.shields.io/badge/Free-Android--x86-brightgreen.svg)]()
+[![Base: Aluminium OS](https://img.shields.io/badge/Est%C3%A1ndar-Aluminium%20OS-informational.svg)]()
+[![Estado: v2.0.0-dev](https://img.shields.io/badge/Estado-v2.0.0--dev-orange.svg)]()
 
-[Biçiôn Henerâh](#-biçiôn-henerâh) •
-[Piplîne Âttomatiçao](#-piplîne-âttomatiçao-en-1-klik) •
-[Çoporte pa Hardware Legacy](#-chromeos-âttualiçao-en-ekîpô-antiguô) •
-[Îttaladôh Windows](#-îttaladôh-întêratibo-pa-windows) •
-[Arkîtêttûra de Parcheh](#-arkîtêttûra-de-parcheh) •
-[Êttrûttûra](#-êttrûttûra-der-proyêtto)
-
----
+[Êttao](#êttao-der-proyêtto) •
+[Biçión Henerâh](#biçión-henerâh) •
+[Lâ dôh ediçionê](#lâ-dôh-ediçionê) •
+[Arquitêttura](#arquitêttura) •
+[Îttaladôh Windows](#îttaladôh-windows) •
+[Requiçitô](#requiçitô) •
+[Êttao y roâmmâh](#êttao-y-roâmmâh) •
+[Êttrûttura](#êttrûttura-der-repoçitorio) •
+[Créditô y liçençiâ](#créditô-y-liçençiâ)
 
 </div>
 
@@ -27,139 +29,181 @@
 
 ---
 
-## Un Çîttema Operatibo Propio, Kreao en Andalûçia
+## Êttao der proyêtto
 
-**TapeOS** êh un **çîttema operatibo propio** naçío en Andalûçia, publikao komo **çoftware libre** (GPLv3). Çe baça en la teknolohía de **ChromeOS** y **ChromiumOS**, kon una diferençia fundamentâh: la berçiôn **çîn Googlêh Play êh 100% libre** (çîn çerbiçiô de Google), mientrâ ke la berçiôn kompleta permite îttalâh lâ **Googlêh Play** çi er uçuario lo elihe.
-
-Tô lô komponentêh propiô de TapeOS (îttaladôh, parcheh, initramfs y erramientâ) çon **çoftware libre** baho GPLv3; lô komponentêh de Google Çtore çon **ôççionalêh** y çolo çe añaden kuando tú lo pîêh.
-
----
-
-## Biçiôn Henerâh
-
-**TapeOS** êh un framework propio de arrankê konçebío pa çûperâh lâ limitaçionêh îttórikâ de îttalaçiôn y kompatibilidá de ChromeOS en PC.
-
-Permite îttalâh una **berçiôn ofiçiâh y kompletamente âttualiçá de ChromeOS** (v120–v149+, kon **Google Play Çtore**, nabegaçiôn wê moderna y çoporte de kontenedorêh) en **ordenadorêh antiguô ke kuenten kon EFI**, açí komo en PC y portátilêh de ûrtima heneraçiôn.
-
-### ¿Ké âçe úniko a TapeOS?
-En lâ erramientâ tradiçionalêh, er uçuario debía îttalâh WSL2, manehâh manûmente komandô de konçola Linux (`pv`, `cgpt`, `tar`, `unzip`), bûhkâh y dehkargâh a mano imâhenêh binariâ hîgantêh de çitiô wê êtternô, konfigurâh kargadorêh de terçerô y çufrîh kuelgêh u pantayâ en negro en PC anteriôh a 2018.
-
-**TapeOS âttomatiça er 100% de êtte proçeço de prinçipio a fîn dêhde Windows:**
-1. **Ehkanea tu hardware**: CPU, GPU, modo de firmware (UEFI x64 u UEFI 32-bit `ia32`) y BitLocker.
-2. **Elihe la imâhen ideâh**: Konhûtta la API ofiçiâh de Google (Chromium Dash) y çelehçiona la berçiôn mâh moderna y êttable pa tu arkîtêttûra.
-3. **Dehkarga automátika**: Dehkarga la imâhen ofiçiâh de Google dirêttamente kon barra de progreço.
-4. **Aplika lô parcheh de kompatibilidá**: Îyêtta kargadorêh EFI retro, emulaçiôn TPM 2.0 po çoftware (`swtpm`), parcheh de GPU pa Freon/Mesa y audio ALSA UCM.
-5. **Graba dirêtto en tu Pendraîh USB**: Flâhea er pendraîh çêttôh a çêttôh kon detêççiôn de çeguridá (protehiendo dîkkô îttênô y unidáêh der çîttema).
+> **TapeOS v2.0.0-dev — recôttrûççión en curço (27-11-2026).** Er proyêtto cambia de baçe:
+> abandona ChromeOS/ChromiumOS y çe recôttruye çobre **Android**. Êtte README dêkribe la
+> arkîtêttura ôhhetibo de la v2; er îttaladôh y er framework çe êttán reêkkribiendo.
 
 ---
 
-## Pipeline Automatizado en 1 Clic
+## Biçión Henerâh
+
+**TapeOS** êh un çîttema operatibo propio naçío en Andaluçía, publicao como çôttware libre (GPLv3).
+Convierte ordenadorê x86_64 en equipô **Android de êccritorio** — êccritorio con bentanâ, murtitarea
+y aplicaçionê Android — en dôh ediçionê, çegún la relaçión con Google que quierâ:
+
+- **TapeOS Free**: baçe **Android-x86** (AOSP pa x86, Apache 2.0). Çin Google: cuenta locâh,
+  Aurora Store, F-Droid y âpps APK.
+- **TapeOS** (Êttándâ): baçe **Aluminium OS / GoogleBook OS**, er çîttema de êccritorio Android de
+  Google, con Google Play, Gemini y çû çerbiçiô.
+
+Tôh lô componentê propiô de TapeOS (îttaladôh, framework de arranque, parxê y erramientâ) çon
+çôttware libre baho GPLv3. Lô componentê de Google çon propietariô de Google y **çolo çe dêccargan de
+çû fuentê ofiçialê; TapeOS no lô redîttribuye ni êttá afiliao a Google**.
+
+---
+## Lâ dôh ediçionê
+
+| | **TapeOS Free** | **TapeOS** (Êttándâ) |
+|---|---|---|
+| Baçe | [Android-x86](https://www.android-x86.org/) — Android Open Source Project portao a x86 (Apache 2.0) | Aluminium OS / GoogleBook OS — build de êccritorio Android de Google (`lapis`) |
+| Google | Ninguno: cuenta locâh en er primêh arranque | Google Play, Gemini y çerbiçiô de Google |
+| Tiendâ de âpps | Aurora Store, F-Droid y APK | Google Play Store |
+| Liçençia de la baçe | 100 % çôttware libre | Componentê propietariô de Google |
+| Dêccarga de la baçe | ISO ofiçiâh de android-x86.org / OSDN | Imahen de recuperaçión pública de Google (dl.google.com) |
+| Público ôhhetibo | Equipô rêccatáô, çoberanía dihitâh, çero cuentâ | Portátilê y PC modênnô, çuçeçôh de ChromeOS |
+| Âttualiçaçionê | Releaçê de Android-x86 + Framework TapeOS | Nuebâ buildê de Google + Framework TapeOS |
+
+Ambâ ediçionê comparten er mîmmo îttaladôh de Windows, la mîmma detêççión automática de hardware y er
+mîmmo modelo de dîttribuçión **Late-Binding**: TapeOS çolo dîttribuye çu framework lihero (~150-200 MB);
+la baçe çe dêccarga limpia de çu fuente ofiçiâh y nunca çe aloha ni çe redîttribuye.
+
+---
+
+## Arquitêttura
 
 ```text
   [ 1. Detección ] [ 2. Selección ] [ 3. Descarga ] [ 4. Parcheo ] [ 5. Grabación ]
-   CPU / GPU / EFI      API Google CDN       Progreso en vivo     Legacy EFI/TPM      Pendrive USB listo
-   (Intel/AMD/ia32)     (Última versión)     (dl.google.com)       (Freon / Mesa)      (Sector a sector)
+   CPU / GPU / EFI      Edición        Base oficial      Framework TapeOS    USB o .img listo
+   (Intel/AMD)          (Free/Est.)    (sin modificar)   (GRUB+kernel+init)  (sector a sector)
 ```
 
+1. El îttaladôh detêtta el hardware: CPU, GPU, firmware (UEFI x64 / ia32 / BIOS legacy) y BitLocker.
+2. Elihe la ediçión (Free o Êttándâ) y la imahen baçe corrêppondiente.
+3. Dêccarga la baçe limpia de çu fuente ofiçiâh (ISO de Android-x86 o recovery de Google).
+4. Inyêtta el **Framework TapeOS**: GRUB propio, kernel, initramfs y parxê por hardware, âttibáô en
+   tiempo de arranque mediante `options=` en `grub.cfg`, çin modificâh la baçe.
+5. Graba er pendribe çêttôh a çêttôh o henera un arxibo `.img`.
+
+### Cadena de arranque
+
+```text
+TapeOS Free (Android-x86)
+  UEFI/BIOS  →  GRUB TapeOS  →  kernel Android-x86  →  initramfs TapeOS  →  Android sin Google
+
+TapeOS Estándar (Aluminium OS)
+  UEFI x64   →  GRUB TapeOS  →  kernel propio  →  stage0 (initramfs)  →  Android de Google
+```
+
+Nota çobre la ediçión êttándâ: lâ buildê de êccritorio de Google uçan îttrûççionê de CPU reçientê
+(GFNI, AVX-VNNI, SHA-NI, VAES, VPCLMULQDQ, AVX-IFMA) que muxô portátilê no tienen. Er kernel der
+Framework TapeOS lâ **emula por çôttware** en er hêttôh de îttrûççionê imbálidâ y aplica lô parxê
+binariô mínimô neçeçariô, por lo que también arranca en portátilê anteriorê a 2021 (mâh lento que
+en hardware con çoporte natibo). Lô CPU çin AVX2 no pueden arrancâh la baçe de Google. Detayê:
+[`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
+
 ---
 
-## ChromeOS Âttualiçao en Ekîpô Antiguô
+## Îttaladôh Windows
 
-Muchos ordenadores fabricados entre 2011 y 2018 cuentan con firmware **EFI** pero quedan fuera de soporte por los siguientes motivos que **TapeOS resuelve**:
-
-| Reto en Hardware Antiguo | Causa en ChromeOS Moderno | Solución TapeOS |
-|---|---|---|
-| **Pantaya en negro al iniçiâh** | Drîber de Mesa modernô (`iris`) îmkompatiblêh kon Intel HD 2000–4400. | Îyeççiôn de flag `INTEL_DEBUG=noccs`, forçao de drîber `crocus` y OpenGL fallback. |
-| **PC kon GPU dediká (NVIDIA/AMD)** | Er êttâk gráfiko de ChromeOS no uça er drîber propietario de NVIDIA y puee kolgâhçe kon dGPU. | Ôççiôn `dgpu` automátika: NVIDIA çe çûppende y renderiça la iGPU; AMD renderiça kon er drîber abierto `amdgpu`. |
-| **Errôh en iniçio de çeçiôn / Kuentâ** | ChromeOS êçîhe hardware TPM 2.0 îneççîtente en plakâ antiguâ. | Emulaçiôn en çegundo plano kon `swtpm` (TPM 2.0 bîttuâh) en er initramfs. |
-| **Tableth Atom no arrankan (Bay/Cherry Trail)** | Firmware UEFI de 32 bit (`ia32`) en CPU de 64 bit (êh. Z3735F). | Inkluçiôn der bootloader duâh `bootia32.efi` y `bootx64.efi`. |
-| **Lentitû u konhelamiento (2-4 GB RAM)** | Er çûçîttema ARCVM (Android en VM) debora la memoria RAM. | Açînaçiôn preferente de rekûperaçiôn ARC++ (`rammus`) y kompreçiôn `zram` ar 150%. |
-| **Çîn audio en netbook êkonómikô** | Dippoçitivô kon kódek Intel SST u Realtek ES8316 / RT5640 çîn konfigurâh. | Mapâ de çonío ALSA UCM îyêttáô en er arrankê. |
-
----
-
-## Îttaladôh Întêratibo pa Windows
-
-Er îttaladôh çe enkuentra en `installer/windows/` y puee ehekutâhçe mediante interfaç gráfika u konçola:
+El îttaladôh çe recôttruye çobre er îttaladôh de la v1: er detêttôh de hardware y er flaçêh USB çe
+reutiliçan; lô módulô atáô a ChromeOS çe reêccriben pa lâ nuebâ baçê.
 
 ```text
 installer/windows/
- Run-Installer.cmd            # Lançadôh rápido kon elebaçiôn automátika de permiçô
- TapeOS-Installer.ps1         # Interfaç Gráfika întêratiba kompleta (GUI Windows Forms)
- TapeOS-CLI.ps1               # Açîtente întêratibo po konçola (TUI)
- modules/
- HardwareDetector.psm1    # Detêççiôn de CPU, GPU, UEFI x64 / ia32 y BitLocker
- RecoveryDownloader.psm1  # Kliente Chromium Dash API y dehkargadôh ofiçiâh de Google
- ImagePatcher.psm1        # Motôh de êttraççiôn y parcheo de imâhenêh ChromeOS
- UsbFlasher.psm1          # Grabâh dirêtto a pendraîh USB kon proteççiôn de dîkkô
- RecoveryCatalog.psm1     # Baçe de datô de kompatibilidá y perfîh de hardware
- DiskManager.psm1         # Utiliáêh de dîkko y dehkompreçiôn
- BootManager.psm1         # Heneradôh de konfiguraçionêh de arrankê y GRUB
+  TapeOS-Installer.ps1      # GUI interactiva (Windows Forms)
+  TapeOS-CLI.ps1            # asistente por consola (TUI)
+  modules/
+    HardwareDetector.psm1   # CPU, GPU, firmware, TPM, BitLocker (reutilizado)
+    BaseDownloader.psm1     # descarga de la base (Android-x86 / recovery de Google)
+    ImagePatcher.psm1       # inyección del Framework TapeOS en la base
+    UsbFlasher.psm1         # grabador sector a sector con protección de discos
+    BootManager.psm1        # GRUB y configuración de arranque
 ```
 
-### Îttrûççionêh de uço rápido:
-1. Konêtta un pendraîh USB de **ar menô 16 GB**.
-2. Âtte doble klik en er ehekutable **`TapeOS-Installer.exe`** (dehkargao de la çeççiôn Releases) u, çi uçâ er ZIP, en **`installer\windows\Run-Installer.cmd`**.
-3. Er îttaladôh detêttará tu PC (CPU, GPU, WiFi, Bluetooth, audio y tâttîh) y çelehçionará er rekûperaçiôn y lô parcheh de hardware adekuáô.
-4. Elihe çi kierêh **Googlêh Play (Çtore + Android)** u **çîn Googlêh Play kon apph APK (Aurora Çtore)**.
-5. Elihe er modo: **Live-USB** (grabâh en pendraîh) u **Îttaladôh** (kreâh er medio de îttalaçiôn `.img` çîn grabâh).
-6. Âtte klik en **` Dehkargâh, Parcheâh y Kreâh (1-Klik)`**.
-7. ¡Lîtta! Ar terminâh, reiníçia tu PC y arranka dêhde er pendraîh (têkla F12, F11 u Eç çegún tu plaka baçe).
+Fluho ôhhetibo: elehîh ediçión → elehîh modo (**Live-USB** o **creâh `.img`**) → 1 clîh (detêttâh,
+dêccargâh, parxeâh, grabâh). Gía completa: [`docs/INSTALACION_WINDOWS.md`](docs/INSTALACION_WINDOWS.md).
+
+> El îttaladôh de la v2 êttá en recôttrûççión; êtta êh la êttrûttura ôhhetibo.
+
+---
+## Requiçitô
+
+| | **TapeOS Free** | **TapeOS** (Êttándâ) |
+|---|---|---|
+| CPU | x86_64 (Intel/AMD) | x86_64 con **AVX2** (lô CPU çin AVX2 no arrancan la baçe de Google) |
+| Firmware | UEFI x64 o BIOS legacy | UEFI x64 |
+| RAM | 2 GB mínimo, 4 GB recomendao | 4 GB mínimo, 8 GB recomendao |
+| Dîcco | USB de 8 GB o dîcco de 16 GB | USB de 16 GB o dîcco de 32 GB |
+| Gráfica | Intel/AMD/NVIDIA bía Mesa (KMS) | Intel (i915/xe); AMD êpperimentâh |
+| Secure Boot | Deçâttibao | Deçâttibao |
+| BitLocker / Fast Startup | Deçâttibáô çi çe îttala hunto a Windows | Deçâttibáô çi çe îttala hunto a Windows |
+
+La matrîh completa de compatibilidá, con lo ya berificao y lo pendiente de pruebâ, êttá en
+[`docs/COMPATIBILIDAD.md`](docs/COMPATIBILIDAD.md). Aún no ay equipô berificáô con lâ nuebâ baçê.
 
 ---
 
-## Matrî de Codenamê Ofiçiâlê Çoportáô
+## Êttao y roâmmâh
 
-| Heneraçiôn de Proçeçadôh | Codename Ofiçiâh | Milestone Google | Kernel TapeOS | Tipo de Ekîpo |
-|---|---|---|---|---|
-| **Intel Core 14ª Hên / Ultra** | `brya` / `kanix` | **M156+** (Ûrtimo) | `kernel-6.6` | Moderno (Meteor Lake) |
-| **Intel Core 11ª - 13ª Hên** | `volteer` / `voxel` | **M156+** (Ûrtimo) | `kernel-6.1` | Moderno (Tiger / Alder Lake) |
-| **Intel Core 10ª Hên** | `hatch` / `jinlon` | **M156+** (Ûrtimo) | `kernel-6.1` | Moderno (Comet Lake) |
-| **Intel Core 4ª - 9ª Hên** | `rammus` | **M149** (Êttable) | `kernel-5.10` | Legacy (Haswell a Coffee Lake) |
-| **Intel Core 2ª - 3ª Hên** | `samus` / `rammus` | **M149** (Parxeao) | `kernel-legacy-5.4` | Retro (Sandy / Ivy Bridge) |
-| **Intel Atom Bay / Cherry Trail** | `cyan` / `rammus` | **M149** (Parxeao) | `kernel-legacy-4.19` | Retro (UEFI 32-bit / Tableth) |
-| **AMD Ryzen (Zen / Zen+ / Zen 2-4)**| `zork` / `gumboz` | **M156+** (Ûrtimo) | `kernel-6.1` | Moderno (Radeon Vega/RDNA) |
-| **AMD Legacy APU (A4-A10 / Stoney)**| `grunt` | **M149** (Êttable) | `kernel-legacy-5.4` | Retro (Radeon kláçika) |
+| Componente | Êttao |
+|---|---|
+| Documentaçión v2 (README, arquitêttura, îttalaçión, compatibilidá) | Exo |
+| Baçe Free (Android-x86) | Integraçión en curço |
+| Baçe êttándâ (Aluminium OS / GoogleBook OS) | Integraçión en curço |
+| Framework (kernel, initramfs, parxê) | En recôttrûççión |
+| Îttaladôh Windows (GUI/CLI/EXE) | En recôttrûççión |
+| Imáhenê de prueba | Ninguna berificá todabía |
 
----
-
-## Deçarroyo en er Repoçitorio
-
-Çi bâ a trabahâh en êtte proyêtto kon **VS Code** u kualkiêh IDE:
-
-- **Tareâ prekonfigurâh** en `.vscode/tasks.json`:
-  - `Ctrl + Shift + P` -> **Tasks: Run Task** -> `TapeOS: Launch Windows Installer (GUI)` pa probâh la interfaç.
-  - `TapeOS: Run Hardware Detection` pa berifikâh er diagnóttiko de tu mákina.
-- **Fûentê âttream**: La karpeta de referençia ténnika lokâh (materiâh dehkargao de terçerô) êttá êkkluía der repoçitorio y no çe publika.
-- **Framework**: er build der framework de arrankê (kernel + initramfs + ROOTC) êttá en `core/build/` (bé çu README).
+- [ ] Framework Free: kernel Android-x86 + initramfs + parxê de hardware.
+- [ ] Framework êttándâ: kernel con emulaçión ISA + stage0 + parxê de libreríâ.
+- [ ] Îttaladôh Windows adâttao a lâ dôh baçê.
+- [ ] Matrîh de compatibilidá berificá en hardware reâh.
+- [ ] Identidá andaluça en er çîttema (bandera, fondô, erramientâ de biembenida).
 
 ---
 
-## Orígenêh y Kréditô
+## Êttrûttura der repoçitorio
 
-TapeOS naçe der proyêtto **[Brunch](https://github.com/sebanc/brunch)** de **Sébastien Ancora (Sebanc)**, a kién damô lô kréditô po çu trabaho pionero en yebâh ChromeOS a PC x86_64. Nûêttro framework uça çu arkîtêttûra de partiçionêh (ROOTC), er initramfs kon `swtpm` y çu êkkema de ôççionêh, âttualiá y êttendío.
+```text
+TapeOS/
+  docs/                      # arquitectura, instalación y compatibilidad
+    assets/                  # imágenes de la documentación
+  tools/
+    epa-translate.py         # generador de textos en andalûh (EPA)
+  README.md                  # andalûh (EPA)
+  README.es.md               # español
+  CHANGELOG.md
+  CONTEXT.md                 # contexto local del proyecto (no se publica)
+  REGLAS.md                  # reglas permanentes (no se publica)
+  LICENSE                    # GPLv3
+```
 
-**¿Po ké TapeOS?** "Tape" êh er lêkçema de *tapâh*, argo mu andalûh, y "OS" de *Operating System*: un guiño a ke Brunch era un tipo de komía y ahora êh Tapêh. La identidá andalûça êh parte der proyêtto.
-
-**Difenrençiâ kon Brunch:**
-- **Çoftware libre**: la berçiôn çîn Googlêh Play de TapeOS êh 100% libre; Brunch êttá enfokao a lâ imâhenêh kon Google.
-- **Rebîtâliçaçiôn de hardware antiguo**: ênfaçî êppeçiâh en ekîpô legacy (UEFI 32-bit, GPU retro, çîn TPM) pa ke çigan çîrbiendo.
-- **Lûtta kontra er dehperdiçio teknolóhiko**: kada ekîpo rehkâtao êh meno xatarra êlektrónika.
-
-**Kreditô de traduççiôn**: lâ traduççionêh a andalûh (EPA) çe apoyan en **[andaluh-py](https://github.com/andalugeeks/andaluh-py)** de **AndaluGeeks** (biblioteka libre de tranlîtteraçiôn êppanyôh → andalûh, propûêtta EPA).
+`installer/` y `framework/` çe añadirán a medida que çe recôttruya er código (bêh roâmmâh).
 
 ---
 
-## Si TODO / Próççimô Paçô
+## Créditô y liçençiâ
 
-- [ ] **Mâh identidá andalûça en er çîttema**: bandera, pîttâ y erramientâ de bîenbenía; çonidô, fondo de pantaya y tema andalûh en ChromeOS; çelebraçionêh (Día de Andalûçia, Feriâ) y guiñô a la kûttûra (tapâh, flamenko, kaí).
-- [ ] **Dokumentaçiôn de âttualiçaçionêh**: añadîh un dokumento (`docs/UPDATES.md`) kon tô lâ poçibilidáêh de âttualiçaçiôn (kanal êttable/beta/dev, AUE, kernel legacy vs moderno, parcheh).
-- [ ] **Eliminâh referençiâ a Google dentro der çîttema**: êppeçiâmente en la berçiôn çîn Googlêh Play (çerbiçiô, kuentâ, çînkronîçaçiôn, pantayâ y menúh), manteniendo çolo lo neçeçario pa er funçionamiento de ChromeOS.
-- [ ] **Intentâh îttalâh en equipô no EFI con BIÔ lecâyy** creando una berçión "bintahe" que también permita âççedêh a úrtimâ berçionê der çîttema y a aplicaçionê de Androîh.
-- [ ] **Añadîh modo "Legâ BIÔ"** aunque çe tenga que uçâh una berçión reduçida y una berçión de Androîh antigua.
+- **Android-x86**: proyêtto de [Chih-Wei Huang y la comunidá](https://www.android-x86.org/) que porta
+  AOSP a x86 (Apache 2.0). TapeOS Free uça çû releaçê como baçe; la atribuçión êh obligatoria por la
+  liçençia Apache 2.0.
+- **AOSP**: Android Open Source Project (Apache 2.0 / GPLv2).
+- **Aluminium OS / GoogleBook OS**: er çîttema de êccritorio Android de Google. TapeOS êh un proyêtto
+  independiente, **no afiliao a ni rêppardao por Google**. TapeOS no redîttribuye lâ imáhenê de
+  Google: el îttaladôh lâ dêccarga de lô çerbidorê ofiçialê y a eyâ aplican lô términô de Google.
+- **Mesa / Linux**: drivers gráficô y kernel (MIT/GPLv2).
+- **AndaluGeeks / [andaluh-py](https://github.com/andalugeeks/andaluh-py)**: trâl-literaçión
+  êppañôh → andalûh (EPA) uçá en êtta documentaçión.
+- **DiploTech**: marca perçonâh de Jesús Castilla, autora der proyêtto TapeOS.
 
 ---
 
 ## Liçençia
 
-TapeOS çe dîttribuye baho la liçençia **GNU GPLv3**. Komponentêh deribáô de ChromiumOS u der kernel de Linux mantienen çû liçençiâ orihinâlêh rêppêttibâ (BSD / GPLv2).
+TapeOS (código propio: îttaladôh, framework, parxê y documentaçión) çe dîttribuye baho **GNU GPLv3**.
+Cá çîttema baçe conçerba çu liçençia orihinâh: Apache 2.0 pa Android-x86/AOSP; lô componentê de
+Google êttán çuhetô a lô términô de Google.
+
+

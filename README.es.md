@@ -1,25 +1,27 @@
-﻿<div align="center">
+<div align="center">
 
-<img src="tools/assets/diplotech-logo.png" alt="DiploTech" width="180" />
+<img src="docs/assets/diplotech-logo.png" alt="DiploTech" width="180" />
 
 # TapeOS
-### Sistema operativo basado en ChromiumOS, con identidad andaluz y opción de instalación sin servicios de terceros (Google).
-**Detecta tu hardware, descarga la última versión, aplica parches retro y la graba directamente en tu pendrive.**
+
+### Android de escritorio en tu PC, con identidad andaluza
+
+**Dos ediciones: TapeOS Free (Android-x86, sin Google) y TapeOS (Aluminium OS / GoogleBook OS, con Google).**
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPL_v3-blue.svg)](LICENSE)
-[![Platform: Windows / Linux](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-brightgreen.svg)]()
-[![Hardware: Modern & Legacy](https://img.shields.io/badge/Hardware-Modern%20%26%20Legacy%20EFI-orange.svg)]()
-[![Google CDN: Realtime API](https://img.shields.io/badge/ChromeOS-Chromium%20Dash%20API-informational.svg)]()
-[![GitHub Issues](https://img.shields.io/github/issues/jesuscastilla/TapeOS?color=red)](../../issues)
+[![Base: Android-x86](https://img.shields.io/badge/Free-Android--x86-brightgreen.svg)]()
+[![Base: Aluminium OS](https://img.shields.io/badge/Est%C3%A1ndar-Aluminium%20OS-informational.svg)]()
+[![Estado: v2.0.0-dev](https://img.shields.io/badge/Estado-v2.0.0--dev-orange.svg)]()
 
-[Visión General](#-visión-general) •
-[Pipeline Automatizado](#-pipeline-automatizado-en-1-clic) •
-[Soporte para Hardware Legacy](#-chromeos-actualizado-en-equipos-antiguos) •
-[Instalador Windows](#-instalador-interactivo-para-windows) •
-[Arquitectura de Parches](#-arquitectura-de-parches) •
-[Estructura](#-estructura-del-proyecto)
-
----
+[Estado](#estado-del-proyecto) •
+[Visión General](#visión-general) •
+[Las dos ediciones](#las-dos-ediciones) •
+[Arquitectura](#arquitectura) •
+[Instalador Windows](#instalador-windows) •
+[Requisitos](#requisitos) •
+[Estado y roadmap](#estado-y-roadmap) •
+[Estructura](#estructura-del-repositorio) •
+[Créditos y licencias](#créditos-y-licencias)
 
 </div>
 
@@ -27,136 +29,181 @@
 
 ---
 
-## Un Sistema Operativo Propio, Creado en Andalucía
+## Estado del proyecto
 
-**TapeOS** es un **sistema operativo propio** nacido en Andalucía, publicado como **software libre** (GPLv3). Se basa en la tecnología de **ChromeOS** y **ChromiumOS**, con una diferencia fundamental: la versión **sin Google Play es 100% libre** (sin servicios de Google), mientras que la versión completa permite instalar las **Google Apps** si el usuario lo elige.
-
-Todos los componentes propios de TapeOS (instalador, parches, initramfs y herramientas) son **software libre** bajo GPLv3; los componentes de Google Store son **opcionales** y solo se añaden cuando tú lo pides.
+> **TapeOS v2.0.0-dev — reconstrucción en curso (27-11-2026).** El proyecto cambia de base:
+> abandona ChromeOS/ChromiumOS y se reconstruye sobre **Android**. Este README describe la
+> arquitectura objetivo de la v2; el instalador y el framework se están reescribiendo.
 
 ---
 
 ## Visión General
 
-**TapeOS** es un framework propio de arranque concebido para superar las limitaciones históricas de instalación y compatibilidad de ChromeOS en PCs.
+**TapeOS** es un sistema operativo propio nacido en Andalucía, publicado como software libre (GPLv3).
+Convierte ordenadores x86_64 en equipos **Android de escritorio** — escritorio con ventanas, multitarea
+y aplicaciones Android — en dos ediciones, según la relación con Google que quieras:
 
-Permite instalar una **versión oficial y completamente actualizada de ChromeOS** (v120–v149+, con **Google Play Store**, navegación web moderna y soporte de contenedores) en **ordenadores antiguos que cuenten con EFI**, así como en PCs y portátiles de última generación.
+- **TapeOS Free**: base **Android-x86** (AOSP para x86, Apache 2.0). Sin Google: cuenta local,
+  Aurora Store, F-Droid y apps APK.
+- **TapeOS** (Estándar): base **Aluminium OS / GoogleBook OS**, el sistema de escritorio Android de
+  Google, con Google Play, Gemini y sus servicios.
 
-### ¿Qué hace único a TapeOS?
-En las herramientas tradicionales, el usuario debía instalar WSL2, manejar manualmente comandos de consola Linux (`pv`, `cgpt`, `tar`, `unzip`), buscar y descargar a mano imágenes binarias gigantescas de sitios web externos, configurar cargadores de terceros y sufrir cuelgues o pantallas en negro en PCs anteriores a 2018.
+Todos los componentes propios de TapeOS (instalador, framework de arranque, parches y herramientas) son
+software libre bajo GPLv3. Los componentes de Google son propietarios de Google y **solo se descargan de
+sus fuentes oficiales; TapeOS no los redistribuye ni está afiliado a Google**.
 
-**TapeOS automatiza el 100% de este proceso de principio a fin desde Windows:**
-1. **Escanea tu hardware**: CPU, GPU, modo de firmware (UEFI x64 o UEFI 32-bit `ia32`) y BitLocker.
-2. **Elige la imagen ideal**: Consulta la API oficial de Google (Chromium Dash) y selecciona la versión más moderna y estable para tu arquitectura.
-3. **Descarga automática**: Descarga la imagen oficial de Google directamente con barra de progreso.
-4. **Aplica los parches de compatibilidad**: Inyecta cargadores EFI retro, emulación TPM 2.0 por software (`swtpm`), parches de GPU para Freon/Mesa y audio ALSA UCM.
-5. **Graba directo en tu Pendrive USB**: Flashea el pendrive sector a sector con detección de seguridad (protegiendo discos internos y unidades del sistema).
+---
+## Las dos ediciones
+
+| | **TapeOS Free** | **TapeOS** (Estándar) |
+|---|---|---|
+| Base | [Android-x86](https://www.android-x86.org/) — Android Open Source Project portado a x86 (Apache 2.0) | Aluminium OS / GoogleBook OS — build de escritorio Android de Google (`lapis`) |
+| Google | Ninguno: cuenta local en el primer arranque | Google Play, Gemini y servicios de Google |
+| Tiendas de apps | Aurora Store, F-Droid y APK | Google Play Store |
+| Licencia de la base | 100 % software libre | Componentes propietarios de Google |
+| Descarga de la base | ISO oficial de android-x86.org / OSDN | Imagen de recuperación pública de Google (dl.google.com) |
+| Público objetivo | Equipos rescatados, soberanía digital, cero cuentas | Portátiles y PC modernos, sucesor de ChromeOS |
+| Actualizaciones | Releases de Android-x86 + Framework TapeOS | Nuevas builds de Google + Framework TapeOS |
+
+Ambas ediciones comparten el mismo instalador de Windows, la misma detección automática de hardware y el
+mismo modelo de distribución **Late-Binding**: TapeOS solo distribuye su framework ligero (~150-200 MB);
+la base se descarga limpia de su fuente oficial y nunca se aloja ni se redistribuye.
 
 ---
 
-## Pipeline Automatizado en 1 Clic
+## Arquitectura
 
 ```text
   [ 1. Detección ] [ 2. Selección ] [ 3. Descarga ] [ 4. Parcheo ] [ 5. Grabación ]
-    CPU / GPU / EFI      API Google CDN       Progreso en vivo     Legacy EFI/TPM      Pendrive USB listo
-    (Intel/AMD/ia32)     (Última versión)     (dl.google.com)       (Freon / Mesa)      (Sector a sector)
+   CPU / GPU / EFI      Edición        Base oficial      Framework TapeOS    USB o .img listo
+   (Intel/AMD)          (Free/Est.)    (sin modificar)   (GRUB+kernel+init)  (sector a sector)
 ```
 
+1. El instalador detecta el hardware: CPU, GPU, firmware (UEFI x64 / ia32 / BIOS legacy) y BitLocker.
+2. Elige la edición (Free o Estándar) y la imagen base correspondiente.
+3. Descarga la base limpia de su fuente oficial (ISO de Android-x86 o recovery de Google).
+4. Inyecta el **Framework TapeOS**: GRUB propio, kernel, initramfs y parches por hardware, activados en
+   tiempo de arranque mediante `options=` en `grub.cfg`, sin modificar la base.
+5. Graba el pendrive sector a sector o genera un archivo `.img`.
+
+### Cadena de arranque
+
+```text
+TapeOS Free (Android-x86)
+  UEFI/BIOS  →  GRUB TapeOS  →  kernel Android-x86  →  initramfs TapeOS  →  Android sin Google
+
+TapeOS Estándar (Aluminium OS)
+  UEFI x64   →  GRUB TapeOS  →  kernel propio  →  stage0 (initramfs)  →  Android de Google
+```
+
+Nota sobre la edición estándar: las builds de escritorio de Google usan instrucciones de CPU recientes
+(GFNI, AVX-VNNI, SHA-NI, VAES, VPCLMULQDQ, AVX-IFMA) que muchos portátiles no tienen. El kernel del
+Framework TapeOS las **emula por software** en el gestor de instrucciones inválidas y aplica los parches
+binarios mínimos necesarios, por lo que también arranca en portátiles anteriores a 2021 (más lento que
+en hardware con soporte nativo). Los CPU sin AVX2 no pueden arrancar la base de Google. Detalles:
+[`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
+
 ---
 
-## ChromeOS Actualizado en Equipos Antiguos
+## Instalador Windows
 
-Muchos ordenadores fabricados entre 2011 y 2018 cuentan con firmware **EFI** pero quedan fuera de soporte por los siguientes motivos que **TapeOS resuelve**:
-
-| Reto en Hardware Antiguo | Causa en ChromeOS Moderno | Solución TapeOS |
-|---|---|---|
-| **Pantalla en negro al iniciar** | Drivers de Mesa modernos (`iris`) incompatibles con Intel HD 2000–4400. | Inyección de flags `INTEL_DEBUG=noccs`, forzado de driver `crocus` y OpenGL fallback. |
-| **PC con GPU dedicada (NVIDIA/AMD)** | El stack gráfico de ChromeOS no usa el driver propietario de NVIDIA y puede colgarse con dGPUs. | Opción `dgpu` automática: NVIDIA se suspende y renderiza la iGPU; AMD renderiza con el driver abierto `amdgpu`. |
-| **Error en inicio de sesión / Cuentas** | ChromeOS exige hardware TPM 2.0 inexistente en placas antiguas. | Emulación en segundo plano con `swtpm` (TPM 2.0 virtual) en el initramfs. |
-| **Tablets Atom no arrancan (Bay/Cherry Trail)** | Firmware UEFI de 32 bits (`ia32`) en CPUs de 64 bits (ej. Z3735F). | Inclusión del bootloader dual `bootia32.efi` y `bootx64.efi`. |
-| **Lentitud o congelamiento (2-4 GB RAM)** | El subsistema ARCVM (Android en VM) devora la memoria RAM. | Asignación preferente de recovery ARC++ (`rammus`) y compresión `zram` al 150%. |
----
-
-## Instalador Interactivo para Windows
-
-El instalador se encuentra en `installer/windows/` y puede ejecutarse mediante interfaz gráfica o consola:
+El instalador se reconstruye sobre el instalador de la v1: el detector de hardware y el flasher USB se
+reutilizan; los módulos atados a ChromeOS se reescriben para las nuevas bases.
 
 ```text
 installer/windows/
- Run-Installer.cmd            # Lanzador rápido con elevación automática de permisos
- TapeOS-Installer.ps1         # Interfaz Gráfica interactiva completa (GUI Windows Forms)
- TapeOS-CLI.ps1               # Asistente interactivo por consola (TUI)
- modules/
- HardwareDetector.psm1    # Detección de CPU, GPU, UEFI x64 / ia32 y BitLocker
- RecoveryDownloader.psm1  # Cliente Chromium Dash API y descargador oficial de Google
- ImagePatcher.psm1        # Motor de extracción y parcheo de imágenes ChromeOS
- UsbFlasher.psm1          # Grabador directo a pendrives USB con protección de discos
- RecoveryCatalog.psm1     # Base de datos de compatibilidad y perfiles de hardware
- DiskManager.psm1         # Utilidades de disco y descompresión
- BootManager.psm1         # Generador de configuraciones de arranque y GRUB
+  TapeOS-Installer.ps1      # GUI interactiva (Windows Forms)
+  TapeOS-CLI.ps1            # asistente por consola (TUI)
+  modules/
+    HardwareDetector.psm1   # CPU, GPU, firmware, TPM, BitLocker (reutilizado)
+    BaseDownloader.psm1     # descarga de la base (Android-x86 / recovery de Google)
+    ImagePatcher.psm1       # inyección del Framework TapeOS en la base
+    UsbFlasher.psm1         # grabador sector a sector con protección de discos
+    BootManager.psm1        # GRUB y configuración de arranque
 ```
 
-### Instrucciones de uso rápido:
-1. Conecta un pendrive USB de **al menos 16 GB**.
-2. Haz doble clic en el ejecutable **`TapeOS-Installer.exe`** (descargado de la sección Releases) o, si usas el ZIP, en **`installer\windows\Run-Installer.cmd`**.
-3. El instalador detectará tu PC (CPU, GPU, WiFi, Bluetooth, audio y táctil) y seleccionará el recovery y los parches de hardware adecuados.
-4. Elige si quieres **Google Play (Store + Android)** o **sin Google Play con apps APK (Aurora Store)**.
-5. Elige el modo: **Live-USB** (grabar en pendrive) o **Instalador** (crear el medio de instalación `.img` sin grabar).
-6. Haz clic en **` Descargar, Parchear y Crear (1-Clic)`**.
-7. ¡Listo! Al terminar, reinicia tu PC y arranca desde el pendrive (tecla F12, F11 o Esc según tu placa base).
+Flujo objetivo: elegir edición → elegir modo (**Live-USB** o **crear `.img`**) → 1 clic (detectar,
+descargar, parchear, grabar). Guía completa: [`docs/INSTALACION_WINDOWS.md`](docs/INSTALACION_WINDOWS.md).
+
+> El instalador de la v2 está en reconstrucción; esta es la estructura objetivo.
+
+---
+## Requisitos
+
+| | **TapeOS Free** | **TapeOS** (Estándar) |
+|---|---|---|
+| CPU | x86_64 (Intel/AMD) | x86_64 con **AVX2** (los CPU sin AVX2 no arrancan la base de Google) |
+| Firmware | UEFI x64 o BIOS legacy | UEFI x64 |
+| RAM | 2 GB mínimo, 4 GB recomendado | 4 GB mínimo, 8 GB recomendado |
+| Disco | USB de 8 GB o disco de 16 GB | USB de 16 GB o disco de 32 GB |
+| Gráfica | Intel/AMD/NVIDIA vía Mesa (KMS) | Intel (i915/xe); AMD experimental |
+| Secure Boot | Desactivado | Desactivado |
+| BitLocker / Fast Startup | Desactivados si se instala junto a Windows | Desactivados si se instala junto a Windows |
+
+La matriz completa de compatibilidad, con lo ya verificado y lo pendiente de pruebas, está en
+[`docs/COMPATIBILIDAD.md`](docs/COMPATIBILIDAD.md). Aún no hay equipos verificados con las nuevas bases.
 
 ---
 
-## Matriz de Codenames Oficiales Soportados
+## Estado y roadmap
 
-| Generación de Procesador | Codename Oficial | Milestone Google | Kernel TapeOS | Tipo de Equipo |
-|---|---|---|---|---|
-| **Intel Core 14ª Gen / Ultra** | `brya` / `kanix` | **M156+** (Último) | `kernel-6.6` | Moderno (Meteor Lake) |
-| **Intel Core 11ª - 13ª Gen** | `volteer` / `voxel` | **M156+** (Último) | `kernel-6.1` | Moderno (Tiger / Alder Lake) |
-| **Intel Core 10ª Gen** | `hatch` / `jinlon` | **M156+** (Último) | `kernel-6.1` | Moderno (Comet Lake) |
-| **Intel Core 4ª - 9ª Gen** | `rammus` | **M149** (Estable) | `kernel-5.10` | Legacy (Haswell a Coffee Lake) |
-| **Intel Core 2ª - 3ª Gen** | `samus` / `rammus` | **M149** (Parcheado) | `kernel-legacy-5.4` | Retro (Sandy / Ivy Bridge) |
-| **Intel Atom Bay / Cherry Trail** | `cyan` / `rammus` | **M149** (Parcheado) | `kernel-legacy-4.19` | Retro (UEFI 32-bit / Tablets) |
-| **AMD Ryzen (Zen / Zen+ / Zen 2-4)**| `zork` / `gumboz` | **M156+** (Último) | `kernel-6.1` | Moderno (Radeon Vega/RDNA) |
-| **AMD Legacy APU (A4-A10 / Stoney)**| `grunt` | **M149** (Estable) | `kernel-legacy-5.4` | Retro (Radeon clásica) |
+| Componente | Estado |
+|---|---|
+| Documentación v2 (README, arquitectura, instalación, compatibilidad) | Hecho |
+| Base Free (Android-x86) | Integración en curso |
+| Base estándar (Aluminium OS / GoogleBook OS) | Integración en curso |
+| Framework (kernel, initramfs, parches) | En reconstrucción |
+| Instalador Windows (GUI/CLI/EXE) | En reconstrucción |
+| Imágenes de prueba | Ninguna verificada todavía |
 
----
-
-## Desarrollo en el Repositorio
-
-Si vas a trabajar en este proyecto con **VS Code** o cualquier IDE:
-
-- **Tareas preconfiguradas** en `.vscode/tasks.json`:
-  - `Ctrl + Shift + P` -> **Tasks: Run Task** -> `TapeOS: Launch Windows Installer (GUI)` para probar la interfaz.
-  - `TapeOS: Run Hardware Detection` para verificar el diagnóstico de tu máquina.
-- **Framework**: el build del framework de arranque (kernel + initramfs + ROOTC) está en `core/build/` (ver su README).
+- [ ] Framework Free: kernel Android-x86 + initramfs + parches de hardware.
+- [ ] Framework estándar: kernel con emulación ISA + stage0 + parches de librerías.
+- [ ] Instalador Windows adaptado a las dos bases.
+- [ ] Matriz de compatibilidad verificada en hardware real.
+- [ ] Identidad andaluza en el sistema (bandera, fondos, herramientas de bienvenida).
 
 ---
 
-## Orígenes y Créditos
+## Estructura del repositorio
 
-TapeOS nace del proyecto **[Brunch](https://github.com/sebanc/brunch)** de **Sébastien Ancora (Sebanc)**, a quien damos los créditos por su trabajo pionero llevando ChromeOS a PCs x86_64. Nuestro framework usa su arquitectura de particiones (ROOTC), el initramfs con `swtpm` y su esquema de opciones, actualizado y extendido.
+```text
+TapeOS/
+  docs/                      # arquitectura, instalación y compatibilidad
+    assets/                  # imágenes de la documentación
+  tools/
+    epa-translate.py         # generador de textos en andalûh (EPA)
+  README.md                  # andalûh (EPA)
+  README.es.md               # español
+  CHANGELOG.md
+  CONTEXT.md                 # contexto local del proyecto (no se publica)
+  REGLAS.md                  # reglas permanentes (no se publica)
+  LICENSE                    # GPLv3
+```
 
-**¿Por qué TapeOS?** "Tape" es el lexema de *tapas*, algo muy andaluz, y "OS" de *Operating System*: un guiño a que Brunch era un tipo de comida y ahora es Tapeo. La identidad andaluza es parte del proyecto.
-
-**Diferencias con Brunch:**
-- **Software libre**: la versión sin Google Play de TapeOS es 100% libre; Brunch está enfocado a las imágenes con Google.
-- **Revitalización de hardware antiguo**: énfasis especial en equipos legacy (UEFI 32-bit, GPU retro, sin TPM) para que sigan sirviendo.
-- **Lucha contra el desperdicio tecnológico**: cada equipo rescatado es menos basura electrónica.
-
-**Créditos de traducción**: las traducciones a andaluh (EPA) se apoyan en **[andaluh-py](https://github.com/andalugeeks/andaluh-py)** de **AndaluGeeks** (biblioteca libre de transliteración español → andaluh, propuesta EPA).
+`installer/` y `framework/` se añadirán a medida que se reconstruya el código (ver roadmap).
 
 ---
 
-## Si TODO / Próximos Pasos
+## Créditos y licencias
 
-- [ ] **Más identidad andaluza en el sistema**: bandera, pistas y herramientas de bienvenida; sonidos, fondo de pantalla y tema andaluz en ChromeOS; celebraciones (Día de Andalucía, Ferias) y guiños a la cultura (tapas, flamenco, cai).
-- [ ] **Documentación de actualizaciones**: añadir un documento (`docs/UPDATES.md`) con todas las posibilidades de actualización (canal stable/beta/dev, AUE, kernel legacy vs moderno, parches).
-- [ ] **Eliminar referencias a Google dentro del sistema**: especialmente en la versión sin Google Play (servicios, cuentas, sincronización, pantallas y menús), manteniendo solo lo necesario para el funcionamiento de ChromeOS.
-- [ ] **Intentar instalar en equipos no EFI con BIOS lecagy** creando una versión "vintage" que también permita acceder a últimas versiones del sistema y a aplicaciones de Android.
-- [ ] **Añadir modo "Legacy BIOS"** aunque se tenga que usar una versión reducida y una versión de Android antigua.
+- **Android-x86**: proyecto de [Chih-Wei Huang y la comunidad](https://www.android-x86.org/) que porta
+  AOSP a x86 (Apache 2.0). TapeOS Free usa sus releases como base; la atribución es obligatoria por la
+  licencia Apache 2.0.
+- **AOSP**: Android Open Source Project (Apache 2.0 / GPLv2).
+- **Aluminium OS / GoogleBook OS**: el sistema de escritorio Android de Google. TapeOS es un proyecto
+  independiente, **no afiliado a ni respaldado por Google**. TapeOS no redistribuye las imágenes de
+  Google: el instalador las descarga de los servidores oficiales y a ellas aplican los términos de Google.
+- **Mesa / Linux**: drivers gráficos y kernel (MIT/GPLv2).
+- **AndaluGeeks / [andaluh-py](https://github.com/andalugeeks/andaluh-py)**: transliteración
+  español → andalûh (EPA) usada en esta documentación.
+- **DiploTech**: marca personal de Jesús Castilla, autora del proyecto TapeOS.
 
 ---
 
 ## Licencia
 
-TapeOS se distribuye bajo la licencia **GNU GPLv3**. Componentes derivados de ChromiumOS o del kernel de Linux mantienen sus licencias originales respectivas (BSD / GPLv2).
+TapeOS (código propio: instalador, framework, parches y documentación) se distribuye bajo **GNU GPLv3**.
+Cada sistema base conserva su licencia original: Apache 2.0 para Android-x86/AOSP; los componentes de
+Google están sujetos a los términos de Google.
+
+
