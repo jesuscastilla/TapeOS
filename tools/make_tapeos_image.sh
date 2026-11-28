@@ -89,6 +89,7 @@ cp "$ED_DIR/BOOTX64.EFI" "$STAGE/efi/EFI/BOOT/BOOTX64.EFI"
 cp "$ED_DIR/BOOTX64.EFI" "$STAGE/sys/EFI/BOOT/BOOTX64.EFI"
 cp "$ED_DIR/grub/grub.cfg" "$STAGE/efi/boot/grub/grub.cfg"
 cp "$ED_DIR/grub/grub.cfg" "$STAGE/efi/EFI/BOOT/grub.cfg"
+[ -f "$RT_DIR/display/bootsplash.png" ] && cp "$RT_DIR/display/bootsplash.png" "$STAGE/efi/boot/grub/bootsplash.png"
 cp "$ED_DIR/tapeos.cfg" "$T/tapeos.cfg"
 
 if [ -n "$EXTRA_PROFILES" ]; then

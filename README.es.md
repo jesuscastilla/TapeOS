@@ -1,10 +1,12 @@
 <div align="center">
 
-<img src="docs/assets/diplotech-logo.png" alt="DiploTech" width="180" />
+<img src="docs/assets/tapeos-logo.png" alt="TapeOS" width="140" />
 
 # TapeOS
 
 ### Android de escritorio en tu PC, con identidad andaluza
+
+<img src="docs/assets/tapeos-banner.png" alt="TapeOS Banner" width="760" />
 
 **Tres imágenes del Framework adaptadas a cada equipo: TapeOS Free (sin Google, MBR Legacy + UEFI), TapeOS (gráficos integrados Intel/AMD) y TapeOS Dedicada (NVIDIA NVK / AMD RADV / Intel Arc).**
 
@@ -203,6 +205,10 @@ TapeOS/
 - **Mesa 3D (`NVK`, `RADV`, `ANV`) / minigbm / Linux Kernel**: drivers gráficos Vulkan/KMS, asignador de memoria gráfica y núcleo del sistema (MIT / BSD / GPLv2).
 - **AndaluGeeks / [andaluh-py](https://github.com/andalugeeks/andaluh-py)**: transliteración español -> andalûh (EPA) empleada en la documentación.
 - **DiploTech**: marca personal de Jesús Castilla, autora del proyecto TapeOS.
+
+<p align="center">
+  <img src="docs/assets/diplotech-logo.png" alt="DiploTech" width="120" />
+</p>
 
 ---
 

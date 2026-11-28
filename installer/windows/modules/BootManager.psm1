@@ -1,0 +1,86 @@
+﻿#Requires -Version 5.1
+<#
+.SYNOPSIS
+    Generador de Configuracion GRUB y tapeos.cfg para TapeOS v2
+#>
+
+function New-TapeOSGrubConfig {
+    [CmdletBinding()]
+    param(
+        [ValidateSet("free", "igpu", "dgpu")]
+        [string]$Edition = "dgpu",
+        [string]$OptionsCsv = "storage-nvme-vmd,storage-sata-ahci"
+    )
+
+    $extraKargs = "usbcore.autosuspend=-1"
+    if ($Edition -eq "dgpu") {
+        $extraKargs = "nouveau.modeset=1 nouveau.atomic=1 usbcore.autosuspend=-1"
+    }
+    $title = if ($Edition -eq "free") { "TapeOS Free" } else { "TapeOS" }
+
+    $lines = @(
+        "set timeout=4",
+        "set default=0",
+        "",
+        "menuentry `"$title`" {",
+        "    linux /EFI/BOOT/BOOTX64.EFI options=$OptionsCsv $extraKargs",
+        "}"
+    )
+    if ($Edition -eq "dgpu") {
+        $lines += @(
+            "",
+            "menuentry `"$title (Alta resolucion 4K sin limite de reloj)`" {",
+            "    linux /EFI/BOOT/BOOTX64.EFI options=$OptionsCsv nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 usbcore.autosuspend=-1",
+            "}"
+        )
+    }
+    $lines += @(
+        "",
+        "menuentry `"$title (Modo seguro / sin aceleracion grafica)`" {",
+        "    linux /EFI/BOOT/BOOTX64.EFI nomodeset options=gpu-vesa-safe,$OptionsCsv loglevel=7 usbcore.autosuspend=-1",
+        "}",
+        "",
+        "menuentry `"$title (Diagnostico detallado)`" {",
+        "    linux /EFI/BOOT/BOOTX64.EFI options=$OptionsCsv loglevel=7 $extraKargs",
+        "}",
+        "",
+        "menuentry `"Apagar el equipo`" {",
+        "    halt",
+        "}"
+    )
+    return ($lines -join "`n") + "`n"
+}
+
+function New-TapeOSRuntimeConfig {
+    [CmdletBinding()]
+    param(
+        [ValidateSet("free", "igpu", "dgpu")]
+        [string]$Edition = "dgpu",
+        [string[]]$Profiles = @()
+    )
+
+    $reqAvx = if ($Edition -eq "free") { "0" } else { "1" }
+    $profStr = ($Profiles -join " ").Trim()
+    $modOpts = if ($Edition -eq "dgpu") {
+        "nouveau.modeset=1 nouveau.atomic=1 btusb.enable_autosuspend=0 mt7921_common.disable_clc=1"
+    } else {
+        "btusb.enable_autosuspend=0 mt7921_common.disable_clc=1"
+    }
+
+    $lines = @(
+        "MODE=ask",
+        "EDITION=$Edition",
+        "REQUIRE_AVX=$reqAvx",
+        "DENSITY=auto",
+        "DEVICE_MODEL=auto",
+        "HIDE_BATTERY=auto",
+        "DESKTOP_LID_OPEN=1",
+        "HWDETECT=1",
+        "PROFILES=`"$profStr`"",
+        "PROFILES_AUTO=1",
+        "MODOPTS=`"$modOpts`""
+    )
+    return ($lines -join "`n") + "`n"
+}
+
+Export-ModuleMember -Function New-TapeOSGrubConfig, New-TapeOSRuntimeConfig
