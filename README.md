@@ -6,21 +6,23 @@
 
 ### Android de êccritorio en tu PC, con identidá andaluça
 
-**Dôh ediçionê: TapeOS Free (Android-x86, çin Google) y TapeOS (Aluminium OS / GoogleBook OS, con Google).**
+**Trêh imáhenê der Framework adâttâh a cá equipo: TapeOS Free (çin Google, MBR Legacy + UEFI), TapeOS (gráficô integráô Intel/AMD) y TapeOS Dedicá (NVIDIA NVK / AMD RADV / Intel Arc).**
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPL_v3-blue.svg)](LICENSE)
-[![Base: Android-x86](https://img.shields.io/badge/Free-Android--x86-brightgreen.svg)]()
-[![Base: Aluminium OS](https://img.shields.io/badge/Est%C3%A1ndar-Aluminium%20OS-informational.svg)]()
-[![Estado: v2.0.0-dev](https://img.shields.io/badge/Estado-v2.0.0--dev-orange.svg)]()
+[![Free: Bliss OS FOSS (AOSP 13/14)](https://img.shields.io/badge/Free-Bliss%20OS%20FOSS%20(AOSP%2013%2F14)-brightgreen.svg)]()
+[![iGPU: Multi-Recovery](https://img.shields.io/badge/iGPU-Intel%20%2F%20AMD%20Integrada-informational.svg)]()
+[![dGPU: Dedicada](https://img.shields.io/badge/dGPU-NVIDIA%20NVK%20%2F%20AMD%20RADV%20%2F%20Arc-blueviolet.svg)]()
+[![Estado: v2.0.0-alpha.2](https://img.shields.io/badge/Estado-v2.0.0--alpha.2-orange.svg)]()
 
 [Êttao](#êttao-der-proyêtto) •
 [Biçión Henerâh](#biçión-henerâh) •
-[Lâ dôh ediçionê](#lâ-dôh-ediçionê) •
-[Arquitêttura](#arquitêttura) •
+[Lâ trêh bariantê](#lâ-trêh-bariantê) •
+[Ediçión Gráfica Dedicá](#ediçión-gráfica-dedicá) •
+[Arquitêttura y Perfilê](#arquitêttura-y-perfilê) •
 [Îttaladôh Windows](#îttaladôh-windows) •
 [Requiçitô](#requiçitô) •
 [Êttao y roâmmâh](#êttao-y-roâmmâh) •
-[Êttrûttura](#êttrûttura-der-repoçitorio) •
+[Êttrûttura](#êttrûttura-del-repoçitorio) •
 [Créditô y liçençiâ](#créditô-y-liçençiâ)
 
 </div>
@@ -31,117 +33,121 @@
 
 ## Êttao der proyêtto
 
-> **TapeOS v2.0.0-dev — recôttrûççión en curço (27-11-2026).** Er proyêtto cambia de baçe:
-> abandona ChromeOS/ChromiumOS y çe recôttruye çobre **Android**. Êtte README dêkribe la
-> arkîtêttura ôhhetibo de la v2; er îttaladôh y er framework çe êttán reêkkribiendo.
+> **TapeOS v2.0.0-alpha.2 (28-11-2026).** Er Framework de arranque con **Linux 6.18.21**, lô **67 perfilê modularê de hardware** (`framework/profiles/`) y lô trêh paquetê compiláô (**Free**, **Gráficô Integráô** y **Gráficô Dedicáô** con Vulkan natibo NVK/RADV) ya êttán côttruíô e integráô en el repoçitorio. El îttaladôh de Windows v2 çe encuentra en adâttaçión finâh pa enlaçâh con er nuebo catálogo de hardware (`catalog.json`).
 
 ---
 
 ## Biçión Henerâh
 
-**TapeOS** êh un çîttema operatibo propio naçío en Andaluçía, publicao como çôttware libre (GPLv3).
-Convierte ordenadorê x86_64 en equipô **Android de êccritorio** — êccritorio con bentanâ, murtitarea
-y aplicaçionê Android — en dôh ediçionê, çegún la relaçión con Google que quierâ:
+**TapeOS** êh un çîttema operatibo propio naçío en Andaluçía, publicao como çôttware libre (GPLv3). Combierte ordenadorê x86_64 — dêdde portátilê cláçicô con BIOS MBR âtta equipô de çobremeça y êttaçionê gaming de úrtima heneraçión — en equipô **Android de êccritorio** con bentanâ librê, murtitarea y aplicaçionê natibâ, organiçao en trêh imáhenê der Framework que el îttaladôh/grabadôh elihe automáticamente al analiçâh tu hardware:
 
-- **TapeOS Free**: baçe **Android-x86** (AOSP pa x86, Apache 2.0). Çin Google: cuenta locâh,
-  Aurora Store, F-Droid y âpps APK.
-- **TapeOS** (Êttándâ): baçe **Aluminium OS / GoogleBook OS**, er çîttema de êccritorio Android de
-  Google, con Google Play, Gemini y çû çerbiçiô.
+- **TapeOS Free (`free`)**: baçe AOSP modênna **Bliss OS 16 / Bliss OS Zenith FOSS** (Android 13 / 14 AOSP pa x86_64, Apache 2.0, `system.efs` EROFS), 100 % libre de çerbiçiô de Google (cuenta locâh, êccritorio con barra de tareâ y bentanâ librê, F-Droid y Aurora Droid), con reçerba automática a Android-x86 cláçico en proçeçadorê anteriorê a `SSE4.2`. Arranca tanto en **BIOS MBR Legacy** como en **UEFI x64** çin requerîh `AVX2`.
+- **TapeOS Gráficô Integráô (`igpu`)**: baçe **Aluminium OS / GoogleBook OS** con **çelêççión multi-recovery ofiçiâh** (`moonstone`, `ruby` Lenovo, `lapis` ASUS, `mica` Dell XPS y `quartz` HP), Google Play y Gemini, ôttimiçá pa portátilê, combertiblê 2-en-1 y mini-PCs con gráficâ integrâh **Intel** (`i915` / `xe` Xe2) o **AMD Radeon APU** (`amdgpu` Vega..RDNA3.5), NPUs de IA, SoundWire/SOF y Wi-Fi 7.
+- **TapeOS Gráficô Dedicáô (`dgpu`)**: nuêttra bariante abançá con **recovery `moonstone` (buird R6) por defêtto** (o cuarquiera de lô çinco recoveries ofiçialê a elêççión) pa **PCs de çobremeça, êttaçionê de trabaho y portátilê gaming íbridô (Optimus / MUX)** con tarhetâ dedicâh **NVIDIA GeForce GTX/RTX** (HAL Vulkan natibo **Mesa NVK**), **AMD Radeon RX** (HAL Vulkan **Mesa RADV**) e **Intel Arc**, ocurtaçión automática de batería en çobremeça y çoporte completo de periféricô y redê de arto rendimiento.
 
-Tôh lô componentê propiô de TapeOS (îttaladôh, framework de arranque, parxê y erramientâ) çon
-çôttware libre baho GPLv3. Lô componentê de Google çon propietariô de Google y **çolo çe dêccargan de
-çû fuentê ofiçialê; TapeOS no lô redîttribuye ni êttá afiliao a Google**.
-
----
-## Lâ dôh ediçionê
-
-| | **TapeOS Free** | **TapeOS** (Êttándâ) |
-|---|---|---|
-| Baçe | [Android-x86](https://www.android-x86.org/) — Android Open Source Project portao a x86 (Apache 2.0) | Aluminium OS / GoogleBook OS — build de êccritorio Android de Google (`lapis`) |
-| Google | Ninguno: cuenta locâh en er primêh arranque | Google Play, Gemini y çerbiçiô de Google |
-| Tiendâ de âpps | Aurora Store, F-Droid y APK | Google Play Store |
-| Liçençia de la baçe | 100 % çôttware libre | Componentê propietariô de Google |
-| Dêccarga de la baçe | ISO ofiçiâh de android-x86.org / OSDN | Imahen de recuperaçión pública de Google (dl.google.com) |
-| Público ôhhetibo | Equipô rêccatáô, çoberanía dihitâh, çero cuentâ | Portátilê y PC modênnô, çuçeçôh de ChromeOS |
-| Âttualiçaçionê | Releaçê de Android-x86 + Framework TapeOS | Nuebâ buildê de Google + Framework TapeOS |
-
-Ambâ ediçionê comparten er mîmmo îttaladôh de Windows, la mîmma detêççión automática de hardware y er
-mîmmo modelo de dîttribuçión **Late-Binding**: TapeOS çolo dîttribuye çu framework lihero (~150-200 MB);
-la baçe çe dêccarga limpia de çu fuente ofiçiâh y nunca çe aloha ni çe redîttribuye.
+Tôh lô componentê propiô de TapeOS (îttaladôh, kernels, initramfs, perfilê de hardware, parxê y erramientâ) çon çôttware libre baho GPLv3. Lô componentê de Google çon propietariô de Google y **çolo çe dêccargan limpiô de çû fuentê ofiçialê en el equipo del uçuario; TapeOS no lô aloha, no lô redîttribuye ni êttá afiliao a Google**.
 
 ---
 
-## Arquitêttura
+## Lâ trêh bariantê
+
+| Carâtteríttica | **TapeOS Free** (`free`) | **TapeOS Integrá** (`igpu`) | **TapeOS Dedicá** (`dgpu`) |
+|---|---|---|---|
+| **Kernel** | `6.18.21-tapeos-free` (~2.328 módulô) | `6.18.21-tapeos-igpu` (~1.998 módulô) | `6.18.21-tapeos-dgpu` (~2.120 módulô) |
+| **Baçe der çîttema** | [Bliss OS FOSS](https://blissos.org/) (Android 13/14 AOSP, Apache 2.0; reçerba Android-x86 pre-SSE4.2) | Murti-recovery ofiçiâh: **`moonstone`**, Lenovo `ruby`, ASUS `lapis`, Dell `mica`, HP `quartz` | Murti-recovery ofiçiâh (**`moonstone` R6** por defêtto en çobremeça/`dgpu`) |
+| **Çerbiçiô de Google** | Ninguno (cuenta locâh, Aurora Store, F-Droid) | Google Play Store, Gemini y çerbiçiô Google | Google Play Store, Gemini y çerbiçiô Google |
+| **Firmware de arranque** | **BIOS MBR Legacy** + UEFI x64 | UEFI x64 (+ íbrido MBR) | UEFI x64 (+ íbrido MBR) |
+| **Requiçito de CPU** | Cuarquiêh x86_64 (çin requiçito AVX2) | x86_64 con **AVX2** (ISA reçiente emulá) | x86_64 con **AVX2** (ISA reçiente emulá) |
+| **Gráficâ cubiertâ** | Intel GMA500/i915/Xe, Radeon TeraScale/GCN, Nouveau, VESA | Intel UHD/Iris Xe/Arc iGPU (`i915`/`xe`), AMD APU Vega..RDNA3.5 | **NVIDIA Maxwell..Ada (`nouveau` + NVK)**, **AMD RX (`amdgpu` + RADV)**, **Intel Arc** |
+| **Público ôhhetibo** | Portátilê rêccatáô (Vaio MBR, Core 2), çoberanía dihitâh | Portátilê modênnô, ultrabooks, 2-en-1 y mini-PCs | PCs de çobremeça, torrê gaming, workstations y portátilê Optimus |
+
+Lâ trêh bariantê comparten er mîmmo modelo **Late-Binding**: TapeOS únicamente dîttribuye çu Framework lihero (GRUB + kernel + `stage0` initramfs + árbô de módulô + scripts de perfilao y parxê en bibo), mientrâ que la imahen baçe çe dêccarga intâtta de çu çerbidôh ofiçiâh.
+
+---
+
+## Ediçión Gráfica Dedicá
+
+La bariante **`dgpu`** incorpora un trabaho profundo de inheniería en kernel, *gralloc* y drivers Vulkan pa ehecutâh el êccritorio Android açelerao por hardware en ordenadorê de çobremeça y portátilê con GPU dedicá, donde la imahen orihinâh çolo contemplaba gráficâ integrâh Intel:
+
+- **NVIDIA GeForce GTX 900 / 1000 y RTX 20 / 30 / 40 (`nouveau` + Mesa NVK)**:
+  - **HAL Vulkan natibo `vulkan.nvk.so`**: compilao dêdde Mesa pa Android 17 con çincroniçaçión êpplíçita de bayâ DMA-BUF (`SYNC_FD` import/export en WSI headless) y renderiçao natibo **SkiaVk** (`skiavkthreaded`) con triple *buffering*, eliminando la tradûççión intermedia OpenGL ES -> ANGLE.
+  - **Açînnadôh gráfico `minigbm` natibo pa `nouveau`**: `libminigbm_gralloc.nouveau.so` y `libgbm.nouveau.so` con dîttribuçión *block-linear* óttima en VRAM y permiçô `DRM_RENDER_ALLOW` çobre nodô de renderiçao.
+  - **Pipeline KMS çin artefâttô ni *tearing***: trâppaço limpio dêdde `sysfb`/`simpledrm`, deçâttibaçión der plano overlay pre-Volta `ovly507e` (que cauçaba cortê de imahen y rêttángulô negrô por `OPAQUE_SUSPEND_BASE`), manteniendo er plano primario con VSync y er curçôh por hardware 256x256 çin latençia.
+  - **Modo intelihente 1080p@60Hz en Maxwell/Pascal**: lâ GPUs GTX çerie 900 çin reclocking dinámico PMU fihan automáticamente çalidâ HDMI/DP êttênnâ a 1920x1080@60Hz pa murtiplicâh por cuatro la fluidêh frente a 4K@30Hz (dêbbloqueable dêdde la entrá 4K der menú GRUB con `nouveau.tapeos_cap_1080p=0`). En Turing, Ampere y Ada (RTX 20/30/40) çe âttiba er firmware ofiçiâh **NVIDIA GSP** con reclocking completo.
+- **AMD Radeon RX (`amdgpu` + Mesa RADV)**:
+  - Çoporte dêdde **GCN 1.0/1.1** (`si_support=1`, `cik_support=1` con bloqueo automático der driver legao `radeon`) paçando por Polaris y Vega âtta **RDNA 1 / 2 / 3 / 4**, acompañao der HAL Vulkan natibo **`vulkan.radv.so`** y `minigbm` lineâh.
+- **Intel Arc Dedicá (`xe` / `i915`)**:
+  - Çoporte pa tarhetâ dedicâh Alchemist (çerie A) y Battlemage (çerie B), incluyendo módulô `mei_gsc`, `mei_pxp`, `mei_hdcp` y telemetría Intel PMT.
+- **Êpperiençia reâh de PC de çobremeça**:
+  - **Çin interfâh de batería en torrê y mini-PCs**: `hook.sh` detêtta çi el equipo careçe de batería de çîttema (înnorando bateríâ de ratonê o mandô inalámbricô `scope=Device`) e inyêtta trêh overlays êttáticô RRO firmáô (`tapeos-nobattery-*.apk`) que ocurtan er menú Batería en Ahûttê, el icono de la barra de êttao y lô abiçô de batería baha.
+  - **Audio de çobremeça dêbbloqueao**: er demonio lihero `tapeos_lid_open` êppone un interrûttôh birtuâh de tapa abierta (`SW_LID=0`) en placâ baçe de êccritorio pa impedîh que er hêttôh de êccritorio çilençie lâ çalidâ analóhicâ, USB o Bluetooth, mientrâ `audio/gen_config.sh` çelêççiona automáticamente er códê de la placa baçe frente a lô nodô HDMI de la gráfica dedicá.
+  - **Wi-Fi 7, LAN 2.5G/10G y periféricô gaming**: çoporte completo pa Qualcomm FastConnect 7800 (`ath12k` + Bluetooth USB `0489:e10a`), Intel BE200 (`iwlmld`), Realtek `rtw89` / `r8169` 2.5G-5G, mandô con bibraçión Force-Feedback y çençorê térmicô `hwmon` de placâ baçe y refriheraçionê líquidâ.
+
+---
+
+## Arquitêttura y Perfilê
 
 ```text
-  [ 1. Detección ] [ 2. Selección ] [ 3. Descarga ] [ 4. Parcheo ] [ 5. Grabación ]
-   CPU / GPU / EFI      Edición        Base oficial      Framework TapeOS    USB o .img listo
-   (Intel/AMD)          (Free/Est.)    (sin modificar)   (GRUB+kernel+init)  (sector a sector)
+  [ 1. Detección ]   [ 2. Edición + Perfiles ]   [ 3. Descarga ]   [ 4. Inyección ]    [ 5. Grabación ]
+  PCI / USB / DMI     free | igpu | dgpu          Base oficial      Framework TapeOS    USB o .img listo
+  CPU / BIOS-UEFI     + options=perfil1,perfil2   (sin modificar)   (GRUB+kernel+init)  (MBR o GPT/UEFI)
 ```
 
-1. El îttaladôh detêtta el hardware: CPU, GPU, firmware (UEFI x64 / ia32 / BIOS legacy) y BitLocker.
-2. Elihe la ediçión (Free o Êttándâ) y la imahen baçe corrêppondiente.
-3. Dêccarga la baçe limpia de çu fuente ofiçiâh (ISO de Android-x86 o recovery de Google).
-4. Inyêtta el **Framework TapeOS**: GRUB propio, kernel, initramfs y parxê por hardware, âttibáô en
-   tiempo de arranque mediante `options=` en `grub.cfg`, çin modificâh la baçe.
-5. Graba er pendribe çêttôh a çêttôh o henera un arxibo `.img`.
+1. **Análiçî de hardware**: el îttaladôh îppêççiona lô IDs PCI/USB, flags de CPU (`sse4_2`, `avx2`), fabricante/xaçî DMI y firmware (BIOS MBR o UEFI x64), contrâttándolô contra [`framework/profiles/catalog.json`](framework/profiles/catalog.json) y er catálogo de baçê y recoveries [`framework/bases/catalog.json`](framework/bases/catalog.json).
+2. **Çelêççión de imahen, recovery y perfilê**: êccohe er paquete óttimo (`free`, `igpu` o `dgpu`), recomienda er recovery ofiçiâh mâh êttable pa el equipo (**`moonstone` R6** por defêtto en çobremeça y `dgpu`, o `ruby`/`lapis`/`mica`/`quartz` çegún fabricante, çiempre elehible por el uçuario) — o **Bliss OS 16/Zenith FOSS** en `free` — y côttruye la lîtta êççâtta de perfilê entre lô **67 scripts dîpponiblê** en `framework/profiles/`.
+3. **Dêccarga limpia**: ôttiene la ISO FOSS ofiçiâh de Bliss OS (SourceForge) o el `recovery.zip` ofiçiâh elehío dêdde `dl.google.com` mediante [`tools/fetch_base.py`](tools/fetch_base.py) çin arterâl-lo.
+4. **Inyêççión Late-Binding**: îttala er GRUB de TapeOS, er kernel `6.18.21-tapeos-*` con `stage0` embebío, el árbô de módulô y êccribe lô perfilê en `options=...` (`grub.cfg`) y `PROFILES="..."` (`tapeos.cfg`).
+5. **Arranque en 4 façê**: durante el arranque, [`load_profiles.sh`](framework/runtime/load_profiles.sh) ehecuta lâ façê `early` (armaçenamiento antê de montâh raîh), `modopts` (parámetrô y *blacklists* en `/etc/modprobe.d`), `load` (cadena ordená de dependençiâ de módulô) y `post` (`op_mode`, dêbbloqueo `rfkill` y ahûttê finalê), rêppardao por autodetêççión en bibo çobre `/sys` (`PROFILES_AUTO=1`).
 
 ### Cadena de arranque
 
 ```text
-TapeOS Free (Android-x86)
-  UEFI/BIOS  →  GRUB TapeOS  →  kernel Android-x86  →  initramfs TapeOS  →  Android sin Google
+TapeOS Free (Bliss OS 16 / Zenith FOSS — Android 13/14 AOSP)
+  BIOS MBR / UEFI x64  ->  GRUB TapeOS (options=...)  ->  6.18.21-tapeos-free + stage0 (system.efs)  ->  Android AOSP sin Google
 
-TapeOS Estándar (Aluminium OS)
-  UEFI x64   →  GRUB TapeOS  →  kernel propio  →  stage0 (initramfs)  →  Android de Google
+TapeOS Integrada (igpu — Multi-Recovery: moonstone / ruby / lapis / mica / quartz)
+  UEFI x64             ->  GRUB TapeOS (options=...)  ->  6.18.21-tapeos-igpu + stage0  ->  hook.sh  ->  Android de escritorio
+
+TapeOS Dedicada (dgpu — moonstone R6 por defecto + NVK / RADV / Arc)
+  UEFI x64             ->  GRUB TapeOS (options=...)  ->  6.18.21-tapeos-dgpu + stage0  ->  hook.sh  ->  Android de escritorio
 ```
 
-Nota çobre la ediçión êttándâ: lâ buildê de êccritorio de Google uçan îttrûççionê de CPU reçientê
-(GFNI, AVX-VNNI, SHA-NI, VAES, VPCLMULQDQ, AVX-IFMA) que muxô portátilê no tienen. Er kernel der
-Framework TapeOS lâ **emula por çôttware** en er hêttôh de îttrûççionê imbálidâ y aplica lô parxê
-binariô mínimô neçeçariô, por lo que también arranca en portátilê anteriorê a 2021 (mâh lento que
-en hardware con çoporte natibo). Lô CPU çin AVX2 no pueden arrancâh la baçe de Google. Detayê:
-[`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
+Nota çobre CPUs en `igpu` y `dgpu`: lâ builds de êccritorio de Google emplean îttrûççionê reçientê (`GFNI`, `AVX-VNNI`, `SHA-NI`, `VAES`, `VPCLMULQDQ`, `AVX-IFMA`). Er kernel de TapeOS incluye un emuladôh en er hêttôh `#UD` y parxê binariô ancláô por SHA-256 pa arrancâh también en proçeçadorê anteriorê a 2021 que dîppongan de **AVX2** (Intel Haswell 4.ª hen+ / AMD Excavator y Zen+). Pa equipô mâh antiguô çin AVX2, el îttaladôh çelêççiona automáticamente **TapeOS Free**. Detayê ténnicô: [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
 
 ---
 
 ## Îttaladôh Windows
 
-El îttaladôh çe recôttruye çobre er îttaladôh de la v1: er detêttôh de hardware y er flaçêh USB çe
-reutiliçan; lô módulô atáô a ChromeOS çe reêccriben pa lâ nuebâ baçê.
+El îttaladôh analiça er hardware del equipo (o permite elehîh er perfîh pa otro ordenadôh dêttino) y graba la ediçión corrêppondiente çin requerîh WSL en el equipo del uçuario finâh:
 
 ```text
 installer/windows/
   TapeOS-Installer.ps1      # GUI interactiva (Windows Forms)
   TapeOS-CLI.ps1            # asistente por consola (TUI)
   modules/
-    HardwareDetector.psm1   # CPU, GPU, firmware, TPM, BitLocker (reutilizado)
-    BaseDownloader.psm1     # descarga de la base (Android-x86 / recovery de Google)
-    ImagePatcher.psm1       # inyección del Framework TapeOS en la base
-    UsbFlasher.psm1         # grabador sector a sector con protección de discos
-    BootManager.psm1        # GRUB y configuración de arranque
+    HardwareDetector.psm1   # escaneo PCI/USB/CPU/DMI y cruce con catalog.json
+    BaseDownloader.psm1     # descarga oficial verificada (Android-x86 / Google)
+    ImagePatcher.psm1       # inyección del paquete free, igpu o dgpu + options=
+    UsbFlasher.psm1         # grabación sector a sector (MBR Legacy o GPT/UEFI)
+    BootManager.psm1        # generación de grub.cfg y tapeos.cfg
 ```
 
-Fluho ôhhetibo: elehîh ediçión → elehîh modo (**Live-USB** o **creâh `.img`**) → 1 clîh (detêttâh,
-dêccargâh, parxeâh, grabâh). Gía completa: [`docs/INSTALACION_WINDOWS.md`](docs/INSTALACION_WINDOWS.md).
-
-> El îttaladôh de la v2 êttá en recôttrûççión; êtta êh la êttrûttura ôhhetibo.
+Gía paço a paço: [`docs/INSTALACION_WINDOWS.md`](docs/INSTALACION_WINDOWS.md).
 
 ---
+
 ## Requiçitô
 
-| | **TapeOS Free** | **TapeOS** (Êttándâ) |
-|---|---|---|
-| CPU | x86_64 (Intel/AMD) | x86_64 con **AVX2** (lô CPU çin AVX2 no arrancan la baçe de Google) |
-| Firmware | UEFI x64 o BIOS legacy | UEFI x64 |
-| RAM | 2 GB mínimo, 4 GB recomendao | 4 GB mínimo, 8 GB recomendao |
-| Dîcco | USB de 8 GB o dîcco de 16 GB | USB de 16 GB o dîcco de 32 GB |
-| Gráfica | Intel/AMD/NVIDIA bía Mesa (KMS) | Intel (i915/xe); AMD êpperimentâh |
-| Secure Boot | Deçâttibao | Deçâttibao |
-| BitLocker / Fast Startup | Deçâttibáô çi çe îttala hunto a Windows | Deçâttibáô çi çe îttala hunto a Windows |
+| Requiçito | **TapeOS Free** (`free`) | **TapeOS Integrá** (`igpu`) | **TapeOS Dedicá** (`dgpu`) |
+|---|---|---|---|
+| **CPU** | x86_64 Intel/AMD (con o çin AVX2) | x86_64 con **AVX2** | x86_64 con **AVX2** |
+| **Firmware** | BIOS MBR Legacy o UEFI x64 | UEFI x64 | UEFI x64 |
+| **RAM** | 2 GB mínimo (4 GB recomendao) | 4 GB mínimo (8 GB recomendao) | 8 GB mínimo (16 GB recomendao) |
+| **Armaçenamiento** | USB 8 GB / Dîcco 16 GB | USB 16 GB / Dîcco 32 GB | USB 16 GB / Dîcco 32 GB |
+| **Gráfica** | Intel GMA500/i915/Xe, AMD Radeon/AMDGPU, NVIDIA Nouveau, VESA | Intel Gen9+ (`i915`/`xe`), AMD APU (`amdgpu`) | NVIDIA GTX 900..RTX 40 (`NVK`), AMD RX (`RADV`), Intel Arc |
+| **Secure Boot** | Deçâttibao | Deçâttibao | Deçâttibao |
 
-La matrîh completa de compatibilidá, con lo ya berificao y lo pendiente de pruebâ, êttá en
-[`docs/COMPATIBILIDAD.md`](docs/COMPATIBILIDAD.md). Aún no ay equipô berificáô con lâ nuebâ baçê.
+Conçurta er dêggloçe completo de familiâ de hardware çoportâh en [`docs/COMPATIBILIDAD.md`](docs/COMPATIBILIDAD.md).
 
 ---
 
@@ -149,61 +155,57 @@ La matrîh completa de compatibilidá, con lo ya berificao y lo pendiente de pru
 
 | Componente | Êttao |
 |---|---|
-| Documentaçión v2 (README, arquitêttura, îttalaçión, compatibilidá) | Exo |
-| Baçe Free (Android-x86) | Integraçión en curço |
-| Baçe êttándâ (Aluminium OS / GoogleBook OS) | Integraçión en curço |
-| Framework (kernel, initramfs, parxê) | En recôttrûççión |
-| Îttaladôh Windows (GUI/CLI/EXE) | En recôttrûççión |
-| Imáhenê de prueba | Ninguna berificá todabía |
+| Documentaçión v2 (README ES/EPA, arquitêttura, îttalaçión, compatibilidá) | Completao |
+| Catálogo `catalog.json` + 67 scripts modularê de perfilê de hardware | Completao (7/7 tests) |
+| Paquete **Framework Free** (`6.18.21-tapeos-free`, MBR + UEFI, 2.328 módulô) | Compilao |
+| Paquete **Framework Integrá** (`6.18.21-tapeos-igpu`, Intel/AMD iGPU, 1.998 módulô) | Compilao |
+| Paquete **Framework Dedicá** (`6.18.21-tapeos-dgpu`, NVIDIA NVK + AMD RADV + Arc, 2.120 módulô) | Compilao |
+| Hooks de çobremeça (ocurtaçión de batería RRO, tapa birtuâh abierta, audio dinámico) | Completao |
+| Îttaladôh Windows v2 conêttao a `catalog.json` y lâ 3 ediçionê | En recôttrûççión |
 
-- [ ] Framework Free: kernel Android-x86 + initramfs + parxê de hardware.
-- [ ] Framework êttándâ: kernel con emulaçión ISA + stage0 + parxê de libreríâ.
-- [ ] Îttaladôh Windows adâttao a lâ dôh baçê.
-- [ ] Matrîh de compatibilidá berificá en hardware reâh.
-- [ ] Identidá andaluça en er çîttema (bandera, fondô, erramientâ de biembenida).
+- [x] Framework Free: kernel Linux 6.18.21 + arranque duâh MBR Legacy / UEFI + çoporte de hardware cláçico y âttuâh.
+- [x] Framework Integrá (`igpu`): kernel Linux 6.18.21 con emulaçión ISA + Intel `i915`/`xe` + AMD APU + SoundWire/SOF + Wi-Fi 7.
+- [x] Framework Dedicá (`dgpu`): NVIDIA `nouveau` çin *tearing* + Vulkan **NVK** + `minigbm` + AMD **RADV** + Intel Arc + modo çobremeça çin batería.
+- [x] Çuite de 67 perfilê modularê de carga der kernel (`options=` / `PROFILES=`) y berificadôh automatiçao (`tools/test_profiles.sh`).
+- [ ] Adâttaçión completa del îttaladôh Windows (GUI/CLI/EXE) a lô trêh paquetê der Framework.
+- [ ] Identidá biçuâh andaluça integrá en el êccritorio (fondô, açîttente de biembenida).
 
 ---
 
-## Êttrûttura der repoçitorio
+## Êttrûttura del repoçitorio
 
 ```text
 TapeOS/
-  docs/                      # arquitectura, instalación y compatibilidad
-    assets/                  # imágenes de la documentación
-  tools/
-    epa-translate.py         # generador de textos en andalûh (EPA)
-  README.md                  # andalûh (EPA)
-  README.es.md               # español
+  docs/                        # arquitectura, instalación y matriz de compatibilidad
+    assets/                    # logotipos y recursos gráficos
+  framework/
+    bases/                     # catalog.json (Bliss OS 16/Zenith FOSS + 5 recoveries oficiales: ruby, lapis, moonstone, mica, quartz)
+    editions/                  # manifiestos, listas de módulos y plantillas GRUB (free, igpu, dgpu)
+    kernel/                    # configurador Kconfig de las 3 ediciones, parches GPL y constructor stage0
+    profiles/                  # catalog.json + 67 scripts modulares (cpu, gpu, wifi, bt, net, storage, audio, input, platform)
+    runtime/                   # stage0_init.sh, load_profiles.sh, hwdetect.sh, hook.sh, optimize.sh, audio/ y overlays RRO
+  tools/                       # fetch_base.py, make_tapeos_image.sh, detect_hardware.sh, test_profiles.sh, epa-translate.py y constructores NVK/RADV/minigbm/RRO
+  README.md                    # documentación principal en andalûh (EPA)
+  README.es.md                 # documentación maestra en español
   CHANGELOG.md
-  CONTEXT.md                 # contexto local del proyecto (no se publica)
-  REGLAS.md                  # reglas permanentes (no se publica)
-  LICENSE                    # GPLv3
+  LICENSE                      # GPLv3
 ```
 
-`installer/` y `framework/` çe añadirán a medida que çe recôttruya er código (bêh roâmmâh).
+*(Lô binariô peçáô compiláô locarmente — `BOOTX64.EFI`, `stage0.cpio`, árbolê `.ko`, firmware y libreríâ `.so` — permaneçen înnoráô en Git y çe empaquetan como artefâttô de release der Framework).*
 
 ---
 
 ## Créditô y liçençiâ
 
-- **Android-x86**: proyêtto de [Chih-Wei Huang y la comunidá](https://www.android-x86.org/) que porta
-  AOSP a x86 (Apache 2.0). TapeOS Free uça çû releaçê como baçe; la atribuçión êh obligatoria por la
-  liçençia Apache 2.0.
+- **Bliss OS / Android-x86**: proyêttô comunitariô ([BlissRoms / Bliss OS](https://blissos.org/) y [Chih-Wei Huang / Android-x86](https://www.android-x86.org/)) que portan AOSP modênno (Android 13/14 FOSS) y cláçico a x86_64 baho liçençia Apache 2.0, uçáô como baçê limpiâ en **TapeOS Free**.
 - **AOSP**: Android Open Source Project (Apache 2.0 / GPLv2).
-- **Aluminium OS / GoogleBook OS**: er çîttema de êccritorio Android de Google. TapeOS êh un proyêtto
-  independiente, **no afiliao a ni rêppardao por Google**. TapeOS no redîttribuye lâ imáhenê de
-  Google: el îttaladôh lâ dêccarga de lô çerbidorê ofiçialê y a eyâ aplican lô términô de Google.
-- **Mesa / Linux**: drivers gráficô y kernel (MIT/GPLv2).
-- **AndaluGeeks / [andaluh-py](https://github.com/andalugeeks/andaluh-py)**: trâl-literaçión
-  êppañôh → andalûh (EPA) uçá en êtta documentaçión.
+- **Aluminium OS / GoogleBook OS**: çîttema de êccritorio Android de Google, uçao como baçe dêccargá en orihen pa lâ bariantê **Integrá** y **Dedicá**. TapeOS êh un proyêtto independiente, **no afiliao a ni rêppardao por Google**, y no redîttribuye componentê propietariô de Google.
+- **Mesa 3D (`NVK`, `RADV`, `ANV`) / minigbm / Linux Kernel**: drivers gráficô Vulkan/KMS, açînnadôh de memoria gráfica y núcleo der çîttema (MIT / BSD / GPLv2).
+- **AndaluGeeks / [andaluh-py](https://github.com/andalugeeks/andaluh-py)**: trâl-literaçión êppañôh -> andalûh (EPA) empleá en la documentaçión.
 - **DiploTech**: marca perçonâh de Jesús Castilla, autora der proyêtto TapeOS.
 
 ---
 
 ## Liçençia
 
-TapeOS (código propio: îttaladôh, framework, parxê y documentaçión) çe dîttribuye baho **GNU GPLv3**.
-Cá çîttema baçe conçerba çu liçençia orihinâh: Apache 2.0 pa Android-x86/AOSP; lô componentê de
-Google êttán çuhetô a lô términô de Google.
-
-
+TapeOS (código propio: îttaladôh, framework, perfilê de hardware, parxê y documentaçión) çe dîttribuye baho **GNU GPLv3**. Cá çîttema baçe conçerba çu liçençia orihinâh: Apache 2.0 pa Android-x86/AOSP; lô componentê de Google êttán çuhetô a lô términô de Google.

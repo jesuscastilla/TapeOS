@@ -1,0 +1,22 @@
+{
+  "edition": "dgpu",
+  "kernel_release": "6.18.21-tapeos-dgpu",
+  "module_build_id": "7e1deac65c417dfa74d85c815e32a56c14e00ccc36a48e3a5288036a46627c0d",
+  "built_at_utc": "2026-11-28T00:27:49Z",
+  "bootx64_efi_bytes": 31532032,
+  "bootx64_efi_sha256": "421eca958b3bfd56e37bff5b5537a4a5471bf0a000d3d5931f497f747aae4b2b",
+  "stage0_cpio_bytes": 29522264,
+  "stage0_cpio_sha256": "72ca0aa4fa7399c614c3046f4eb458eef31fe26991223357485cbde6deb86a56",
+  "module_count": 2126,
+  "firmware_modes": [
+    "uefi-x64",
+    "bios-mbr"
+  ],
+  "requires_avx2": true,
+  "graphics_stack": [
+    "nouveau (NVK)",
+    "amdgpu (RADV)",
+    "xe/i915 (Arc)",
+    "radeon"
+  ]
+}

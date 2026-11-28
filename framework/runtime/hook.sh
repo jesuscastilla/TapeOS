@@ -1,0 +1,789 @@
+# TapeOS pre-Android runtime hook: sourced by stage0_init.sh before switch_root.
+# Environment provided by stage0: /new (Android root), $T (/tapeos/tapeos or /tapeos),
+# $DEV (boot block device), $L (logs/boot-N), $N (boot index), log/fail/shell helpers.
+
+# 1. Ensure /dev/null is a character device (1,3) so zygote_next fd audits never fail
+if [ ! -c /dev/null ]; then
+  rm -f /dev/.tapeos-null
+  if mknod -m 666 /dev/.tapeos-null c 1 3 && mv -f /dev/.tapeos-null /dev/null && [ -c /dev/null ]; then
+    log "hook: recreated /dev/null character device"
+  else
+    rm -f /dev/.tapeos-null
+  fi
+fi
+
+# Reset one-shot MODE=live back to MODE=ask
+if [ -f "$T/tapeos.cfg" ] && grep -q '^MODE=live' "$T/tapeos.cfg" 2>/dev/null; then
+  sed -i 's/^MODE=live/MODE=ask/' "$T/tapeos.cfg" 2>/dev/null || true
+  sync 2>/dev/null || true
+fi
+
+# 2. AVX2 requirement check for Standard / Dedicated GPU editions (REQUIRE_AVX=0 on Free)
+if [ "${REQUIRE_AVX:-1}" != 0 ]; then
+  if ! grep -qw avx2 "${CPUINFO:-/proc/cpuinfo}"; then
+    log "CPU: $(grep -m1 'model name' "${CPUINFO:-/proc/cpuinfo}")"
+    fail "Esta CPU carece de AVX2, requerido por el enlazador dinamico de esta edicion. Usa TapeOS Free para equipos sin AVX2 (o REQUIRE_AVX=0 en tapeos.cfg)."
+  fi
+fi
+
+modprobe -q zram 2>/dev/null && log "hook: zram loaded" || true
+[ -e /sys/accessibility/speakup/synth ] && echo "none" > /sys/accessibility/speakup/synth 2>/dev/null || true
+
+# Point late firmware requests (after switch_root) at /postinstall/tapeos/firmware
+FWP=/sys/module/firmware_class/parameters/path
+if [ -d /tapeos/tapeos/firmware ]; then
+  echo -n /postinstall/tapeos/firmware > "$FWP" 2>/dev/null || true
+elif [ -d /tapeos/firmware ]; then
+  echo -n /postinstall/firmware > "$FWP" 2>/dev/null || true
+fi
+
+# 3. Mask incompatible vendor kernel modules when running on Standard/dGPU base
+[ -f "$T/mask_vendor_modules.sh" ] && { . "$T/mask_vendor_modules.sh"; tapeos_mask_vendor_modules || true; }
+
+# 4. SHA-256-anchored binary library patches (ISA hot-path & software KeyMint)
+tapeos_bind_patches() {
+  tp_ok=0; tp_bad=0
+  [ -f "$T/patched/MANIFEST" ] || return 0
+  while read -r tp_kind tp_target tp_want tp_file tp_rest; do
+    case "$tp_kind" in early|bind) ;; *) continue ;; esac
+    if grep -q " $tp_target " /proc/mounts; then
+      tp_ok=$((tp_ok+1))
+    elif [ -f "$T/$tp_file" ] && [ -f "$tp_target" ]; then
+      tp_have=$(sha256sum "$tp_target" | cut -d' ' -f1)
+      if [ "$tp_have" = "$tp_want" ] && mount --bind "$T/$tp_file" "$tp_target"; then
+        log "hook: patched $tp_target ($tp_file) active"
+        tp_ok=$((tp_ok+1))
+      else
+        tp_bad=$((tp_bad+1))
+      fi
+    else
+      tp_bad=$((tp_bad+1))
+    fi
+  done < "$T/patched/MANIFEST"
+  log "hook: PATCH-STATUS $tp_ok applied, $tp_bad skipped"
+}
+
+# 5. Graphics & Vulkan HAL auto-selection (Intel ANV / NVIDIA NVK / AMD RADV / SwiftShader)
+TAPEOS_GRALLOC_SHA=${TAPEOS_GRALLOC_SHA:-d48536951fd0e9643e71a5c8843e90833ce3e212e182782185470e2fbbfad673}
+TAPEOS_LIBGBM_SHA=${TAPEOS_LIBGBM_SHA:-64a0f2537a5917822cb3f538dc74229e7ccf4ca45a30265bb97f742678ba294e}
+TAPEOS_VKINTEL_SHA=${TAPEOS_VKINTEL_SHA:-5c687450523ea9ed9e8d4d9cc98ef4fef6c8d592d46db4bf425ad571dc6f7c73}
+
+tapeos_gpu_cards() {
+  for c in ${SYSFS:-/sys}/class/drm/card*; do
+    [ -e "$c" ] || continue
+    case ${c##*/} in card*-*) continue ;; esac
+    d=$(readlink "$c/device/driver" 2>/dev/null); d=${d##*/}
+    echo "${c##*/} ${d:-none}"
+  done
+}
+
+tapeos_gpu_real() {
+  case "$1" in none|simpledrm|simple-framebuffer|efifb|vesafb|vkms) return 1 ;; esac
+  return 0
+}
+
+tapeos_gpu_intel_has_vulkan() {
+  [ "${1:-}" = xe ] && return 0
+  _ver=$(dmesg 2>/dev/null | grep -m1 -o 'integrated display version [0-9]*' | awk '{print $4}')
+  if [ -n "$_ver" ] && [ "$_ver" -lt 9 ] 2>/dev/null; then return 1; fi
+  if dmesg 2>/dev/null | grep -qiE 'Found (broadwell|haswell|ivybridge|sandybridge|valleyview|cherryview)'; then return 1; fi
+  for _d in ${SYSFS:-/sys}/bus/pci/devices/*; do
+    [ -e "$_d/class" ] || continue
+    case "$(cat "$_d/class" 2>/dev/null)" in 0x03*)
+      [ "$(cat "$_d/vendor" 2>/dev/null)" = 0x8086 ] || continue
+      _dev=$(cat "$_d/device" 2>/dev/null | tr '[:upper:]' '[:lower:]')
+      case "$_dev" in
+        0x16*|0x04*|0x0a*|0x0c*|0x0d*|0x0f*|0x22*|0x015*|0x016*|0x010*|0x011*|0x012*) return 1 ;;
+      esac
+      ;;
+    esac
+  done
+  return 0
+}
+
+tapeos_gpu_decide() {
+  GPU_SW=0
+  case "${GPU_SOFTWARE:-auto}" in
+    0) log "hook: non-Intel GPU replacement off (GPU_SOFTWARE=0)"; return 0 ;;
+    1) GPU_SW=1; log "hook: non-Intel GPU replacement forced (GPU_SOFTWARE=1)"; return 0 ;;
+  esac
+  w=0; real=""; intel=""
+  while :; do
+    real=""; intel=""
+    for e in $(tapeos_gpu_cards | tr ' ' ','); do
+      drv=${e#*,}
+      case "$drv" in
+        i915|xe) intel=$drv ;;
+        *) tapeos_gpu_real "$drv" && real="$real ${e%%,*}:$drv" ;;
+      esac
+    done
+    # On dedicated GPU desktops/laptops where nouveau or amdgpu drives the connected monitor,
+    # prefer the dedicated GPU driver over an unconnected iGPU
+    if [ -n "$real" ] && ! grep -q '^connected' /sys/class/drm/card*-eDP-*/status 2>/dev/null; then
+      for _cs in /sys/class/drm/card*-*/status; do
+        [ -f "$_cs" ] || continue
+        if grep -q '^connected' "$_cs" 2>/dev/null; then
+          _cc=${_cs%/status}; _cc=${_cc##*/}; _cc=${_cc%%-*}
+          _cdrv=$(readlink "/sys/class/drm/$_cc/device/driver" 2>/dev/null); _cdrv=${_cdrv##*/}
+          case "$_cdrv" in nouveau|amdgpu|radeon) intel="" ; break ;; esac
+        fi
+      done
+    fi
+    if [ -n "$intel" ]; then
+      if tapeos_gpu_intel_has_vulkan "$intel"; then
+        log "hook: Intel GPU ($intel Gen9+) active with native ANV Vulkan"
+        return 0
+      else
+        GPU_SW=1
+        log "hook: Intel Gen<=8 detected; selecting SwiftShader Vulkan fallback"
+        return 0
+      fi
+    fi
+    [ -n "$real" ] && break
+    [ "$w" -ge "${1:-0}" ] && break
+    sleep 1; w=$((w+1))
+  done
+  if [ -n "$real" ]; then
+    GPU_SW=1
+    log "hook: dedicated/non-Intel DRM GPU active ($real after ${w}s)"
+  fi
+}
+
+tapeos_find_vk_asset() {
+  if [ -f "$T/vulkan/$1" ]; then
+    echo "$T/vulkan/$1"
+  elif [ -f "$T/patched/$1" ]; then
+    echo "$T/patched/$1"
+  fi
+}
+
+tapeos_gpu_bind() {
+  _src=$(tapeos_find_vk_asset "$2")
+  if [ -z "$_src" ] || [ ! -f "$_src" ]; then
+    log "hook: gpu asset $2 missing ($1 not bound)"
+    return 1
+  fi
+  [ -f "$3" ] || return 1
+  if [ "${GPU_STRICT_SHA:-0}" = 1 ] && [ -n "${4:-}" ] && [ "$(sha256sum "$3" | cut -d' ' -f1)" != "$4" ]; then
+    log "hook: $1 NOT replaced (strict SHA mismatch on $3)"
+    return 1
+  fi
+  mount --bind "$_src" "$3" && log "hook: $1 bound ($_src)" || return 1
+}
+
+tapeos_gpu_vulkan() {
+  case "${GPU_VULKAN:-auto}" in
+    swiftshader|radv|nvk) echo "$GPU_VULKAN"; return 0 ;;
+  esac
+  if [ -n "$(tapeos_find_vk_asset vulkan.nvk.so)" ] && tapeos_gpu_cards | grep -q ' nouveau$'; then
+    echo nvk
+  elif [ -n "$(tapeos_find_vk_asset vulkan.radv.so)" ] && tapeos_gpu_cards | grep -q ' amdgpu$'; then
+    echo radv
+  else
+    echo swiftshader
+  fi
+}
+
+tapeos_gpu_enable() {
+  GPU_HW_VK=0
+  GPU_VK_NATIVE=0
+  V=${NEWROOT:-/new}/vendor
+  [ -d "$V/lib64" ] || return 0
+  if [ -n "$(tapeos_find_vk_asset libminigbm_gralloc.nouveau.so)" ] && tapeos_gpu_cards | grep -q ' nouveau$'; then
+    tapeos_gpu_bind "gralloc (nouveau block-linear)" libminigbm_gralloc.nouveau.so "$V/lib64/libminigbm_gralloc.so" "$TAPEOS_GRALLOC_SHA" || GPU_SW=0
+    tapeos_gpu_bind "libgbm (nouveau)" libgbm.nouveau.so "$V/lib64/libgbm.so" "$TAPEOS_LIBGBM_SHA" || true
+  else
+    tapeos_gpu_bind "gralloc (amdgpu/linear)" libminigbm_gralloc.amdgpu.so "$V/lib64/libminigbm_gralloc.so" "$TAPEOS_GRALLOC_SHA" || GPU_SW=0
+    tapeos_gpu_bind "libgbm (amdgpu/linear)" libgbm.amdgpu.so "$V/lib64/libgbm.so" "$TAPEOS_LIBGBM_SHA" || true
+  fi
+  _gvk=$(tapeos_gpu_vulkan)
+  if [ "$_gvk" = nvk ] && tapeos_gpu_bind "Vulkan HAL (Mesa NVK NVIDIA)" vulkan.nvk.so "$V/lib64/hw/vulkan.intel.so" "$TAPEOS_VKINTEL_SHA"; then
+    GPU_HW_VK=1
+    GPU_VK_NATIVE=1
+  elif [ "$_gvk" = radv ] && tapeos_gpu_bind "Vulkan HAL (Mesa RADV AMD)" vulkan.radv.so "$V/lib64/hw/vulkan.intel.so" "$TAPEOS_VKINTEL_SHA"; then
+    GPU_HW_VK=1
+  else
+    tapeos_gpu_bind "Vulkan HAL (SwiftShader CPU)" vulkan.swiftshader.so "$V/lib64/hw/vulkan.intel.so" "$TAPEOS_VKINTEL_SHA" || GPU_SW=0
+  fi
+}
+
+# 6. Primary DRM display node mapping (/dev/dri/card0 -> card with connected display)
+tapeos_drm_setup() {
+  mkdir -p -m 0755 /dev/dri
+  for _c in /sys/class/drm/card[0-9]* /sys/class/drm/renderD[0-9]*; do
+    [ -f "$_c/dev" ] || continue
+    _name=${_c##*/}; _dev=$(cat "$_c/dev")
+    [ -c "/dev/dri/$_name" ] || mknod -m 0666 "/dev/dri/$_name" c "${_dev%:*}" "${_dev#*:}"
+  done
+  _prim=""
+  for _s in /sys/class/drm/card*-*/status; do
+    [ -f "$_s" ] || continue
+    if grep -q '^connected' "$_s" 2>/dev/null; then
+      _prim=${_s%/status}; _prim=${_prim##*/}; _prim=${_prim%%-*}; break
+    fi
+  done
+  if [ -z "$_prim" ]; then
+    for _c in /sys/class/drm/card[0-9]*; do
+      case ${_c##*/} in card*-*) continue ;; esac
+      _drv=$(readlink "$_c/device/driver" 2>/dev/null); _drv=${_drv##*/}
+      case "$_drv" in i915|xe|amdgpu|nouveau|radeon) _prim=${_c##*/}; break ;; esac
+    done
+  fi
+  if [ -n "$_prim" ] && [ "$_prim" != "card0" ] && [ -f "/sys/class/drm/$_prim/dev" ]; then
+    _pdev=$(cat "/sys/class/drm/$_prim/dev")
+    rm -f /dev/dri/card0
+    mknod -m 0666 /dev/dri/card0 c "${_pdev%:*}" "${_pdev#*:}"
+    log "hook: primary display on $_prim ($_pdev) mapped to /dev/dri/card0"
+  fi
+  chmod 0666 /dev/dri/* 2>/dev/null || true
+}
+
+tapeos_drm_setup
+
+# Skip Standard-edition vendor hooks if booting TapeOS Free (AOSP / Android-x86)
+if [ ! -f /new/vendor/build.prop ] || [ ! -d /new/system/etc/init ]; then
+  log "hook: TapeOS Free rootfs detected; skipping desktop vendor HAL overrides"
+  return 0 2>/dev/null || exit 0
+fi
+
+tapeos_gpu_decide "${GPU_WAIT:-20}"
+[ "$GPU_SW" = 1 ] && tapeos_gpu_enable
+
+for _g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do echo performance > "$_g" 2>/dev/null || true; done
+for _e in /sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference; do echo performance > "$_e" 2>/dev/null || true; done
+
+# 7. Fake bootdisk for boot HAL (RAM copy so boot volume can remount cleanly)
+if [ -f "$T/bootdisk.img" ]; then
+  _bdi="$T/bootdisk.img"
+  [ "${BOOTDISK_RAM:-1}" != 0 ] && mkdir -p /tmp && cp "$T/bootdisk.img" /tmp/bootdisk.img 2>/dev/null && _bdi=/tmp/bootdisk.img
+  losetup -P /dev/loop6 "$_bdi" 2>/dev/null; sleep 1; mdev -s 2>/dev/null
+  mknod -m 600 /dev/block/loop6 b 7 6 2>/dev/null
+  i=1
+  for n in misc vbmeta_a vbmeta_b; do
+    [ -f "/sys/class/block/loop6p$i/dev" ] || continue
+    [ -e "/dev/block/loop6p$i" ] || mknod -m 600 "/dev/block/loop6p$i" b $(tr : ' ' < "/sys/class/block/loop6p$i/dev")
+    ln -sf "/dev/block/loop6p$i" "/dev/block/by-name/$n"
+    i=$((i+1))
+  done
+  for b in boot_a boot_b vendor_boot_a vendor_boot_b init_boot_a init_boot_b; do
+    ln -sf /dev/block/loop6p1 "/dev/block/by-name/$b"
+  done
+fi
+
+# Mask SetupWizard and fake crossystem
+mkdir -p /tmp/empty_suw
+for suw_dir in /new/product/priv-app/*SetupWizard* /new/system_ext/priv-app/*SetupWizard* /new/product/priv-app/*setupwizard* /new/system_ext/priv-app/*setupwizard*; do
+  [ -d "$suw_dir" ] && mount --bind /tmp/empty_suw "$suw_dir" 2>/dev/null
+done
+[ -f "$T/crossystem" ] && [ -f /new/vendor/bin/crossystem ] && mount --bind "$T/crossystem" /new/vendor/bin/crossystem
+
+# IIO sensor permissions
+if [ -d /new/vendor/etc/ueventd ] && [ -f /new/vendor/etc/ueventd.rc ]; then
+  mkdir -p /tmp/tapeos-ueventd && cp -a /new/vendor/etc/ueventd/. /tmp/tapeos-ueventd/ && \
+    printf '%s\n' \
+      '/sys/bus/iio/devices/iio:device* in_accel_sampling_frequency 0660 system system' \
+      '/sys/bus/iio/devices/iio:device* in_anglvel_sampling_frequency 0660 system system' \
+      > /tmp/tapeos-ueventd/ueventd.tapeos-sensors.rc && \
+    mount -t tmpfs -o mode=0755,nosuid,nodev tmpfs /new/vendor/etc/ueventd && \
+    cp -a /tmp/tapeos-ueventd/. /new/vendor/etc/ueventd/ || true
+fi
+
+tapeos_touchpads() {
+  awk -v RS= -F'\n' '{
+    bus = ""; v = ""; p = ""; name = ""
+    for (i = 1; i <= NF; i++) {
+      if ($i ~ /^I: /) { n = split($i, a, " "); for (j = 1; j <= n; j++) {
+        if (a[j] ~ /^Bus=/) bus = substr(a[j], 5); if (a[j] ~ /^Vendor=/) v = substr(a[j], 8); if (a[j] ~ /^Product=/) p = substr(a[j], 9) } }
+      if ($i ~ /^N: Name=/) name = tolower($i)
+    }
+    if (name ~ /touchpad|trackpad/ && bus != "0003" && v != "" && p != "") print tolower(v) ":" tolower(p)
+  }' "${INPUTS:-/proc/bus/input/devices}" 2>/dev/null | sort -u
+}
+
+# 8. Mount /postinstall read-only for Android apps and stage /system/etc/init/tapeos.rc
+PI_SUB=""
+[ "$T" = "/tapeos/tapeos" ] && PI_SUB="/tapeos"
+if mount --bind /tapeos /new/postinstall; then
+  if [ "${POSTINSTALL_RW:-0}" != 1 ]; then
+    mount -o remount,bind,ro,nosuid,nodev /new/postinstall 2>/dev/null || true
+    if [ -d "/new/postinstall${PI_SUB}/logs" ] && mount -t tmpfs -o mode=0700,size=64k,nosuid,nodev,noexec tapeos-logs "/new/postinstall${PI_SUB}/logs" 2>/dev/null; then
+      mkdir -m 0700 "/new/postinstall${PI_SUB}/logs/boot-$N" && mount --bind "$L" "/new/postinstall${PI_SUB}/logs/boot-$N" 2>/dev/null || true
+    fi
+  fi
+
+  mkdir -p /tmp/sysinit && cp -a /new/system/etc/init/. /tmp/sysinit/
+  rm -f /tmp/sysinit/gscutil.rc /tmp/sysinit/gscd.rc /tmp/sysinit/timberslide.rc /tmp/sysinit/udsattestation.rc /tmp/sysinit/mmd.rc
+
+  case "${RESOLUTION:-}" in [0-9]*x[0-9]*) WMSIZE=$RESOLUTION ;; *) WMSIZE=reset ;; esac
+  [ "${TRUSTY_VM:-0}" = 1 ] && TRUSTYSTOP="# keep Trusty VM" || TRUSTYSTOP="stop trusty_security_protected_vm_launcher"
+
+  # Touchpad low-latency IDC files
+  IDCRC=""
+  if [ "${TOUCHPAD_FLICK:-1}" != 0 ]; then
+    for tp in $(tapeos_touchpads); do
+      IDCN=Vendor_${tp%:*}_Product_${tp#*:}.idc
+      printf 'device.internal = 1\ntouch.deviceType = touchPad\ngestureProp.Drumroll_Suppression_Enable = 0\ngestureProp.Change_Timeout = 0.02\n' > "$L/$IDCN" && \
+      IDCRC="$IDCRC
+    copy /postinstall${PI_SUB}/logs/boot-$N/$IDCN /data/system/devices/idc/$IDCN
+    chown system system /data/system/devices/idc/$IDCN
+    chmod 0644 /data/system/devices/idc/$IDCN"
+    done
+    [ -n "$IDCRC" ] && IDCRC="    mkdir /data/system 0775 system system
+    mkdir /data/system/devices 0775 system system
+    mkdir /data/system/devices/idc 0775 system system$IDCRC"
+  fi
+
+  # GPU IRQ symlink for i915 power HAL
+  TAPEOS_GPU_IRQ_LINK=""
+  if ! ls -d /proc/irq/*/xe >/dev/null 2>&1; then
+    for _gi in /proc/irq/*/i915; do
+      [ -e "$_gi" ] || break
+      _gi=${_gi%/i915}; _gi=/proc/irq/${_gi##*/}
+      TAPEOS_GPU_IRQ_LINK="on property:init.svc.vendor.set_power_symlinks=stopped
+    symlink $_gi /dev/power/irq-by-name/xe"
+      break
+    done
+  fi
+
+  # Desktop PC virtual open Lid Switch (prevents DesktopAudioVolumeService from muting audio on PCs without SW_LID)
+  TAPEOS_LID_SERVICE=""
+  TAPEOS_LID_START=""
+  if [ "${DESKTOP_LID_OPEN:-1}" != 0 ] && [ -x "$T/tapeos_lid_open" ] && \
+     ! grep -qi 'Lid Switch' /proc/bus/input/devices 2>/dev/null; then
+    modprobe -q uinput 2>/dev/null || true
+    if [ -c /dev/uinput ] || [ -c /dev/misc/uinput ]; then
+      TAPEOS_LID_SERVICE="service tapeos_lid_open /postinstall${PI_SUB}/tapeos_lid_open
+    user root
+    group root input
+    seclabel u:r:shell:s0
+    disabled"
+      TAPEOS_LID_START="    start tapeos_lid_open"
+      log "hook: desktop PC without Lid Switch detected; enabling virtual open Lid Switch"
+    fi
+  fi
+
+  # Desktop PC No-Battery RRO overlays (ignores wireless HID peripherals with scope=Device)
+  TAPEOS_NO_BATTERY=0
+  case "${HIDE_BATTERY:-auto}" in
+    0) TAPEOS_NO_BATTERY=0 ;;
+    1) TAPEOS_NO_BATTERY=1 ;;
+    *)
+      _has_sys_bat=0
+      for _ps in ${SYSFS:-/sys}/class/power_supply/*; do
+        [ -f "$_ps/type" ] || continue
+        [ "$(cat "$_ps/type" 2>/dev/null)" = "Battery" ] || continue
+        [ "$(cat "$_ps/scope" 2>/dev/null)" = "Device" ] && continue
+        _has_sys_bat=1
+        break
+      done
+      [ "$_has_sys_bat" = 0 ] && TAPEOS_NO_BATTERY=1
+      ;;
+  esac
+  TAPEOS_NOBATTERY_PROP=""
+  if [ "$TAPEOS_NO_BATTERY" = 1 ]; then
+    TAPEOS_NOBATTERY_PROP="    setprop ro.tapeos.no_battery 1"
+    if [ -d /new/product/overlay ] && [ -s "$T/display/tapeos-nobattery-settings.apk" ]; then
+      mkdir -p /tmp/poverlay && mount --bind /new/product/overlay /tmp/poverlay && \
+        mount -t tmpfs -o mode=0755 tmpfs /new/product/overlay && \
+        { for _po in /tmp/poverlay/*; do
+            [ -e "$_po" ] || continue
+            _pn=${_po##*/}
+            { [ -d "$_po" ] && mkdir -p "/new/product/overlay/$_pn" || : > "/new/product/overlay/$_pn"; } && \
+              mount --bind "$_po" "/new/product/overlay/$_pn"
+          done; } && \
+        { _nb_cnt=0
+          for _nb_apk in tapeos-nobattery-settings.apk tapeos-nobattery-systemui.apk tapeos-nobattery-framework.apk; do
+            if [ -s "$T/display/$_nb_apk" ] && cp "$T/display/$_nb_apk" "/new/product/overlay/$_nb_apk" && \
+               chmod 0644 "/new/product/overlay/$_nb_apk"; then
+              _nb_cnt=$((_nb_cnt + 1))
+            fi
+          done
+          log "hook: desktop PC (no system battery): staged $_nb_cnt no-battery RRO overlays"; } || true
+    fi
+    if [ -f /new/system_ext/etc/init/lowbatteryalert.rc ]; then
+      : > /tmp/empty_lowbat.rc && mount --bind /tmp/empty_lowbat.rc /new/system_ext/etc/init/lowbatteryalert.rc 2>/dev/null || true
+    fi
+  fi
+
+  cat > /tmp/sysinit/tapeos.rc <<RC
+service tapeos_crashlog /system/bin/logcat -b crash -v threadtime -f /postinstall${PI_SUB}/logs/boot-$N/crash.txt
+    user root
+    group root log
+    seclabel u:r:shell:s0
+
+service tapeos_sync /system/bin/sh -c "while true; do sleep 5; sync; done"
+    user root
+    group root
+    seclabel u:r:shell:s0
+
+service tapeos_skip_setup /system/bin/sh -c "sleep 1; settings put --user 0 secure user_setup_complete 1; settings put --user 10 secure user_setup_complete 1; settings put secure user_setup_complete 1; settings put global device_provisioned 1; settings put global setup_wizard_has_run 1; settings put global force_resizable_activities 1; settings put global enable_freeform_support 1; settings put global ota_disable_automatic_update 1; settings put global auto_system_update 0; setprop ro.setupwizard.mode DISABLED; am start --user 10 -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null; am start -n com.google.android.apps.nexuslauncher/.NexusLauncherActivity -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null"
+    user root
+    group root
+    seclabel u:r:shell:s0
+    oneshot
+
+service tapeos_optimize /system/bin/sh /postinstall${PI_SUB}/optimize.sh
+    user root
+    group root
+    seclabel u:r:shell:s0
+    oneshot
+
+service tapeos_nativezygote /system/bin/sh /postinstall${PI_SUB}/native_zygote.sh $N
+    user root
+    group root
+    seclabel u:r:shell:s0
+    oneshot
+    disabled
+
+service tapeos_wmsize /system/bin/wm size $WMSIZE
+    user root
+    group root
+    seclabel u:r:shell:s0
+    oneshot
+    disabled
+
+service tapeos_soft_gk /postinstall${PI_SUB}/soft_gk
+    class hal
+    user system
+    group system
+    seclabel u:r:hal_gatekeeper_default:s0
+    interface aidl android.hardware.gatekeeper.IGatekeeper/default
+
+service tapeos_ksu /system/bin/sh /postinstall${PI_SUB}/ksu/install.sh $N ${KSU_MANAGER:-1}
+    user root
+    group root
+    seclabel u:r:shell:s0
+    oneshot
+    disabled
+
+$TAPEOS_LID_SERVICE
+
+on early-init
+    restorecon_recursive /dev/input
+    restorecon_recursive /dev/dri
+    restorecon_recursive /dev/snd
+    setprop ro.boot.hypervisor.vm.supported 1
+    setprop sys.use_memfd true
+    setprop sys.tapeos_dri_fixed 1
+$TAPEOS_LID_START
+$TAPEOS_NOBATTERY_PROP
+
+on property:sys.tapeos_dri_fixed=1
+    restart vendor.drm-widevine-hal
+
+$TAPEOS_GPU_IRQ_LINK
+
+on init && property:trusty.security_vm.enabled=1
+    setprop desktop.security_vm.vm_image /system_ext/etc/vm/trusty_vm/desktop_trusty_ext_boot_signed.elf
+    setprop trusty.security_vm.vm_cid 200
+    setprop trusty.security_vm.nonsecure_vm_ready 1
+    setprop ro.hardware.trusty_ipc_dev.gatekeeper VSOCK:200:0
+    setprop storageproxyd_system.trusty_ipc_dev VSOCK:200:0
+
+on early-fs
+    start trusty_security_protected_vm_launcher
+
+on post-fs
+    start tapeos_sync
+    start tapeos_crashlog
+
+on post-fs-data
+    start tapeos_sync
+    start tapeos_crashlog
+    start tapeos_ksu
+$IDCRC
+
+on boot
+    setprop persist.zygote.zygote_next.start_on_boot false
+    start tapeos_nativezygote
+
+on property:sys.boot_completed=1
+    write /sys/accessibility/speakup/synth none
+    $TRUSTYSTOP
+    start tapeos_skip_setup
+    start tapeos_optimize
+    start tapeos_wmsize
+    start tapeos_ksu
+RC
+
+  if [ -f "$T/apex_patch.sh" ] && [ -f /tmp/sysinit/hw/init.rc ] && \
+     [ "$(grep -c '^    wait_for_prop apexd.status activated$' /tmp/sysinit/hw/init.rc)" = 1 ]; then
+    sed -i "s#^    wait_for_prop apexd.status activated\$#&\n    exec u:r:shell:s0 root root -- /system/bin/sh /postinstall${PI_SUB}/apex_patch.sh#" /tmp/sysinit/hw/init.rc
+  fi
+
+  mount -t tmpfs -o mode=0755 tmpfs /new/system/etc/init && cp -a /tmp/sysinit/. /new/system/etc/init/ && \
+    log "hook: TapeOS init overlay active"
+fi
+
+# 9. Dynamic UI density & DMI model + GPU RenderEngine / SurfaceFlinger properties
+if [ "${DENSITY:-auto}" = "auto" ] || [ -z "${DENSITY:-}" ]; then
+  DENSITY=""
+  for _s in /sys/class/drm/card*-*/status; do
+    [ -f "$_s" ] || continue
+    if grep -q '^connected$' "$_s" 2>/dev/null; then
+      _d=$(dirname "$_s")
+      _res=$(head -n1 "$_d/modes" 2>/dev/null | tr -d '\r\n')
+      if [ -n "$_res" ]; then
+        _w=$(echo "$_res" | cut -d'x' -f1); _h=$(echo "$_res" | cut -d'x' -f2)
+        if [ "$_w" -le 1366 ]; then DENSITY=140
+        elif [ "$_w" -le 1600 ]; then DENSITY=160
+        elif [ "$_w" -le 1920 ]; then [ "$_h" -ge 1200 ] && DENSITY=180 || DENSITY=160
+        elif [ "$_w" -le 2560 ]; then DENSITY=220
+        elif [ "$_w" -le 2880 ]; then DENSITY=240
+        else DENSITY=320; fi
+        log "hook: auto-detected display ${_res} -> density $DENSITY"
+        break
+      fi
+    fi
+  done
+fi
+case "${DENSITY:-}" in ''|*[!0-9]*) DENSITY="" ;; esac
+
+if [ "${DEVICE_MODEL:-auto}" = "auto" ]; then
+  _prod=$(cat /sys/class/dmi/id/product_name 2>/dev/null | tr -d '\000\r\n' | sed -e 's/[[:space:]]\+/ /g' -e 's/^ *//; s/ *$//')
+  _vend=$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null | tr -d '\000\r\n' | sed -e 's/[[:space:]]\+/ /g' -e 's/^ *//; s/ *$//')
+  case "$_prod" in ''|'None'|'Default string'|'System Product Name'|'To be filled by O.E.M.'|'System Version') _prod="" ;; esac
+  if [ -n "$_prod" ]; then
+    case "$_prod" in *"$_vend"*) DEVICE_MODEL="$_prod" ;; *) DEVICE_MODEL="$_vend $_prod" ;; esac
+  else
+    DEVICE_MODEL=""
+  fi
+fi
+
+DROP='^ro.boot.hypervisor.protected_vm.supported=|^ro.surface_flinger.has_wide_color_display=|^ro.surface_flinger.has_HDR_display=|^ro.vendor.hwc.drm.min_refresh_rate=|^log.tag.drmhwc=|^persist.log.tag.drmhwc='
+[ "$GPU_SW" = 1 ] && DROP="$DROP|^ro.surface_flinger.supports_background_blur=|^persist.sys.sf.disable_blurs=|^ro.launcher.blur.appLaunch=|^ro.vendor.hwc.use_overlay_planes=|^vendor.hwc.drm.use_overlay_planes=|^vendor.hwc.drm.scale_with_gpu=|^vendor.hwc.drm.enable_color_pipeline=|^vendor.hwc.drm.force_color_mode=|^vendor.hwc.drm.persistent_hdr=|^vendor.hwc.drm.use_log_gamma_lut=|^vendor.hwc.use_log_gamma_lut=|^ro.hwui.use_vulkan=|^ro.surface_flinger.default_composition_pixel_format=|^debug.renderengine.backend=|^debug.renderengine.graphite=|^debug.renderengine.graphite_desktop_optin=|^debug.renderengine.vulkan=|^ro.hwui.render_ahead=|^ro.surface_flinger.max_frame_buffer_acquired_buffers=|^debug.sf.enable_gl_backpressure="
+[ -n "$DENSITY" ] && DROP="$DROP|^ro.sf.lcd_density="
+[ -n "$DEVICE_MODEL" ] && DROP="$DROP|^ro.product.model=|^ro.product.vendor.model=|^ro.product.marketname=|^ro.product.vendor.marketname="
+
+{
+  grep -v -E "$DROP" /new/vendor/build.prop
+  echo "ro.surface_flinger.has_wide_color_display=false"
+  echo "ro.surface_flinger.has_HDR_display=false"
+  echo "log.tag.drmhwc=WARN"
+  echo "persist.log.tag.drmhwc=WARN"
+  echo "log.tag.touchpad-inhibitor=ERROR"
+  if [ "$GPU_SW" = 1 ]; then
+    echo "ro.surface_flinger.supports_background_blur=0"
+    if [ "${GPU_HW_VK:-0}" = 1 ]; then
+      echo "ro.tapeos.software_rendering=0"
+    else
+      echo "ro.tapeos.software_rendering=1"
+    fi
+    echo "persist.sys.sf.disable_blurs=1"
+    echo "ro.launcher.blur.appLaunch=0"
+    echo "vendor.hwc.drm.enable_color_pipeline=false"
+    echo "vendor.hwc.drm.force_color_mode=7"
+    echo "vendor.hwc.drm.persistent_hdr=false"
+    echo "vendor.hwc.drm.use_log_gamma_lut=false"
+    echo "vendor.hwc.use_log_gamma_lut=false"
+    echo "ro.surface_flinger.default_composition_pixel_format=2"
+    if [ "${GPU_VK_NATIVE:-0}" = 1 ]; then
+      # Hardware Vulkan GPU with native SkiaVk (NVIDIA NVK): zero-copy KMS scanout + hardware cursor + triple-buffering
+      echo "ro.vendor.hwc.use_overlay_planes=true"
+      echo "ro.hwui.use_vulkan=true"
+      echo "debug.renderengine.backend=skiavkthreaded"
+      echo "debug.renderengine.graphite=false"
+      echo "debug.renderengine.graphite_desktop_optin=false"
+      echo "debug.renderengine.vulkan=true"
+      echo "ro.surface_flinger.max_frame_buffer_acquired_buffers=3"
+      echo "debug.sf.rounded_corner_opaque_optimization=true"
+    else
+      if tapeos_gpu_cards 2>/dev/null | grep -qE " (i915|xe|nouveau)$"; then
+        echo "ro.vendor.hwc.use_overlay_planes=true"
+        echo "vendor.hwc.drm.use_overlay_planes=0"
+      else
+        echo "ro.vendor.hwc.use_overlay_planes=false"
+        echo "vendor.hwc.drm.use_overlay_planes=0"
+        echo "vendor.hwc.drm.scale_with_gpu=1"
+      fi
+      echo "ro.hwui.use_vulkan=false"
+      echo "debug.renderengine.backend=skiaglthreaded"
+      echo "debug.renderengine.graphite=false"
+      echo "debug.renderengine.graphite_desktop_optin=false"
+      echo "debug.renderengine.vulkan=false"
+      echo "ro.hwui.render_ahead=0"
+      echo "ro.surface_flinger.max_frame_buffer_acquired_buffers=2"
+      echo "debug.sf.enable_gl_backpressure=0"
+      echo "debug.sf.rounded_corner_opaque_optimization=true"
+    fi
+  fi
+  [ -n "$DENSITY" ] && echo "ro.sf.lcd_density=$DENSITY"
+  if [ -n "$DEVICE_MODEL" ]; then
+    echo "ro.product.model=$DEVICE_MODEL"
+    echo "ro.product.vendor.model=$DEVICE_MODEL"
+    echo "ro.product.marketname=$DEVICE_MODEL"
+    echo "ro.product.vendor.marketname=$DEVICE_MODEL"
+  fi
+} > /tmp/vendor.build.prop && mount --bind /tmp/vendor.build.prop /new/vendor/build.prop
+
+# 10. AMD CPU native bridge switch (Houdini -> Berberis libndk_translation.so)
+if grep -q 'AuthenticAMD' /proc/cpuinfo 2>/dev/null && [ -f /new/system/lib64/libndk_translation.so ]; then
+  _nb_i=0
+  for _nb_f in /new/system/build.prop /new/system/etc/prop.default /new/system_ext/etc/build.prop /new/product/etc/build.prop /new/vendor/default.prop /new/vendor/build.prop /new/odm/etc/build.prop; do
+    if [ -f "$_nb_f" ] && grep -q '^ro\.dalvik\.vm\.native\.bridge=libhoudini\.so$' "$_nb_f" 2>/dev/null; then
+      _nb_i=$((_nb_i + 1))
+      sed 's/^ro\.dalvik\.vm\.native\.bridge=libhoudini\.so$/ro.dalvik.vm.native.bridge=libndk_translation.so/' "$_nb_f" > "/tmp/nb_prop_${_nb_i}.prop" && \
+        mount --bind "/tmp/nb_prop_${_nb_i}.prop" "$_nb_f"
+    fi
+  done
+fi
+
+# 11. USB camera fallbacks on non-Intel GPUs (disable Intel VA-API JPEG & Vulkan stream manipulators)
+if [ "$GPU_SW" = 1 ] && [ -f /new/vendor/etc/camera/internal_usb_camera_info.txtpb ]; then
+  sed 's/^use_hardware_jpeg_decoder: true$/use_hardware_jpeg_decoder: false/' /new/vendor/etc/camera/internal_usb_camera_info.txtpb > /tmp/internal_usb_camera_info.txtpb && \
+    mount --bind /tmp/internal_usb_camera_info.txtpb /new/vendor/etc/camera/internal_usb_camera_info.txtpb
+fi
+if [ "$GPU_SW" = 1 ] && [ -f /new/vendor/etc/camera/effect_config_usb.json ]; then
+  printf '{\n    "stream_manipulators": []\n}\n' > /tmp/effect_config_usb.json && \
+    mount --bind /tmp/effect_config_usb.json /new/vendor/etc/camera/effect_config_usb.json
+fi
+
+# 12. Software KeyMint / Gatekeeper & VINTF overrides for PCs without GSC chip
+R=/new/system_ext/etc/init/desktop-trusty_security_vm_launcher.rc
+[ -f "$R" ] && sed 's/^    start trusty_security_vm_launcher$/    # plain launcher disabled/' "$R" > /tmp/vm_launcher.rc && mount --bind /tmp/vm_launcher.rc "$R"
+
+tapeos_bind_patches
+[ -f "$T/system_ext_manifest.xml" ] && [ -f /new/system_ext/etc/vintf/manifest.xml ] && \
+  mount --bind "$T/system_ext_manifest.xml" /new/system_ext/etc/vintf/manifest.xml
+
+if [ -d /new/vendor/apex ]; then
+  mkdir -p /tmp/vapex && mount --bind /new/vendor/apex /tmp/vapex && \
+    mount -t tmpfs -o mode=0755 tmpfs /new/vendor/apex && \
+    for f in /tmp/vapex/*; do
+      n=${f##*/}
+      case "$n" in com.android.hardware.keymint.strongbox.desktop.apex) continue ;; esac
+      touch "/new/vendor/apex/$n" && mount --bind "$f" "/new/vendor/apex/$n"
+    done
+fi
+
+W=/new/vendor/etc/vintf/manifest/android.hardware.weaver-service.android-desktop.xml
+[ -f "$W" ] && echo '<manifest version="9.0" type="device"/>' > /tmp/weaver.xml && mount --bind /tmp/weaver.xml "$W"
+
+SK=/new/vendor/etc/vintf/manifest/android.hardware.security.secretkeeper.trusty.xml
+if [ -f "$SK" ]; then
+  echo '<manifest version="9.0" type="device"/>' > /tmp/secretkeeper.xml && mount --bind /tmp/secretkeeper.xml "$SK"
+  : > /tmp/empty.rc
+  [ -f /new/vendor/etc/init/android.hardware.security.secretkeeper.trusty.desktop.rc ] && \
+    mount --bind /tmp/empty.rc /new/vendor/etc/init/android.hardware.security.secretkeeper.trusty.desktop.rc
+fi
+
+# Strip hardcoded laptop RAPL power limits across all OEM recoveries (ruby, lapis, moonstone, mica, quartz, fatcat)
+for LR in /new/vendor/etc/init/init.*.rc; do
+  [ -f "$LR" ] || continue
+  case "$(basename "$LR")" in init.lapis.rc|init.moonstone.rc|init.ruby.rc|init.mica.rc|init.quartz.rc|init.fatcat.rc) ;; *) continue ;; esac
+  _lr_tmp=/tmp/$(basename "$LR")
+  grep -v -E '^[[:space:]]*write[[:space:]]+/sys/(class/powercap/[^[:space:]]+/constraint_[0-9]+_(power_limit_uw|time_window_us)|devices/[^[:space:]]+/tcc_offset_degree_celsius)[[:space:]]' "$LR" > "$_lr_tmp" || true
+  ! cmp -s "$LR" "$_lr_tmp" && mount --bind "$_lr_tmp" "$LR" || true
+done
+
+GK=/new/vendor/etc/vintf/manifest/android.hardware.gatekeeper-service.trusty.xml
+: > /tmp/empty.rc
+[ -f /new/vendor/etc/init/android.hardware.gatekeeper-service.trusty.rc ] && \
+  mount --bind /tmp/empty.rc /new/vendor/etc/init/android.hardware.gatekeeper-service.trusty.rc
+if [ ! -x "$T/soft_gk" ] && [ -f "$GK" ]; then
+  echo '<manifest version="9.0" type="device"/>' > /tmp/gatekeeper.xml && mount --bind /tmp/gatekeeper.xml "$GK"
+fi
+
+# 13. Hide USB boot drive from Android vold & skip duplicate userdata wait in fstab
+F=/new/vendor/etc/fstab.android-desktop
+if [ -f "$F" ]; then
+  VOLD_OK=0
+  if [ -n "${DEV:-}" ]; then
+    _bname=${DEV##*/}
+    _bsys=$(readlink -f "/sys/class/block/$_bname" 2>/dev/null || true)
+    [ -f "$_bsys/partition" ] && _bsys=${_bsys%/*}
+    case "$_bsys" in
+      */usb*)
+        mkdir -p /dev/tapeos-vold-exclude && mount --bind /dev/tapeos-vold-exclude "$_bsys" 2>/dev/null && VOLD_OK=1
+        ;;
+      *) VOLD_OK=1 ;;
+    esac
+  fi
+  if [ "$VOLD_OK" = 1 ]; then
+    sed 's#^/dev/block/by-name/userdata[[:space:]][[:space:]]*#LABEL=tapeos-data-mounted #' "$F" > /tmp/fstab.android-desktop
+  else
+    sed -e '/voldmanaged=usb/d' -e 's#^/dev/block/by-name/userdata[[:space:]][[:space:]]*#LABEL=tapeos-data-mounted #' "$F" > /tmp/fstab.android-desktop
+  fi
+  mount --bind /tmp/fstab.android-desktop "$F" 2>/dev/null || true
+fi
+
+# 14. Dynamic ALSA sound card configuration (laptops, SoundWire/SOF, and desktop motherboards with dGPU HDMI)
+tapeos_audio_card() {
+  _as=${ASOUND:-/proc/asound}
+  for _n in $(sed -n 's/^ *\([0-9][0-9]*\) \[.*/\1/p' "$_as/cards" 2>/dev/null); do
+    if cat "$_as/card$_n"/codec#* 2>/dev/null | grep '^Codec:' | grep -q -v -i -E 'hdmi|displayport'; then
+      grep "^ *$_n \[" "$_as/cards"; return 0
+    fi
+  done
+  grep '\[' "$_as/cards" 2>/dev/null | grep -v -i -E 'hdmi|nvidia|HDA ATI|radeon' | head -n 1
+}
+
+A=/new/vendor/etc/audio
+if [ -d "$A" ] && [ -f "$T/audio/hda-pch/audio_config.xml" ]; then
+  CARD=$(tapeos_audio_card)
+  CID=$(echo "$CARD" | sed -n 's/^ *[0-9]* \[\([^] ]*\) *\].*/\1/p')
+  CNAME=$(echo "$CARD" | sed -n 's/.* - //p')
+  # If a dedicated GPU HDMI card grabbed the clean slot first leaving e.g. PCH_1, unbind HDMI and re-probe internal audio
+  case "$CID" in *[!A-Za-z0-9]*)
+    CNO=$(echo "$CARD" | sed -n 's/^ *\([0-9][0-9]*\) \[.*/\1/p')
+    BCNO=""
+    for _cn in $(sed -n 's/^ *\([0-9][0-9]*\) \[.*/\1/p' /proc/asound/cards 2>/dev/null); do
+      [ "$_cn" = "$CNO" ] && continue
+      if grep -h '^Codec:' /proc/asound/card$_cn/codec#* 2>/dev/null | grep -qiE 'HDMI|DisplayPort'; then BCNO=$_cn; break; fi
+    done
+    D=/sys/bus/pci/drivers/snd_hda_intel
+    MDEV=$(readlink -f /sys/class/sound/card$CNO/device 2>/dev/null); MDEV=${MDEV##*/}
+    BDEV=$(readlink -f /sys/class/sound/card$BCNO/device 2>/dev/null); BDEV=${BDEV##*/}
+    if [ -n "$BCNO" ] && [ -d "$D/$MDEV" ] && [ -d "$D/$BDEV" ] && \
+       echo "$BDEV" > "$D/unbind" && echo "$MDEV" > "$D/unbind" && echo "$MDEV" > "$D/bind"; then
+      CARD=""
+      _try=0
+      while [ -z "$CARD" ] && [ "$_try" -lt 20 ]; do
+        CARD=$(tapeos_audio_card)
+        [ -n "$CARD" ] || sleep 0.1
+        _try=$((_try + 1))
+      done
+      CID=$(echo "$CARD" | sed -n 's/^ *[0-9]* \[\([^] ]*\) *\].*/\1/p')
+      CNAME=$(echo "$CARD" | sed -n 's/.* - //p')
+      if [ -n "$CID" ]; then
+        mkdir -p /dev/snd; rm -f /dev/snd/*
+        for _snd in /sys/class/sound/*; do
+          [ -r "$_snd/dev" ] || continue
+          _snd_name=${_snd##*/}
+          case "$_snd_name" in card[0-9]*) continue ;; esac
+          _snd_dev=$(cat "$_snd/dev")
+          mknod -m 0660 "/dev/snd/$_snd_name" c "${_snd_dev%:*}" "${_snd_dev#*:}" 2>/dev/null || true
+        done
+        log "hook: unbound GPU HDMI audio; internal audio card is '$CARD'"
+      fi
+    fi
+    ;;
+  esac
+  if [ -n "$CID" ]; then
+    mkdir -p /tmp/tapeos-audio
+    AC=tapeos-audio
+    if [ -f "$T/audio/gen_config.sh" ] && AMSG=$(sh "$T/audio/gen_config.sh" "$T/audio/hda-pch" "$T/audio/audio_default.xml" /tmp/tapeos-audio "$AC" "$CID" "$CNAME" 2>&1); then
+      log "hook: audio $AMSG"
+      ASRC=/tmp/tapeos-audio/$AC; ADEF=/tmp/tapeos-audio/audio_default.xml
+    else
+      rm -rf "/tmp/tapeos-audio/$AC"; cp -r "$T/audio/hda-pch" "/tmp/tapeos-audio/$AC"
+      sed -i "s/HDA Intel PCH/$CNAME/g; s/PCH/$CID/g" "/tmp/tapeos-audio/$AC"/*.xml
+      sed "s/<soundcard>PCH/<soundcard>$CID/; s#hda-pch#$AC#" "$T/audio/audio_default.xml" > /tmp/tapeos-audio/audio_default.xml
+      ASRC=/tmp/tapeos-audio/$AC; ADEF=/tmp/tapeos-audio/audio_default.xml
+    fi
+    mkdir -p /tmp/vaudio && mount --bind "$A" /tmp/vaudio && mount -t tmpfs -o mode=0755 tmpfs "$A" && \
+      for f in /tmp/vaudio/*; do n=${f##*/}; { [ -d "$f" ] && mkdir -p "$A/$n" || touch "$A/$n"; } && mount --bind "$f" "$A/$n"; done && \
+      mkdir -p "$A/$AC" && cp -r "$ASRC/." "$A/$AC/" && \
+      mount --bind "$ADEF" /new/vendor/etc/data/hal_configs/audio_default.xml && \
+      log "hook: audio config active for card '$CID' ($CNAME)"
+  fi
+fi
+
+: > /tmp/empty.rc
+for _rc in /new/system_ext/etc/init/apgetty.rc \
+           /new/vendor/etc/init/hal_desktop_charge_control_default.rc \
+           /new/vendor/etc/init/suspend_notification_service.rc \
+           /new/vendor/etc/init/suspend_diagnostics.rc; do
+  [ -f "$_rc" ] && mount --bind /tmp/empty.rc "$_rc" 2>/dev/null || true
+done
+[ "$GPU_SW" = 1 ] && [ -f /new/vendor/etc/init/powertool.rc ] && mount --bind /tmp/empty.rc /new/vendor/etc/init/powertool.rc 2>/dev/null || true

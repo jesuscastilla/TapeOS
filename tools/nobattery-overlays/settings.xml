@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="config_show_top_level_battery">false</bool>
+    <bool name="config_show_app_info_settings_battery">false</bool>
+    <bool name="config_app_battery_usage_list_enabled">false</bool>
+    <bool name="config_battery_first_use_date_enabled">false</bool>
+    <bool name="config_enable_screen_time_on_battery_usage">false</bool>
+</resources>

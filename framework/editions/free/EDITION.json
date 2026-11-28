@@ -1,0 +1,27 @@
+{
+  "edition": "free",
+  "kernel_release": "6.18.21-tapeos-free",
+  "module_build_id": "1b198fea29e3537e4df5ace789fbe100bcc0fa5279c0102c697b12bccff3e22a",
+  "built_at_utc": "2026-11-28T00:29:47Z",
+  "bootx64_efi_bytes": 31618048,
+  "bootx64_efi_sha256": "dced6950bb8f8f109fdbf4dbc47102e5d927fd306a12c1be23454a8fdcebb411",
+  "stage0_cpio_bytes": 30170372,
+  "stage0_cpio_sha256": "4009efd5e1da70a231153c575adde4c8a0e979f9953470fa7a6a3d5a679bdd1c",
+  "module_count": 2334,
+  "firmware_modes": [
+    "bios-mbr",
+    "uefi-x64"
+  ],
+  "requires_avx2": false,
+  "graphics_stack": [
+    "i915",
+    "xe",
+    "gma500",
+    "radeon",
+    "amdgpu",
+    "nouveau",
+    "vesafb",
+    "simpledrm",
+    "virtio_gpu"
+  ]
+}

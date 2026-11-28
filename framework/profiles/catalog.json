@@ -1,0 +1,1108 @@
+{
+  "schema_version": "2.0",
+  "description": "Hardware-to-Edition and Kernel Module Profile Catalog for the TapeOS Installer & Burner.",
+  "interface": {
+    "kernel_cmdline_param": "options",
+    "kernel_cmdline_example": "options=cpu-amd-zen,gpu-nvidia-maxwell-pascal,wifi-qualcomm-ath12k,bt-qualcomm,net-realtek,audio-intel-hda,storage-nvme-vmd,platform-desktop-pc",
+    "config_file": "tapeos/tapeos.cfg",
+    "config_key": "PROFILES",
+    "config_example": "PROFILES=\"cpu-amd-zen gpu-nvidia-maxwell-pascal wifi-qualcomm-ath12k bt-qualcomm net-realtek audio-intel-hda storage-nvme-vmd platform-desktop-pc\"",
+    "auto_augment_key": "PROFILES_AUTO"
+  },
+  "editions": [
+    {
+      "id": "free",
+      "name": "Free (Sin Google / Legacy MBR & UEFI)",
+      "path": "framework/editions/free",
+      "kernel_suffix": "-tapeos-free",
+      "requires_avx2": false,
+      "firmware_modes": [
+        "bios-mbr",
+        "uefi-x64"
+      ],
+      "when": "Selected when user chooses Free (non-Google / Android-x86 / AOSP), OR host CPU lacks AVX2, OR host boots via Legacy BIOS / MBR."
+    },
+    {
+      "id": "igpu",
+      "name": "Normal (Gráficos Integrados Intel o AMD)",
+      "path": "framework/editions/igpu",
+      "kernel_suffix": "-tapeos-igpu",
+      "requires_avx2": true,
+      "firmware_modes": [
+        "uefi-x64",
+        "bios-mbr"
+      ],
+      "when": "Selected for laptops, 2-in-1s, mini-PCs, handhelds, and desktops with Intel HD/UHD/Iris/Xe/Xe2 or AMD Radeon APU integrated graphics (and no active discrete GPU driving displays)."
+    },
+    {
+      "id": "dgpu",
+      "name": "Dedicada (NVIDIA GeForce/RTX, AMD Radeon RX, Intel Arc dGPU)",
+      "path": "framework/editions/dgpu",
+      "kernel_suffix": "-tapeos-dgpu",
+      "requires_avx2": true,
+      "firmware_modes": [
+        "uefi-x64",
+        "bios-mbr"
+      ],
+      "when": "Selected when a discrete GPU (NVIDIA PCI 10de, AMD Radeon RX dGPU PCI 1002, or Intel Arc dGPU) drives the display or is present in a gaming desktop/workstation/Optimus laptop."
+    }
+  ],
+  "profiles": [
+    {
+      "id": "cpu-intel-modern",
+      "category": "cpu",
+      "script": "cpu/cpu-intel-modern.sh",
+      "description": "Intel 6th Gen Skylake through 16th Gen Arrow/Lunar/Panther Lake (AVX2+)",
+      "match": {
+        "cpu_vendor": "GenuineIntel",
+        "cpu_flags_any": [
+          "avx2"
+        ]
+      }
+    },
+    {
+      "id": "cpu-intel-legacy",
+      "category": "cpu",
+      "script": "cpu/cpu-intel-legacy.sh",
+      "description": "Legacy Intel Core 2 Duo, Atom, Nehalem, Sandy Bridge, Ivy Bridge",
+      "match": {
+        "cpu_vendor": "GenuineIntel",
+        "cpu_flags_missing": [
+          "avx2"
+        ]
+      }
+    },
+    {
+      "id": "cpu-amd-zen",
+      "category": "cpu",
+      "script": "cpu/cpu-amd-zen.sh",
+      "description": "AMD Ryzen Zen 1..Zen 5 & X3D (1000..9000 / Ryzen AI 300)",
+      "match": {
+        "cpu_vendor": "AuthenticAMD",
+        "cpu_flags_any": [
+          "avx2"
+        ]
+      }
+    },
+    {
+      "id": "cpu-amd-legacy",
+      "category": "cpu",
+      "script": "cpu/cpu-amd-legacy.sh",
+      "description": "Legacy AMD Athlon 64, Phenom II, FX Bulldozer/Piledriver, Bobcat/Jaguar",
+      "match": {
+        "cpu_vendor": "AuthenticAMD",
+        "cpu_flags_missing": [
+          "avx2"
+        ]
+      }
+    },
+    {
+      "id": "storage-nvme-vmd",
+      "category": "storage",
+      "script": "storage/storage-nvme-vmd.sh",
+      "description": "NVMe Gen3/Gen4/Gen5 SSDs & Intel VMD RAID controllers",
+      "match": {
+        "pci_classes": [
+          "0108",
+          "0104"
+        ],
+        "pci_vendors_optional": [
+          "8086"
+        ]
+      }
+    },
+    {
+      "id": "storage-sata-ahci",
+      "category": "storage",
+      "script": "storage/storage-sata-ahci.sh",
+      "description": "SATA AHCI SSDs/HDDs, Software RAID & SAS/RAID HBAs",
+      "match": {
+        "pci_classes": [
+          "0106",
+          "0104",
+          "0107"
+        ]
+      }
+    },
+    {
+      "id": "storage-legacy-ide-pata",
+      "category": "storage",
+      "script": "storage/storage-legacy-ide-pata.sh",
+      "description": "Legacy MBR PATA/IDE, SATA1/2 (VIA/SiS/nForce/Promise/Sil/JMicron), PCMCIA & FireWire",
+      "match": {
+        "pci_classes": [
+          "0101",
+          "0180",
+          "0607",
+          "0c00"
+        ],
+        "firmware_modes": [
+          "bios-mbr"
+        ]
+      }
+    },
+    {
+      "id": "storage-emmc-ufs-cardreader",
+      "category": "storage",
+      "script": "storage/storage-emmc-ufs-cardreader.sh",
+      "description": "eMMC, UFS 3.1/4.0, SD/UHS-II & Sony MemoryStick readers",
+      "match": {
+        "pci_classes": [
+          "0805",
+          "0109",
+          "ff00"
+        ]
+      }
+    },
+    {
+      "id": "storage-filesystems",
+      "category": "storage",
+      "script": "storage/storage-filesystems.sh",
+      "description": "SquashFS, OverlayFS, ISO9660, UDF, exFAT, NTFS3, F2FS, Btrfs, XFS",
+      "match": {
+        "always": true
+      }
+    },
+    {
+      "id": "gpu-intel-i915-gen9plus",
+      "category": "gpu",
+      "script": "gpu/gpu-intel-i915-gen9plus.sh",
+      "description": "Intel Gen9..Gen12.7 UHD / Iris Plus / Iris Xe (Skylake..Raptor Lake)",
+      "match": {
+        "pci_vendor": "8086",
+        "pci_class": "03",
+        "pci_device_prefixes": [
+          "19",
+          "59",
+          "3e",
+          "9b",
+          "8a",
+          "4c",
+          "4e",
+          "9a",
+          "46",
+          "a7"
+        ]
+      }
+    },
+    {
+      "id": "gpu-intel-i915-legacy",
+      "category": "gpu",
+      "script": "gpu/gpu-intel-i915-legacy.sh",
+      "description": "Legacy Intel GMA Gen3/4, Ironlake, Sandy/Ivy Bridge, Haswell, Broadwell",
+      "match": {
+        "pci_vendor": "8086",
+        "pci_class": "03",
+        "pci_device_prefixes": [
+          "27",
+          "29",
+          "2a",
+          "2e",
+          "004",
+          "010",
+          "011",
+          "012",
+          "015",
+          "016",
+          "04",
+          "0a",
+          "0c",
+          "0d",
+          "16",
+          "0f",
+          "22"
+        ]
+      }
+    },
+    {
+      "id": "gpu-intel-xe",
+      "category": "gpu",
+      "script": "gpu/gpu-intel-xe.sh",
+      "description": "Intel Core Ultra Meteor Lake, Lunar Lake Xe2, Arrow Lake & Panther Lake + IVPU NPU",
+      "match": {
+        "pci_vendor": "8086",
+        "pci_class": "03",
+        "pci_device_prefixes": [
+          "7d",
+          "64",
+          "a78",
+          "b0"
+        ]
+      }
+    },
+    {
+      "id": "gpu-intel-arc-dgpu",
+      "category": "gpu",
+      "script": "gpu/gpu-intel-arc-dgpu.sh",
+      "description": "Intel Arc Alchemist (A380/A580/A750/A770) & Battlemage (B570/B580) discrete GPUs",
+      "recommend_edition": "dgpu",
+      "match": {
+        "pci_vendor": "8086",
+        "pci_class": "03",
+        "pci_device_prefixes": [
+          "569",
+          "56a",
+          "56b",
+          "e20",
+          "e21"
+        ]
+      }
+    },
+    {
+      "id": "gpu-intel-gma500",
+      "category": "gpu",
+      "script": "gpu/gpu-intel-gma500.sh",
+      "description": "Intel Atom GMA 500 / 600 / 3600 / 3650 (Poulsbo / Cedarview)",
+      "recommend_edition": "free",
+      "match": {
+        "pci_vendor": "8086",
+        "pci_class": "03",
+        "pci_device_prefixes": [
+          "810",
+          "0be",
+          "08c"
+        ]
+      }
+    },
+    {
+      "id": "gpu-amd-igpu",
+      "category": "gpu",
+      "script": "gpu/gpu-amd-igpu.sh",
+      "description": "AMD Ryzen Radeon Vega, RDNA2, RDNA3 & RDNA3.5 (Strix Point/Halo) APUs + XDNA NPU",
+      "match": {
+        "pci_vendor": "1002",
+        "pci_class": "03",
+        "pci_device_prefixes": [
+          "15d",
+          "163",
+          "164",
+          "168",
+          "15b",
+          "15e",
+          "150",
+          "190"
+        ]
+      }
+    },
+    {
+      "id": "gpu-amd-dgpu-modern",
+      "category": "gpu",
+      "script": "gpu/gpu-amd-dgpu-modern.sh",
+      "description": "AMD Radeon RX 400/500 Polaris, Vega, RX 5000/6000/7000/9000 (RDNA1..RDNA4)",
+      "recommend_edition": "dgpu",
+      "match": {
+        "pci_vendor": "1002",
+        "pci_class": "03",
+        "pci_device_prefixes": [
+          "67d",
+          "67e",
+          "67f",
+          "686",
+          "687",
+          "698",
+          "699",
+          "6fdf",
+          "731",
+          "734",
+          "73a",
+          "73b",
+          "73d",
+          "73e",
+          "73f",
+          "744",
+          "747",
+          "748",
+          "755"
+        ]
+      }
+    },
+    {
+      "id": "gpu-amd-gcn-si-cik",
+      "category": "gpu",
+      "script": "gpu/gpu-amd-gcn-si-cik.sh",
+      "description": "AMD Radeon HD 7000/8000 & R7/R9 200/300 (GCN 1.0/1.1 forced onto amdgpu for RADV)",
+      "recommend_edition": "dgpu",
+      "match": {
+        "pci_vendor": "1002",
+        "pci_class": "03",
+        "pci_device_prefixes": [
+          "678",
+          "679",
+          "680",
+          "681",
+          "660",
+          "661",
+          "664",
+          "665",
+          "67b",
+          "983",
+          "985",
+          "130",
+          "131"
+        ]
+      }
+    },
+    {
+      "id": "gpu-amd-radeon-legacy",
+      "category": "gpu",
+      "script": "gpu/gpu-amd-radeon-legacy.sh",
+      "description": "Legacy ATI/AMD Radeon R100..HD 6000 TeraScale",
+      "recommend_edition": "free",
+      "match": {
+        "pci_vendor": "1002",
+        "pci_class": "03",
+        "pci_device_prefixes": [
+          "688",
+          "689",
+          "68b",
+          "68c",
+          "68d",
+          "68e",
+          "68f",
+          "670",
+          "671",
+          "672",
+          "673",
+          "674",
+          "675",
+          "94",
+          "95",
+          "96",
+          "97",
+          "71"
+        ]
+      }
+    },
+    {
+      "id": "gpu-nvidia-maxwell-pascal",
+      "category": "gpu",
+      "script": "gpu/gpu-nvidia-maxwell-pascal.sh",
+      "description": "NVIDIA GeForce GTX 750 / GTX 900 Maxwell & GTX 1000 Pascal (Nouveau + NVK)",
+      "recommend_edition": "dgpu",
+      "match": {
+        "pci_vendor": "10de",
+        "pci_class": "03",
+        "pci_device_prefixes": [
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "1b",
+          "1c",
+          "1d"
+        ]
+      }
+    },
+    {
+      "id": "gpu-nvidia-turing-ada",
+      "category": "gpu",
+      "script": "gpu/gpu-nvidia-turing-ada.sh",
+      "description": "NVIDIA GeForce GTX 16xx & RTX 2000/3000/4000 Turing/Ampere/Ada (Nouveau GSP + NVK)",
+      "recommend_edition": "dgpu",
+      "match": {
+        "pci_vendor": "10de",
+        "pci_class": "03",
+        "pci_device_prefixes": [
+          "1e",
+          "1f",
+          "21",
+          "22",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29",
+          "2b",
+          "2c"
+        ]
+      }
+    },
+    {
+      "id": "gpu-nvidia-legacy",
+      "category": "gpu",
+      "script": "gpu/gpu-nvidia-legacy.sh",
+      "description": "Legacy NVIDIA GeForce 6/7/8/9/200/300/400/500/600/700 (NV4x/Tesla/Fermi/Kepler)",
+      "recommend_edition": "free",
+      "match": {
+        "pci_vendor": "10de",
+        "pci_class": "03",
+        "pci_device_prefixes": [
+          "00",
+          "01",
+          "02",
+          "03",
+          "04",
+          "05",
+          "06",
+          "08",
+          "0a",
+          "0c",
+          "0d",
+          "0e",
+          "0f",
+          "10",
+          "11",
+          "12"
+        ]
+      }
+    },
+    {
+      "id": "gpu-hybrid-optimus",
+      "category": "gpu",
+      "script": "gpu/gpu-hybrid-optimus.sh",
+      "description": "Hybrid Gaming Laptop (Intel/AMD iGPU + NVIDIA dGPU Optimus / MUX)",
+      "recommend_edition": "dgpu",
+      "match": {
+        "hybrid_gpu": [
+          "8086+10de",
+          "1002+10de"
+        ]
+      }
+    },
+    {
+      "id": "gpu-usb-displaylink",
+      "category": "gpu",
+      "script": "gpu/gpu-usb-displaylink.sh",
+      "description": "DisplayLink & Generic USB Display Adapters",
+      "match": {
+        "usb_vendors": [
+          "17e9"
+        ]
+      }
+    },
+    {
+      "id": "gpu-virtual-guest",
+      "category": "gpu",
+      "script": "gpu/gpu-virtual-guest.sh",
+      "description": "QEMU/KVM, VMware, VirtualBox & Hyper-V Virtual GPUs",
+      "match": {
+        "pci_vendors": [
+          "1af4",
+          "1234",
+          "1b36",
+          "15ad",
+          "80ee",
+          "1414"
+        ]
+      }
+    },
+    {
+      "id": "gpu-vesa-safe",
+      "category": "gpu",
+      "script": "gpu/gpu-vesa-safe.sh",
+      "description": "Safe Mode VESA / UEFI SimpleDRM (blacklists hardware KMS drivers)",
+      "match": {
+        "manual_only": true
+      }
+    },
+    {
+      "id": "wifi-intel-ax-be",
+      "category": "wifi",
+      "script": "wifi/wifi-intel-ax-be.sh",
+      "description": "Intel Wi-Fi 6 / 6E / 7 (9260, 9560, AX200, AX201, AX210, AX211, BE200, BE201, BE202)",
+      "match": {
+        "pci_vendor": "8086",
+        "pci_class": "0280",
+        "pci_device_prefixes": [
+          "2526",
+          "9df0",
+          "a370",
+          "02f0",
+          "06f0",
+          "2723",
+          "2725",
+          "272b",
+          "51f0",
+          "51f1",
+          "54f0",
+          "7af0",
+          "7e40",
+          "a840"
+        ]
+      }
+    },
+    {
+      "id": "wifi-intel-ac-n",
+      "category": "wifi",
+      "script": "wifi/wifi-intel-ac-n.sh",
+      "description": "Intel Wireless-AC / N (3160, 3165, 3168, 7260, 7265, 8260, 8265)",
+      "match": {
+        "pci_vendor": "8086",
+        "pci_class": "0280",
+        "pci_device_prefixes": [
+          "08b",
+          "095",
+          "24f",
+          "316"
+        ]
+      }
+    },
+    {
+      "id": "wifi-intel-legacy",
+      "category": "wifi",
+      "script": "wifi/wifi-intel-legacy.sh",
+      "description": "Legacy Intel Centrino (3945ABG, 4965AGN, 5100, 5300, 6200, 6205, 6235, 6300, 1000, 2230)",
+      "match": {
+        "pci_vendor": "8086",
+        "pci_class": "0280",
+        "pci_device_prefixes": [
+          "422",
+          "423",
+          "008",
+          "088",
+          "089"
+        ]
+      }
+    },
+    {
+      "id": "wifi-qualcomm-ath12k",
+      "category": "wifi",
+      "script": "wifi/wifi-qualcomm-ath12k.sh",
+      "description": "Qualcomm FastConnect 7800 WCN7850 Wi-Fi 7",
+      "match": {
+        "pci_vendor": "17cb",
+        "pci_class": "0280",
+        "pci_device_prefixes": [
+          "1107"
+        ]
+      }
+    },
+    {
+      "id": "wifi-qualcomm-ath11k",
+      "category": "wifi",
+      "script": "wifi/wifi-qualcomm-ath11k.sh",
+      "description": "Qualcomm FastConnect 6800/6900 WCN6855 & QCA6390 Wi-Fi 6/6E",
+      "match": {
+        "pci_vendor": "17cb",
+        "pci_class": "0280",
+        "pci_device_prefixes": [
+          "1101",
+          "1103",
+          "1104"
+        ]
+      }
+    },
+    {
+      "id": "wifi-qualcomm-ath10k",
+      "category": "wifi",
+      "script": "wifi/wifi-qualcomm-ath10k.sh",
+      "description": "Qualcomm Atheros QCA6174, QCA9377, QCA988x 802.11ac",
+      "match": {
+        "pci_vendor": "168c",
+        "pci_class": "0280",
+        "pci_device_prefixes": [
+          "003c",
+          "003e",
+          "0040",
+          "0041",
+          "0042",
+          "0046",
+          "0056"
+        ]
+      }
+    },
+    {
+      "id": "wifi-atheros-legacy",
+      "category": "wifi",
+      "script": "wifi/wifi-atheros-legacy.sh",
+      "description": "Legacy Atheros AR5xxx / AR928x / AR9485 / AR9462 PCIe & AR9271 USB",
+      "match": {
+        "pci_vendor": "168c",
+        "pci_class": "0280",
+        "pci_device_prefixes": [
+          "001",
+          "002",
+          "0030",
+          "0032",
+          "0033",
+          "0034",
+          "0036",
+          "0037"
+        ],
+        "usb_vendors": [
+          "0cf3"
+        ]
+      }
+    },
+    {
+      "id": "wifi-realtek-rtw89",
+      "category": "wifi",
+      "script": "wifi/wifi-realtek-rtw89.sh",
+      "description": "Realtek Wi-Fi 6 / 6E / 7 (RTL8851BE, 8852AE, 8852BE, 8852BTE, 8852CE, 8922AE)",
+      "match": {
+        "pci_vendor": "10ec",
+        "pci_class": "0280",
+        "pci_device_prefixes": [
+          "8851",
+          "8852",
+          "b851",
+          "b852",
+          "c852",
+          "8922"
+        ]
+      }
+    },
+    {
+      "id": "wifi-realtek-rtw88",
+      "category": "wifi",
+      "script": "wifi/wifi-realtek-rtw88.sh",
+      "description": "Realtek 802.11ac (RTL8821CE/CU, 8822BE/BU, 8822CE/CU, 8723DE/DU, 8812AU, 8814AU)",
+      "match": {
+        "pci_vendor": "10ec",
+        "pci_class": "0280",
+        "pci_device_prefixes": [
+          "b822",
+          "c822",
+          "c821",
+          "d723",
+          "8821",
+          "8822",
+          "8814"
+        ]
+      }
+    },
+    {
+      "id": "wifi-realtek-legacy",
+      "category": "wifi",
+      "script": "wifi/wifi-realtek-legacy.sh",
+      "description": "Legacy Realtek 802.11b/g/n (RTL8188EE/EU, 8192CE/SE/DE/EE/CU, 8723AE/BE, 8187)",
+      "match": {
+        "pci_vendor": "10ec",
+        "pci_class": "0280",
+        "pci_device_prefixes": [
+          "817",
+          "818",
+          "819",
+          "8723",
+          "b723"
+        ]
+      }
+    },
+    {
+      "id": "wifi-mediatek-mt792x",
+      "category": "wifi",
+      "script": "wifi/wifi-mediatek-mt792x.sh",
+      "description": "MediaTek & AMD RZ Wi-Fi 6 / 6E / 7 (MT7921/RZ608, MT7922/RZ616, MT7925/RZ717)",
+      "match": {
+        "pci_vendor": "14c3",
+        "pci_class": "0280",
+        "pci_device_prefixes": [
+          "7961",
+          "7922",
+          "0608",
+          "0616",
+          "7925",
+          "0717"
+        ]
+      }
+    },
+    {
+      "id": "wifi-mediatek-ralink-legacy",
+      "category": "wifi",
+      "script": "wifi/wifi-mediatek-ralink-legacy.sh",
+      "description": "Legacy Ralink & MediaTek (RT2500/RT2800/RT3090/RT3290/RT5390/MT7601U/MT7612/MT7615/MT7663)",
+      "match": {
+        "pci_vendors": [
+          "1814",
+          "14c3"
+        ],
+        "pci_class": "0280",
+        "usb_vendors": [
+          "148f"
+        ]
+      }
+    },
+    {
+      "id": "wifi-broadcom",
+      "category": "wifi",
+      "script": "wifi/wifi-broadcom.sh",
+      "description": "Broadcom & Cypress Wi-Fi (BCM4311..4331, 4352, 4360, 43602, 4356, 4377)",
+      "match": {
+        "pci_vendor": "14e4",
+        "pci_class": "0280"
+      }
+    },
+    {
+      "id": "wifi-marvell-other",
+      "category": "wifi",
+      "script": "wifi/wifi-marvell-other.sh",
+      "description": "Marvell Avastar (Surface/Pixelbook 88W8897), Zydas ZD1211, Intersil P54, RSI",
+      "match": {
+        "pci_vendors": [
+          "11ab",
+          "1b4b"
+        ],
+        "pci_class": "0280"
+      }
+    },
+    {
+      "id": "bt-intel",
+      "category": "bt",
+      "script": "bt/bt-intel.sh",
+      "description": "Intel USB & PCIe Bluetooth (7260..BE200/BE201)",
+      "match": {
+        "usb_vendors": [
+          "8087"
+        ],
+        "pci_vendor": "8086"
+      }
+    },
+    {
+      "id": "bt-qualcomm",
+      "category": "bt",
+      "script": "bt/bt-qualcomm.sh",
+      "description": "Qualcomm QCA / FastConnect WCN6855/7850 & Atheros AR3011/AR3012 Bluetooth",
+      "match": {
+        "usb_vendors": [
+          "0cf3",
+          "0489",
+          "13d3",
+          "04ca"
+        ]
+      }
+    },
+    {
+      "id": "bt-realtek",
+      "category": "bt",
+      "script": "bt/bt-realtek.sh",
+      "description": "Realtek USB & UART Bluetooth (RTL8723..RTL8922)",
+      "match": {
+        "usb_vendors": [
+          "0bda",
+          "13d3"
+        ]
+      }
+    },
+    {
+      "id": "bt-mediatek",
+      "category": "bt",
+      "script": "bt/bt-mediatek.sh",
+      "description": "MediaTek & AMD RZ Bluetooth (MT7663, MT7921, MT7922, MT7925)",
+      "match": {
+        "usb_vendors": [
+          "0e8d",
+          "0489",
+          "13d3"
+        ]
+      }
+    },
+    {
+      "id": "bt-broadcom-apple",
+      "category": "bt",
+      "script": "bt/bt-broadcom-apple.sh",
+      "description": "Broadcom / Cypress & Apple MacBook Bluetooth",
+      "match": {
+        "usb_vendors": [
+          "0a5c",
+          "05ac"
+        ]
+      }
+    },
+    {
+      "id": "net-realtek",
+      "category": "net",
+      "script": "net/net-realtek.sh",
+      "description": "Realtek 100M / 1G / 2.5G / 5G Ethernet (RTL8139, RTL8111/8168, RTL8125, RTL8126)",
+      "match": {
+        "pci_vendor": "10ec",
+        "pci_class": "0200"
+      }
+    },
+    {
+      "id": "net-intel",
+      "category": "net",
+      "script": "net/net-intel.sh",
+      "description": "Intel 100M / 1G / 2.5G / 10G / 25G Ethernet (e100, e1000e, igb, igc I225/I226, ixgbe)",
+      "match": {
+        "pci_vendor": "8086",
+        "pci_class": "0200"
+      }
+    },
+    {
+      "id": "net-qualcomm-marvell-broadcom",
+      "category": "net",
+      "script": "net/net-qualcomm-marvell-broadcom.sh",
+      "description": "Atheros/Killer, Marvell Yukon, Broadcom Tigon3/NetXtreme, Aquantia 10GbE & Mellanox",
+      "match": {
+        "pci_vendors": [
+          "1969",
+          "168c",
+          "11ab",
+          "14e4",
+          "1d6a",
+          "15b3"
+        ],
+        "pci_class": "0200"
+      }
+    },
+    {
+      "id": "net-legacy-pci",
+      "category": "net",
+      "script": "net/net-legacy-pci.sh",
+      "description": "Vintage MBR-era NICs (nForce forcedeth, 3Com, VIA, SiS, Tulip, PCnet32, JMicron)",
+      "match": {
+        "pci_vendors": [
+          "10de",
+          "10b7",
+          "1106",
+          "1039",
+          "1022",
+          "197b",
+          "10ec"
+        ],
+        "pci_class": "0200"
+      }
+    },
+    {
+      "id": "net-usb-tethering",
+      "category": "net",
+      "script": "net/net-usb-tethering.sh",
+      "description": "USB Ethernet Docks (RTL8152/8153/8156, ASIX, Aquantia) + Android/iPhone USB Tethering",
+      "match": {
+        "always": true
+      }
+    },
+    {
+      "id": "audio-intel-hda",
+      "category": "audio",
+      "script": "audio/audio-intel-hda.sh",
+      "description": "Intel & AMD Azalia HDA Controllers + Realtek/Cirrus/Conexant/HDMI & I2C Smart Amps",
+      "match": {
+        "pci_classes": [
+          "0403"
+        ]
+      }
+    },
+    {
+      "id": "audio-intel-sof-soundwire",
+      "category": "audio",
+      "script": "audio/audio-intel-sof-soundwire.sh",
+      "description": "Modern Intel SOF IPC3/IPC4, DMIC & SoundWire (Ice/Tiger/Alder/Raptor/Meteor/Lunar/Arrow Lake)",
+      "match": {
+        "pci_vendor": "8086",
+        "pci_classes": [
+          "0401",
+          "0403"
+        ]
+      }
+    },
+    {
+      "id": "audio-amd-acp",
+      "category": "audio",
+      "script": "audio/audio-amd-acp.sh",
+      "description": "AMD Ryzen ACP / ACP3x..ACP7.0 Audio Co-Processor, DMIC & AMD SoundWire",
+      "match": {
+        "pci_vendors": [
+          "1022",
+          "1002"
+        ],
+        "pci_classes": [
+          "0480",
+          "0401",
+          "0403"
+        ]
+      }
+    },
+    {
+      "id": "audio-legacy-pci-ac97",
+      "category": "audio",
+      "script": "audio/audio-legacy-pci-ac97.sh",
+      "description": "Legacy AC'97 & Classic PCI Sound Cards (Sound Blaster, Ensoniq, VIA, ATI, CMI, Xonar, Yamaha)",
+      "match": {
+        "pci_classes": [
+          "0401"
+        ]
+      }
+    },
+    {
+      "id": "audio-usb-dac",
+      "category": "audio",
+      "script": "audio/audio-usb-dac.sh",
+      "description": "USB Headsets, Microphones & External Audio DACs",
+      "match": {
+        "usb_classes": [
+          "01"
+        ]
+      }
+    },
+    {
+      "id": "input-touchpad-i2c-rmi",
+      "category": "input",
+      "script": "input/input-touchpad-i2c-rmi.sh",
+      "description": "Precision I2C-HID, Synaptics RMI4, Elan I2C/SMBus & Apple Trackpads",
+      "match": {
+        "always": true
+      }
+    },
+    {
+      "id": "input-intel-thc",
+      "category": "input",
+      "script": "input/input-intel-thc.sh",
+      "description": "Intel Lunar Lake & Panther Lake Touch Host Controller (QuickI2C / QuickSPI)",
+      "match": {
+        "pci_vendor": "8086",
+        "pci_device_prefixes": [
+          "a848",
+          "a849",
+          "a84a",
+          "a84b"
+        ]
+      }
+    },
+    {
+      "id": "input-touchscreen-2in1",
+      "category": "input",
+      "script": "input/input-touchscreen-2in1.sh",
+      "description": "2-in-1 Convertibles, Stylus & Tablet Sensors (Intel ISH, AMD SFH, Wacom, Goodix, Elan)",
+      "match": {
+        "chassis_types": [
+          30,
+          31,
+          32
+        ]
+      }
+    },
+    {
+      "id": "input-ps2-legacy",
+      "category": "input",
+      "script": "input/input-ps2-legacy.sh",
+      "description": "Legacy PS/2 Keyboards/Touchpads, Serial Mice & GSPCA Pre-UVC Webcams",
+      "match": {
+        "firmware_modes": [
+          "bios-mbr"
+        ]
+      }
+    },
+    {
+      "id": "input-gaming-peripherals",
+      "category": "input",
+      "script": "input/input-gaming-peripherals.sh",
+      "description": "Xbox, PlayStation DualSense/DS4, Switch, Steam, Racing Wheels & RGB Gaming HIDs",
+      "match": {
+        "editions": [
+          "dgpu"
+        ]
+      }
+    },
+    {
+      "id": "platform-desktop-pc",
+      "category": "platform",
+      "script": "platform/platform-desktop-pc.sh",
+      "description": "Desktop & Workstation Motherboards (Super-I/O hwmon, AIO Coolers, No-Battery UI, Virtual Lid)",
+      "match": {
+        "chassis_types": [
+          3,
+          4,
+          5,
+          6,
+          7,
+          13,
+          15,
+          16,
+          24
+        ]
+      }
+    },
+    {
+      "id": "platform-dell-alienware",
+      "category": "platform",
+      "script": "platform/platform-dell-alienware.sh",
+      "description": "Dell Latitude, XPS, Inspiron, Vostro, Precision & Alienware",
+      "match": {
+        "dmi_vendors": [
+          "Dell",
+          "Alienware"
+        ]
+      }
+    },
+    {
+      "id": "platform-lenovo-thinkpad",
+      "category": "platform",
+      "script": "platform/platform-lenovo-thinkpad.sh",
+      "description": "Lenovo ThinkPad, IdeaPad, Yoga, ThinkBook & Legion",
+      "match": {
+        "dmi_vendors": [
+          "LENOVO",
+          "Lenovo"
+        ]
+      }
+    },
+    {
+      "id": "platform-hp-omen",
+      "category": "platform",
+      "script": "platform/platform-hp-omen.sh",
+      "description": "HP EliteBook, ProBook, ZBook, Spectre, Envy, Pavilion, Victus & OMEN",
+      "match": {
+        "dmi_vendors": [
+          "HP",
+          "Hewlett-Packard"
+        ]
+      }
+    },
+    {
+      "id": "platform-asus-rog",
+      "category": "platform",
+      "script": "platform/platform-asus-rog.sh",
+      "description": "ASUS Zenbook, Vivobook, TUF Gaming, ROG & ROG Ally",
+      "match": {
+        "dmi_vendors": [
+          "ASUS",
+          "ASUSTeK"
+        ]
+      }
+    },
+    {
+      "id": "platform-acer-msi",
+      "category": "platform",
+      "script": "platform/platform-acer-msi.sh",
+      "description": "Acer Swift/Aspire/Nitro/Predator & MSI Modern/Prestige/Stealth/Raider/Claw",
+      "match": {
+        "dmi_vendors": [
+          "Acer",
+          "Micro-Star",
+          "MSI"
+        ]
+      }
+    },
+    {
+      "id": "platform-sony-vaio-legacy",
+      "category": "platform",
+      "script": "platform/platform-sony-vaio-legacy.sh",
+      "description": "Sony VAIO, Toshiba/Dynabook, Fujitsu, Panasonic, Samsung Galaxy Book & LG Gram",
+      "match": {
+        "dmi_vendors": [
+          "Sony",
+          "VAIO",
+          "TOSHIBA",
+          "Dynabook",
+          "FUJITSU",
+          "Panasonic",
+          "SAMSUNG",
+          "LG"
+        ]
+      }
+    },
+    {
+      "id": "platform-surface-apple-handheld",
+      "category": "platform",
+      "script": "platform/platform-surface-apple-handheld.sh",
+      "description": "Microsoft Surface, Apple Intel MacBook, Framework/Chromebook, GPD/OneXPlayer, Huawei/Xiaomi/System76",
+      "match": {
+        "dmi_vendors": [
+          "Microsoft",
+          "Apple",
+          "Framework",
+          "Google",
+          "GPD",
+          "ONE-NETBOOK",
+          "System76",
+          "TUXEDO",
+          "HUAWEI",
+          "Xiaomi"
+        ]
+      }
+    }
+  ]
+}

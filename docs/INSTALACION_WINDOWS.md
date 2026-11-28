@@ -1,57 +1,49 @@
 # Guía de Instalación en Windows — TapeOS v2
 
-> El instalador de la v2 está en reconstrucción. Esta guía describe el flujo objetivo
-> (misma experiencia que la v1) y los requisitos que se aplicarán a las nuevas bases.
+> El instalador de Windows v2 se encuentra en fase de conexión con el nuevo catálogo de hardware (`framework/profiles/catalog.json`) y los tres paquetes compilados del Framework (`free`, `igpu` y `dgpu`). Esta guía documenta el flujo completo de análisis, selección y grabación.
 
 ## Requisitos previos
 
-1. Equipo con **Windows 10 u 11** (64 bits) y privilegios de administrador.
-2. Espacio en disco: la base Free ocupa ~1-2 GB de descarga; la estándar ~8 GB. Mínimo 16 GB
-   libres para la descarga, 32 GB recomendados.
-3. Un **pendrive USB** de al menos 8 GB (Free) o 16 GB (Estándar).
-4. **Secure Boot desactivado** en la BIOS/UEFI.
-5. Si vas a instalar junto a Windows: suspende **BitLocker** y desactiva **Fast Startup**.
+1. Ordenador con **Windows 10 u 11** (64 bits) y permisos de administrador (no requiere WSL).
+2. Espacio temporal en disco: ~2 GB libres para **TapeOS Free**; ~16-25 GB libres para **TapeOS Integrada** o **TapeOS Dedicada**.
+3. Un **pendrive USB** de al menos 8 GB (`free`) o 16 GB (`igpu` / `dgpu`).
+4. **Secure Boot desactivado** en la BIOS/UEFI del equipo donde vaya a arrancar TapeOS.
+5. Para instalaciones junto a Windows: suspender **BitLocker** y desactivar **Inicio rápido (Fast Startup)**.
 
-## Método 1: Ejecutable (EXE)
+## Cómo elige el instalador la imagen adecuada
 
-1. Descarga `TapeOS-Installer-<versión>.exe` de la sección Releases.
-2. Ejecútalo (solicitará elevación UAC). Si SmartScreen avisa, instala el certificado de TapeOS
-   (`tapeos-signing.cer`, incluido en la release) como editor de confianza.
+Al abrir el instalador (o al indicar manualmente las características de otro PC destino), el analizador cruza el hardware detectado contra [`framework/profiles/catalog.json`](../framework/profiles/catalog.json):
 
-## Método 2: Interfaz gráfica (GUI)
+1. **Equipo sin AVX2, con BIOS MBR Legacy o sin servicios de Google deseados** -> selecciona **TapeOS Free (`free`)** con **Bliss OS 16 / Zenith FOSS (Android 13/14 AOSP)** (o reserva Android-x86 si la CPU carece de `SSE4.2`), habilita el sector de arranque dual MBR (`mbr_boot.bin` + `core_gap.bin`) + EFI y activa los perfiles necesarios.
+2. **Portátil, 2-en-1 o mini-PC moderno con gráfica integrada Intel o AMD** -> selecciona **TapeOS Integrada (`igpu`)**, elige automáticamente el recovery oficial óptimo según el fabricante (**`moonstone`**, **Lenovo `ruby`**, **ASUS `lapis`**, **Dell `mica`** o **HP `quartz`**, pudiendo cambiarlo manualmente) y activa los perfiles exactos de iGPU (`i915` / `xe` / `amdgpu`), audio SOF/SoundWire, touchpad I2C y Wi-Fi.
+3. **PC de sobremesa, estación de trabajo o portátil gaming con gráfica dedicada NVIDIA, AMD Radeon RX o Intel Arc** -> selecciona **TapeOS Dedicada (`dgpu`)** junto con el recovery **`moonstone` (build R6)** por defecto (el mismo que ya tienes extraído localmente y verificado en tu equipo, o cualquier otro recovery elegible), activa los perfiles de GPU dedicada (`nouveau` + Vulkan **NVK**, `amdgpu` + Vulkan **RADV** o `xe` Arc), red de alta velocidad, periféricos gaming y modo de escritorio sin batería (`platform-desktop-pc`).
 
-1. Abre `installer\windows\Run-Installer.cmd` (o ejecuta `TapeOS-Installer.ps1` con PowerShell).
-2. El asistente detecta el hardware (CPU, GPU, firmware, TPM, BitLocker, WiFi/audio/táctil).
-3. Elige la **edición**:
-   - **TapeOS Free** (Android-x86, sin Google).
-   - **TapeOS** (Aluminium OS / GoogleBook OS, con Google Play).
-4. Elige el **modo**:
-   - **Live-USB**: grabar directamente en el pendrive.
-   - **Instalador**: crear el archivo `.img` sin grabar.
-5. Pulsa "Descargar, Parchear y Crear (1-Clic)". El instalador descarga la base oficial, inyecta el
-   Framework TapeOS y graba el medio.
-6. Reinicia el PC y arranca desde el pendrive (F12 / F11 / Esc según la placa).
+Todos los perfiles detectados quedan grabados automáticamente tanto en la línea `options=...` de `grub.cfg` como en la variable `PROFILES="..."` de `tapeos.cfg`.
 
-## Método 3: Consola (CLI)
+## Métodos de ejecución previstos
 
+### Método 1: Ejecutable firmado (`TapeOS-Installer.exe`)
+1. Descarga `TapeOS-Installer-<version>.exe` y el paquete del Framework desde Releases.
+2. Ejecútalo con permisos de administrador; revisa el resumen de hardware detectado y la variante recomendada (`Free`, `Integrada` o `Dedicada`).
+3. Elige **Live-USB** (grabar pendrive directamente) o **Crear archivo `.img`**.
+4. Pulsa **Descargar, Parchear y Grabar**.
+
+### Método 2: Interfaz gráfica o consola PowerShell 5.1
 ```powershell
 cd installer\windows
-.\TapeOS-CLI.ps1
+.\TapeOS-Installer.ps1   # Interfaz grafica (Windows Forms)
+.\TapeOS-CLI.ps1         # Asistente interactivo por consola
 ```
 
-Sigue el asistente paso a paso (diagnóstico, edición, modo, confirmación).
+## Opciones del menú de arranque GRUB
 
-## Arranque desde el pendrive
-
-- UEFI: elige el pendrive en el menú de arranque (F12/F11/Esc) con Secure Boot desactivado.
-- BIOS legacy (solo Free): elige el pendrive como primer dispositivo.
-- La base estándar solo arranca en UEFI x64.
+- **TapeOS / TapeOS Free**: arranque normal con aceleración por hardware y los perfiles `options=` detectados.
+- **TapeOS (Alta resolucion 4K sin limite de reloj)** *(exclusivo de `dgpu`)*: desactiva el límite automático 1080p@60Hz (`nouveau.tapeos_cap_1080p=0`) en tarjetas NVIDIA Maxwell/Pascal conectadas a pantallas 4K.
+- **Modo seguro / sin aceleracion grafica**: añade `nomodeset` y el perfil `gpu-vesa-safe` para diagnosticar pantallas o GPUs problemáticas usando el framebuffer UEFI/VESA.
+- **Diagnostico detallado**: muestra todos los mensajes del kernel (`loglevel=7`) durante `stage0` y la carga de perfiles.
 
 ## Solución de problemas
 
-- **Pantalla negra tras el GRUB**: GPU sin aceleración; usa la entrada "modo seguro (sin gráficos)"
-  del menú y revisa `logs/boot-N/hwdetect.txt`.
-- **No aparece el pendrive en el menú de arranque**: verifica que está en modo UEFI (estándar) o
-  legacy (Free) y que el puerto USB permite arranque.
-- **Secure Boot rechaza el arranque**: desactívalo; el soporte de claves firmadas es futuro.
-- **La base estándar se reinicia en CPUs antiguos**: requiere AVX2 (Intel 4ª generación o posterior).
+- **Pantalla sin señal o artefactos gráficos**: inicia con la opción *Modo seguro / sin aceleracion grafica* del menú GRUB y revisa `tapeos/logs/boot-N/stage0-dmesg.txt` y `hwdetect.txt`.
+- **Equipo antiguo (p. ej. Sony Vaio con MBR) no muestra opciones UEFI**: asegúrate de haber grabado **TapeOS Free (`free`)**, única edición preparada para BIOS MBR Legacy y procesadores sin AVX2.
+- **Sin sonido en PC de sobremesa con gráfica dedicada**: verifica que estás usando la variante **Dedicada (`dgpu`)** con `DESKTOP_LID_OPEN=1` (activo por defecto en `tapeos.cfg`) y conecta los altavoces o auriculares a la salida de la placa base o USB.

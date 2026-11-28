@@ -1,0 +1,119 @@
+{
+  "schema_version": "2.0",
+  "project": "TapeOS",
+  "updated_at": "2026-11-28",
+  "free_bases": [
+    {
+      "id": "blissos-16-foss",
+      "name": "Bliss OS 16 FOSS (Android 13 AOSP)",
+      "android_version": "13",
+      "upstream_project": "Bliss OS / AOSP-x86",
+      "license": "Apache-2.0 / GPLv2 (100% FOSS, sin servicios de Google)",
+      "default": true,
+      "requires_sse42": true,
+      "requires_avx2": false,
+      "firmware_modes": ["bios-mbr", "uefi-x64"],
+      "rootfs_format": "system.efs (EROFS)",
+      "filename": "Bliss-v16.9.7-x86_64-OFFICIAL-foss-20241011.iso",
+      "download_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/FOSS/Generic/Bliss-v16.9.7-x86_64-OFFICIAL-foss-20241011.iso/download",
+      "notes": "Base AOSP moderna recomendada para TapeOS Free: escritorio con barra de tareas y ventanas libres, F-Droid / Aurora Droid, Mesa moderno y compatibilidad MBR + UEFI sin AVX2."
+    },
+    {
+      "id": "blissos-zenith-foss",
+      "name": "Bliss OS Zenith FOSS (Android 13/14 AOSP)",
+      "android_version": "13-14",
+      "upstream_project": "Bliss OS Zenith / AOSP-x86",
+      "license": "Apache-2.0 / GPLv2 (100% FOSS, sin servicios de Google)",
+      "default": false,
+      "requires_sse42": true,
+      "requires_avx2": false,
+      "firmware_modes": ["bios-mbr", "uefi-x64"],
+      "rootfs_format": "system.efs (EROFS)",
+      "browse_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOSZenith/FOSS/Generic/",
+      "notes": "Rama moderna alternativa para hardware reciente cuando se desea Android AOSP puro sin Google."
+    },
+    {
+      "id": "android-x86-legacy-foss",
+      "name": "Android-x86 9.0-r2 FOSS (Reserva pre-SSE4.2)",
+      "android_version": "9",
+      "upstream_project": "Android-x86",
+      "license": "Apache-2.0 (100% FOSS, sin servicios de Google)",
+      "default": false,
+      "requires_sse42": false,
+      "requires_avx2": false,
+      "firmware_modes": ["bios-mbr", "uefi-x64"],
+      "rootfs_format": "system.sfs (SquashFS)",
+      "filename": "android-x86_64-9.0-r2.iso",
+      "download_url": "https://sourceforge.net/projects/android-x86/files/Release%209.0/android-x86_64-9.0-r2.iso/download",
+      "notes": "Reserva exclusiva para procesadores x86_64 muy antiguos anteriores a 2008 que carecen de SSE4.2 (primeros Intel Core 2 Duo / AMD Athlon 64 X2)."
+    }
+  ],
+  "standard_recoveries_feed": "https://dl.google.com/dl/edgedl/device/recovery/production_recovery.json",
+  "standard_recoveries": [
+    {
+      "codename": "moonstone",
+      "manufacturer": "Acer",
+      "model": "Acer Googlebook 14",
+      "target": "moonstone-user",
+      "channel": "STABLE",
+      "build_id": "16708002",
+      "build_identifier": "16708002_CL3B.260622.276.R6",
+      "url": "https://dl.google.com/device/recovery/moonstone-user/16708002/recovery.zip",
+      "md5": "b478bb5f4c3ca8512e747897e40f69e3",
+      "default_for": ["dgpu", "desktop", "Acer", "MSI", "generic"],
+      "notes": "Recovery recomendado por defecto (build R6 mas reciente) para PCs de sobremesa, edicion con grafica dedicada (dGPU) y equipos genericos / Acer / MSI."
+    },
+    {
+      "codename": "ruby",
+      "manufacturer": "Lenovo",
+      "model": "Lenovo Googlebook 15",
+      "target": "ruby-user",
+      "channel": "STABLE",
+      "build_id": "16693588",
+      "build_identifier": "16693588_CL3B.260622.276.R5",
+      "url": "https://dl.google.com/device/recovery/ruby-user/16693588/recovery.zip",
+      "md5": "3ffdac37db9c80bc90a1384c0afdd73e",
+      "default_for": ["Lenovo"],
+      "notes": "Recomendado para portatiles Lenovo ThinkPad / IdeaPad / Yoga / Legion."
+    },
+    {
+      "codename": "lapis",
+      "manufacturer": "Asus",
+      "model": "ASUS Googlebook 14",
+      "target": "lapis-user",
+      "channel": "STABLE",
+      "build_id": "16693588",
+      "build_identifier": "16693588_CL3B.260622.276.R5",
+      "url": "https://dl.google.com/device/recovery/lapis-user/16693588/recovery.zip",
+      "md5": "a77018d77aae45b56e780f9580860966",
+      "default_for": ["ASUS", "ASUSTeK"],
+      "notes": "Recomendado para portatiles ASUS Zenbook / Vivobook / ROG."
+    },
+    {
+      "codename": "mica",
+      "manufacturer": "Dell",
+      "model": "XPS Googlebook",
+      "target": "mica-user",
+      "channel": "STABLE",
+      "build_id": "16693588",
+      "build_identifier": "16693588_CL3B.260622.276.R5",
+      "url": "https://dl.google.com/device/recovery/mica-user/16693588/recovery.zip",
+      "md5": "47a9db285a6604653424f90af3943295",
+      "default_for": ["Dell"],
+      "notes": "Recomendado para portatiles y convertibles Dell XPS / Latitude / Inspiron."
+    },
+    {
+      "codename": "quartz",
+      "manufacturer": "HP",
+      "model": "HP Googlebook 14",
+      "target": "quartz-user",
+      "channel": "STABLE",
+      "build_id": "16693588",
+      "build_identifier": "16693588_CL3B.260622.276.R5",
+      "url": "https://dl.google.com/device/recovery/quartz-user/16693588/recovery.zip",
+      "md5": "b611bc540e60288a199ae01e2ed17949",
+      "default_for": ["HP", "Hewlett-Packard"],
+      "notes": "Recomendado para portatiles HP Pavilion / ENVY / Spectre / EliteBook / OMEN."
+    }
+  ]
+}

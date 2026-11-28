@@ -1,0 +1,24 @@
+{
+  "edition": "igpu",
+  "kernel_release": "6.18.21-tapeos-igpu",
+  "module_build_id": "1fdb793318fb8bbb06ffc0a1518634a8c01ba0e93c131b412d1fc0bb826d5a7b",
+  "built_at_utc": "2026-11-28T00:05:06Z",
+  "bootx64_efi_bytes": 31138816,
+  "bootx64_efi_sha256": "a45cae325bd07242f3334377cdb21c9f598f8a32f153a5be968dd8b2d7489c77",
+  "stage0_cpio_bytes": 28029948,
+  "stage0_cpio_sha256": "eadc2662c5903a2eb93fbdd113a07596ff3562ab8194c17608d1d93eaae664d0",
+  "module_count": 1995,
+  "firmware_modes": [
+    "uefi-x64",
+    "bios-mbr"
+  ],
+  "requires_avx2": true,
+  "graphics_stack": [
+    "i915",
+    "xe",
+    "amdgpu",
+    "radeon",
+    "ivpu",
+    "amdxdna"
+  ]
+}

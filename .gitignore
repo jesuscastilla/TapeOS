@@ -19,6 +19,24 @@ kernels/
 work/
 *.tmp
 *.log
+framework/editions/*/BOOTX64.EFI
+framework/editions/*/stage0.cpio
+framework/editions/*/kernel.config
+framework/editions/*/modules/
+framework/editions/*/kmod/
+framework/runtime/firmware/
+framework/runtime/vulkan/
+framework/runtime/patched/
+framework/runtime/ksu/
+framework/runtime/installer/
+framework/runtime/surface/
+framework/runtime/a11y/
+framework/runtime/busybox
+framework/runtime/tapeos_lid_open
+framework/runtime/soft_gk
+framework/runtime/tapeos_fp
+framework/kernel/out/
+framework/kernel/isa_emu_test/t
 
 # Disk images, recovery archives and large binaries
 *.img
