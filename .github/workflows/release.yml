@@ -1,0 +1,82 @@
+name: TapeOS Release Continua
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows-installer:
+    name: Compilar instalador Windows (EXE + ZIP)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Compilar EXE y ZIP
+        shell: powershell
+        run: .\tools\build-exe.ps1 -Version "2.0.0-alpha.3"
+
+      - name: Subir artefactos Windows
+        uses: actions/upload-artifact@v4
+        with:
+          name: tapeos-windows
+          path: |
+            dist/*.exe
+            dist/*.zip
+          if-no-files-found: error
+
+  package-unix:
+    name: Empaquetar instaladores Linux y macOS
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Empaquetar (tar.gz)
+        run: |
+          mkdir -p dist
+          tar -czf dist/TapeOS-Linux-Installer.tar.gz \
+            installer/linux installer/assets/images.json tapeos-config.json \
+            tools/detect_hardware.sh framework/profiles framework/bases \
+            README.es.md CHANGELOG.md LICENSE
+          tar -czf dist/TapeOS-macOS-Installer.tar.gz \
+            installer/macos installer/assets/images.json tapeos-config.json \
+            tools/detect_hardware.sh framework/profiles framework/bases \
+            README.es.md CHANGELOG.md LICENSE
+
+      - name: Subir artefactos Linux/macOS
+        uses: actions/upload-artifact@v4
+        with:
+          name: tapeos-unix
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  publish-release:
+    name: Publicar ejecutables y changelog en GitHub Releases
+    needs: [windows-installer, package-unix]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Descargar artefactos
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+
+      - name: Publicar / actualizar release continua
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-build
+          name: "TapeOS v2 - Construccion continua"
+          body_path: CHANGELOG.md
+          prerelease: true
+          files: |
+            dist/**/*.exe
+            dist/**/*.zip
+            dist/**/*.tar.gz
+            CHANGELOG.md

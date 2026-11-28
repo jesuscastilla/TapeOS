@@ -72,47 +72,90 @@ function Start-TapeOSDownload {
         [Parameter(Mandatory = $true)][string]$Url,
         [Parameter(Mandatory = $true)][string]$DestinationFile,
         [string]$ExpectedMd5 = "",
+        [string]$ExpectedSha256 = "",
         [scriptblock]$ProgressCallback = $null
     )
 
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls11
     $dir = Split-Path -Parent $DestinationFile
     if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+
+    # Descarga con reanudacion (HTTP Range) si existe un parcial valido
+    $startOffset = 0L
+    if (Test-Path -LiteralPath $DestinationFile) {
+        $startOffset = (New-Object System.IO.FileInfo($DestinationFile)).Length
+    }
 
     $req = [System.Net.HttpWebRequest]::Create($Url)
     $req.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
     $req.AllowAutoRedirect = $true
-    $resp = $req.GetResponse()
-    $total = $resp.ContentLength
-    $inStream = $resp.GetResponseStream()
-    $outStream = [System.IO.File]::Create($DestinationFile)
+    if ($startOffset -gt 0) { $req.AddRange([long]$startOffset) }
 
+    $resp = $null
     try {
-        $buf = New-Object byte[] (1MB)
-        $received = 0L
-        $sw = [System.Diagnostics.Stopwatch]::StartNew()
-        $lastTick = 0.0
-        while (($read = $inStream.Read($buf, 0, $buf.Length)) -gt 0) {
-            $outStream.Write($buf, 0, $read)
-            $received += $read
-            if ($ProgressCallback -and (($sw.Elapsed.TotalSeconds - $lastTick) -ge 0.4 -or $received -eq $total)) {
-                $lastTick = $sw.Elapsed.TotalSeconds
-                $pct = if ($total -gt 0) { [math]::Round(($received * 100.0) / $total, 1) } else { 50 }
-                & $ProgressCallback $pct $received $total
-            }
+        $resp = $req.GetResponse()
+    } catch {
+        # 416 = el parcial ya estaba completo; en otro caso se reinicia la descarga
+        $partialOk = $false
+        try {
+            if ($_.Exception.InnerException.Response.StatusCode -eq 416) { $partialOk = $true }
+        } catch { }
+        if (-not $partialOk) {
+            Remove-Item -LiteralPath $DestinationFile -Force -ErrorAction SilentlyContinue
+            $startOffset = 0L
+            $req = [System.Net.HttpWebRequest]::Create($Url)
+            $req.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+            $req.AllowAutoRedirect = $true
+            $resp = $req.GetResponse()
         }
-    } finally {
-        $outStream.Close()
-        $inStream.Close()
-        $resp.Close()
     }
 
-    if ($ExpectedMd5) {
+    if ($resp) {
+        $total = 0L
+        try { $total = [long]$resp.ContentLength + $startOffset } catch { }
+        $inStream = $resp.GetResponseStream()
+        $outStream = if ($startOffset -gt 0) {
+            New-Object System.IO.FileStream($DestinationFile, [System.IO.FileMode]::Append, [System.IO.FileAccess]::Write)
+        } else {
+            [System.IO.File]::Create($DestinationFile)
+        }
+        try {
+            $buf = New-Object byte[] (1MB)
+            $received = $startOffset
+            $sw = [System.Diagnostics.Stopwatch]::StartNew()
+            $lastTick = 0.0
+            while (($read = $inStream.Read($buf, 0, $buf.Length)) -gt 0) {
+                $outStream.Write($buf, 0, $read)
+                $received += $read
+                if ($ProgressCallback -and (($sw.Elapsed.TotalSeconds - $lastTick) -ge 0.4 -or ($total -gt 0 -and $received -ge $total))) {
+                    $lastTick = $sw.Elapsed.TotalSeconds
+                    $pct = if ($total -gt 0) { [math]::Round(($received * 100.0) / $total, 1) } else { 50 }
+                    & $ProgressCallback $pct $received $total
+                }
+            }
+        } finally {
+            $outStream.Close()
+            $inStream.Close()
+            $resp.Close()
+        }
+    }
+
+    # Verificacion de integridad ampliamente compatible: SHA-256 (preferido) con
+    # MD5 de reserva; ambos algoritmos vienen en .NET y funcionan en cualquier PC.
+    if ($ExpectedSha256) {
+        $hash = (Get-FileHash -LiteralPath $DestinationFile -Algorithm SHA256).Hash.ToLower()
+        if ($hash -ne $ExpectedSha256.ToLower()) {
+            Remove-Item -LiteralPath $DestinationFile -Force -ErrorAction SilentlyContinue
+            throw "Verificacion SHA256 fallida ($hash != $ExpectedSha256)."
+        }
+    } elseif ($ExpectedMd5) {
         $hash = (Get-FileHash -LiteralPath $DestinationFile -Algorithm MD5).Hash.ToLower()
         if ($hash -ne $ExpectedMd5.ToLower()) {
             Remove-Item -LiteralPath $DestinationFile -Force -ErrorAction SilentlyContinue
             throw "Verificacion MD5 fallida ($hash != $ExpectedMd5)."
         }
+    } else {
+        Write-Warning "Descarga sin hash de verificacion (el catalogo no publica MD5 ni SHA256)"
     }
     return $DestinationFile
 }

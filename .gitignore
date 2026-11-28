@@ -2,7 +2,6 @@
 
 # Reference sources (downloaded upstream material, never published)
 *_sources/
-images/
 
 # OS and IDE files
 .DS_Store
@@ -51,6 +50,10 @@ framework/kernel/isa_emu_test/t
 *.tar.xz
 *.zip
 *.7z
+
+# Payloads de arranque MBR (pequenos pero imprescindibles: SI se versionan)
+!framework/runtime/bios/*.bin
+!framework/editions/free/grub/*.bin
 
 # Python cache
 __pycache__/

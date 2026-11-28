@@ -8,13 +8,13 @@
 
 <img src="docs/assets/tapeos-banner.png" alt="TapeOS Banner" width="760" />
 
-**Tres imágenes del Framework adaptadas a cada equipo: TapeOS Free (sin Google, MBR Legacy + UEFI), TapeOS (gráficos integrados Intel/AMD) y TapeOS Dedicada (NVIDIA NVK / AMD RADV / Intel Arc).**
+**Tres paquetes del Framework que el instalador elige segun tu hardware y tus preferencias - TapeOS Free (sin Google), TapeOS Integrada y TapeOS Dedicada - con sus imagenes .img generadas por tools/make_tapeos_image.sh.**
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPL_v3-blue.svg)](LICENSE)
 [![Free: Bliss OS FOSS (AOSP 13/14)](https://img.shields.io/badge/Free-Bliss%20OS%20FOSS%20(AOSP%2013%2F14)-brightgreen.svg)]()
 [![iGPU: Multi-Recovery](https://img.shields.io/badge/iGPU-Intel%20%2F%20AMD%20Integrada-informational.svg)]()
 [![dGPU: Dedicada](https://img.shields.io/badge/dGPU-NVIDIA%20NVK%20%2F%20AMD%20RADV%20%2F%20Arc-blueviolet.svg)]()
-[![Estado: v2.0.0-alpha.2](https://img.shields.io/badge/Estado-v2.0.0--alpha.2-orange.svg)]()
+[![Estado: v2.0.0-alpha.3](https://img.shields.io/badge/Estado-v2.0.0--alpha.3-orange.svg)]()
 
 [Estado](#estado-del-proyecto) •
 [Visión General](#visión-general) •
@@ -35,13 +35,13 @@
 
 ## Estado del proyecto
 
-> **TapeOS v2.0.0-alpha.2 (28-11-2026).** El Framework de arranque con **Linux 6.18.21**, los **67 perfiles modulares de hardware** (`framework/profiles/`) y los tres paquetes compilados (**Free**, **Gráficos Integrados** y **Gráficos Dedicados** con Vulkan nativo NVK/RADV) ya están construidos e integrados en el repositorio. El instalador de Windows v2 se encuentra en adaptación final para enlazar con el nuevo catálogo de hardware (`catalog.json`).
+> **TapeOS v2.0.0-alpha.3 (28-11-2026).** El Framework de arranque con **Linux 6.18.21**, los **67 perfiles modulares de hardware** (`framework/profiles/`) y los tres paquetes compilados (**Free**, **Gráficos Integrados** y **Gráficos Dedicados** con Vulkan nativo NVK/RADV) ya están construidos e integrados en el repositorio. El instalador de Windows v2 (GUI/CLI/EXE) ya esta conectado al catalogo de hardware y a las tres ediciones; se publica en cada commit en GitHub Releases.
 
 ---
 
 ## Visión General
 
-**TapeOS** es un sistema operativo propio nacido en Andalucía, publicado como software libre (GPLv3). Convierte ordenadores x86_64 — desde portátiles clásicos con BIOS MBR hasta equipos de sobremesa y estaciones gaming de última generación — en equipos **Android de escritorio** con ventanas libres, multitarea y aplicaciones nativas, organizado en tres imágenes del Framework que el instalador/grabador elige automáticamente al analizar tu hardware:
+**TapeOS** es un sistema operativo propio nacido en Andalucía, publicado como software libre (GPLv3). Convierte ordenadores x86_64 — desde portátiles clásicos con BIOS MBR hasta equipos de sobremesa y estaciones gaming de última generación — en equipos **Android de escritorio** con ventanas libres, multitarea y aplicaciones nativas, organizado en tres paquetes del Framework que el instalador/grabador elige automaticamente al analizar tu hardware:
 
 - **TapeOS Free (`free`)**: base AOSP moderna **Bliss OS 16 / Bliss OS Zenith FOSS** (Android 13 / 14 AOSP para x86_64, Apache 2.0, `system.efs` EROFS), 100 % libre de servicios de Google (cuenta local, escritorio con barra de tareas y ventanas libres, F-Droid y Aurora Droid), con reserva automática a Android-x86 clásico en procesadores anteriores a `SSE4.2`. Arranca tanto en **BIOS MBR Legacy** como en **UEFI x64** sin requerir `AVX2`.
 - **TapeOS Gráficos Integrados (`igpu`)**: base **Aluminium OS / GoogleBook OS** con **selección multi-recovery oficial** (`moonstone`, `ruby` Lenovo, `lapis` ASUS, `mica` Dell XPS y `quartz` HP), Google Play y Gemini, optimizada para portátiles, convertibles 2-en-1 y mini-PCs con gráficas integradas **Intel** (`i915` / `xe` Xe2) o **AMD Radeon APU** (`amdgpu` Vega..RDNA3.5), NPUs de IA, SoundWire/SOF y Wi-Fi 7.
@@ -55,7 +55,7 @@ Todos los componentes propios de TapeOS (instalador, kernels, initramfs, perfile
 
 | Característica | **TapeOS Free** (`free`) | **TapeOS Integrada** (`igpu`) | **TapeOS Dedicada** (`dgpu`) |
 |---|---|---|---|
-| **Kernel** | `6.18.21-tapeos-free` (~2.328 módulos) | `6.18.21-tapeos-igpu` (~1.998 módulos) | `6.18.21-tapeos-dgpu` (~2.120 módulos) |
+| **Kernel** | `6.18.21-tapeos-free` (~2.334 módulos) | `6.18.21-tapeos-igpu` (~1.995 módulos) | `6.18.21-tapeos-dgpu` (~2.126 módulos) |
 | **Base del sistema** | [Bliss OS FOSS](https://blissos.org/) (Android 13/14 AOSP, Apache 2.0; reserva Android-x86 pre-SSE4.2) | Multi-recovery oficial: **`moonstone`**, Lenovo `ruby`, ASUS `lapis`, Dell `mica`, HP `quartz` | Multi-recovery oficial (**`moonstone` R6** por defecto en sobremesa/`dgpu`) |
 | **Servicios de Google** | Ninguno (cuenta local, Aurora Store, F-Droid) | Google Play Store, Gemini y servicios Google | Google Play Store, Gemini y servicios Google |
 | **Firmware de arranque** | **BIOS MBR Legacy** + UEFI x64 | UEFI x64 (+ híbrido MBR) | UEFI x64 (+ híbrido MBR) |
@@ -159,17 +159,17 @@ Consulta el desglose completo de familias de hardware soportadas en [`docs/COMPA
 |---|---|
 | Documentación v2 (README ES/EPA, arquitectura, instalación, compatibilidad) | Completado |
 | Catálogo `catalog.json` + 67 scripts modulares de perfiles de hardware | Completado (7/7 tests) |
-| Paquete **Framework Free** (`6.18.21-tapeos-free`, MBR + UEFI, 2.328 módulos) | Compilado |
-| Paquete **Framework Integrada** (`6.18.21-tapeos-igpu`, Intel/AMD iGPU, 1.998 módulos) | Compilado |
-| Paquete **Framework Dedicada** (`6.18.21-tapeos-dgpu`, NVIDIA NVK + AMD RADV + Arc, 2.120 módulos) | Compilado |
+| Paquete **Framework Free** (`6.18.21-tapeos-free`, MBR + UEFI, 2.334 módulos) | Compilado |
+| Paquete **Framework Integrada** (`6.18.21-tapeos-igpu`, Intel/AMD iGPU, 1.995 módulos) | Compilado |
+| Paquete **Framework Dedicada** (`6.18.21-tapeos-dgpu`, NVIDIA NVK + AMD RADV + Arc, 2.126 módulos) | Compilado |
 | Hooks de sobremesa (ocultación de batería RRO, tapa virtual abierta, audio dinámico) | Completado |
-| Instalador Windows v2 conectado a `catalog.json` y las 3 ediciones | En reconstrucción |
+| Instalador Windows v2 conectado a `catalog.json` y las 3 ediciones | Completado |
 
 - [x] Framework Free: kernel Linux 6.18.21 + arranque dual MBR Legacy / UEFI + soporte de hardware clásico y actual.
 - [x] Framework Integrada (`igpu`): kernel Linux 6.18.21 con emulación ISA + Intel `i915`/`xe` + AMD APU + SoundWire/SOF + Wi-Fi 7.
 - [x] Framework Dedicada (`dgpu`): NVIDIA `nouveau` sin *tearing* + Vulkan **NVK** + `minigbm` + AMD **RADV** + Intel Arc + modo sobremesa sin batería.
 - [x] Suite de 67 perfiles modulares de carga del kernel (`options=` / `PROFILES=`) y verificador automatizado (`tools/test_profiles.sh`).
-- [ ] Adaptación completa del instalador Windows (GUI/CLI/EXE) a los tres paquetes del Framework.
+- [x] Instalador Windows (GUI/CLI/EXE) conectado a `catalog.json` y a los tres paquetes del Framework.
 - [ ] Identidad visual andaluza integrada en el escritorio (fondos, asistente de bienvenida).
 
 ---

@@ -6,13 +6,13 @@
 
 ### Android de êccritorio en tu PC, con identidá andaluça
 
-**Trêh imáhenê der Framework adâttâh a cá equipo: TapeOS Free (çin Google, MBR Legacy + UEFI), TapeOS (gráficô integráô Intel/AMD) y TapeOS Dedicá (NVIDIA NVK / AMD RADV / Intel Arc).**
+**Trêh paquetê der Framework que el îttaladôh elihe çegún tu hardware y tû preferençiâ - TapeOS Free (çin Google), TapeOS Integrá y TapeOS Dedicá - con çû imáhenê .img henerâh por tools/make_tapeos_image.sh.**
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPL_v3-blue.svg)](LICENSE)
 [![Free: Bliss OS FOSS (AOSP 13/14)](https://img.shields.io/badge/Free-Bliss%20OS%20FOSS%20(AOSP%2013%2F14)-brightgreen.svg)]()
 [![iGPU: Multi-Recovery](https://img.shields.io/badge/iGPU-Intel%20%2F%20AMD%20Integrada-informational.svg)]()
 [![dGPU: Dedicada](https://img.shields.io/badge/dGPU-NVIDIA%20NVK%20%2F%20AMD%20RADV%20%2F%20Arc-blueviolet.svg)]()
-[![Estado: v2.0.0-alpha.2](https://img.shields.io/badge/Estado-v2.0.0--alpha.2-orange.svg)]()
+[![Estado: v2.0.0-alpha.3](https://img.shields.io/badge/Estado-v2.0.0--alpha.3-orange.svg)]()
 
 [Êttao](#êttao-der-proyêtto) •
 [Biçión Henerâh](#biçión-henerâh) •
@@ -33,13 +33,13 @@
 
 ## Êttao der proyêtto
 
-> **TapeOS v2.0.0-alpha.2 (28-11-2026).** Er Framework de arranque con **Linux 6.18.21**, lô **67 perfilê modularê de hardware** (`framework/profiles/`) y lô trêh paquetê compiláô (**Free**, **Gráficô Integráô** y **Gráficô Dedicáô** con Vulkan natibo NVK/RADV) ya êttán côttruíô e integráô en el repoçitorio. El îttaladôh de Windows v2 çe encuentra en adâttaçión finâh pa enlaçâh con er nuebo catálogo de hardware (`catalog.json`).
+> **TapeOS v2.0.0-alpha.3 (28-11-2026).** Er Framework de arranque con **Linux 6.18.21**, lô **67 perfilê modularê de hardware** (`framework/profiles/`) y lô trêh paquetê compiláô (**Free**, **Gráficô Integráô** y **Gráficô Dedicáô** con Vulkan natibo NVK/RADV) ya êttán côttruíô e integráô en el repoçitorio. El îttaladôh de Windows v2 (GUI/CLI/EXE) ya êttá conêttao ar catálogo de hardware y a lâ trêh ediçionê; çe publica en cá commit en GitHub Releaçê.
 
 ---
 
 ## Biçión Henerâh
 
-**TapeOS** êh un çîttema operatibo propio naçío en Andaluçía, publicao como çôttware libre (GPLv3). Combierte ordenadorê x86_64 — dêdde portátilê cláçicô con BIOS MBR âtta equipô de çobremeça y êttaçionê gaming de úrtima heneraçión — en equipô **Android de êccritorio** con bentanâ librê, murtitarea y aplicaçionê natibâ, organiçao en trêh imáhenê der Framework que el îttaladôh/grabadôh elihe automáticamente al analiçâh tu hardware:
+**TapeOS** êh un çîttema operatibo propio naçío en Andaluçía, publicao como çôttware libre (GPLv3). Combierte ordenadorê x86_64 — dêdde portátilê cláçicô con BIOS MBR âtta equipô de çobremeça y êttaçionê gaming de úrtima heneraçión — en equipô **Android de êccritorio** con bentanâ librê, murtitarea y aplicaçionê natibâ, organiçao en trêh paquetê der Framework que el îttaladôh/grabadôh elihe automáticamente al analiçâh tu hardware:
 
 - **TapeOS Free (`free`)**: baçe AOSP modênna **Bliss OS 16 / Bliss OS Zenith FOSS** (Android 13 / 14 AOSP pa x86_64, Apache 2.0, `system.efs` EROFS), 100 % libre de çerbiçiô de Google (cuenta locâh, êccritorio con barra de tareâ y bentanâ librê, F-Droid y Aurora Droid), con reçerba automática a Android-x86 cláçico en proçeçadorê anteriorê a `SSE4.2`. Arranca tanto en **BIOS MBR Legacy** como en **UEFI x64** çin requerîh `AVX2`.
 - **TapeOS Gráficô Integráô (`igpu`)**: baçe **Aluminium OS / GoogleBook OS** con **çelêççión multi-recovery ofiçiâh** (`moonstone`, `ruby` Lenovo, `lapis` ASUS, `mica` Dell XPS y `quartz` HP), Google Play y Gemini, ôttimiçá pa portátilê, combertiblê 2-en-1 y mini-PCs con gráficâ integrâh **Intel** (`i915` / `xe` Xe2) o **AMD Radeon APU** (`amdgpu` Vega..RDNA3.5), NPUs de IA, SoundWire/SOF y Wi-Fi 7.
@@ -53,7 +53,7 @@ Tôh lô componentê propiô de TapeOS (îttaladôh, kernels, initramfs, perfil�
 
 | Carâtteríttica | **TapeOS Free** (`free`) | **TapeOS Integrá** (`igpu`) | **TapeOS Dedicá** (`dgpu`) |
 |---|---|---|---|
-| **Kernel** | `6.18.21-tapeos-free` (~2.328 módulô) | `6.18.21-tapeos-igpu` (~1.998 módulô) | `6.18.21-tapeos-dgpu` (~2.120 módulô) |
+| **Kernel** | `6.18.21-tapeos-free` (~2.334 módulô) | `6.18.21-tapeos-igpu` (~1.995 módulô) | `6.18.21-tapeos-dgpu` (~2.126 módulô) |
 | **Baçe der çîttema** | [Bliss OS FOSS](https://blissos.org/) (Android 13/14 AOSP, Apache 2.0; reçerba Android-x86 pre-SSE4.2) | Murti-recovery ofiçiâh: **`moonstone`**, Lenovo `ruby`, ASUS `lapis`, Dell `mica`, HP `quartz` | Murti-recovery ofiçiâh (**`moonstone` R6** por defêtto en çobremeça/`dgpu`) |
 | **Çerbiçiô de Google** | Ninguno (cuenta locâh, Aurora Store, F-Droid) | Google Play Store, Gemini y çerbiçiô Google | Google Play Store, Gemini y çerbiçiô Google |
 | **Firmware de arranque** | **BIOS MBR Legacy** + UEFI x64 | UEFI x64 (+ íbrido MBR) | UEFI x64 (+ íbrido MBR) |
@@ -157,11 +157,11 @@ Conçurta er dêggloçe completo de familiâ de hardware çoportâh en [`docs/CO
 |---|---|
 | Documentaçión v2 (README ES/EPA, arquitêttura, îttalaçión, compatibilidá) | Completao |
 | Catálogo `catalog.json` + 67 scripts modularê de perfilê de hardware | Completao (7/7 tests) |
-| Paquete **Framework Free** (`6.18.21-tapeos-free`, MBR + UEFI, 2.328 módulô) | Compilao |
-| Paquete **Framework Integrá** (`6.18.21-tapeos-igpu`, Intel/AMD iGPU, 1.998 módulô) | Compilao |
-| Paquete **Framework Dedicá** (`6.18.21-tapeos-dgpu`, NVIDIA NVK + AMD RADV + Arc, 2.120 módulô) | Compilao |
+| Paquete **Framework Free** (`6.18.21-tapeos-free`, MBR + UEFI, 2.334 módulô) | Compilao |
+| Paquete **Framework Integrá** (`6.18.21-tapeos-igpu`, Intel/AMD iGPU, 1.995 módulô) | Compilao |
+| Paquete **Framework Dedicá** (`6.18.21-tapeos-dgpu`, NVIDIA NVK + AMD RADV + Arc, 2.126 módulô) | Compilao |
 | Hooks de çobremeça (ocurtaçión de batería RRO, tapa birtuâh abierta, audio dinámico) | Completao |
-| Îttaladôh Windows v2 conêttao a `catalog.json` y lâ 3 ediçionê | En recôttrûççión |
+| Îttaladôh Windows v2 conêttao a `catalog.json` y lâ 3 ediçionê | Completao |
 
 - [x] Framework Free: kernel Linux 6.18.21 + arranque duâh MBR Legacy / UEFI + çoporte de hardware cláçico y âttuâh.
 - [x] Framework Integrá (`igpu`): kernel Linux 6.18.21 con emulaçión ISA + Intel `i915`/`xe` + AMD APU + SoundWire/SOF + Wi-Fi 7.

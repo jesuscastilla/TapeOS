@@ -23,7 +23,8 @@ public static class TapeOSCpuNative {
         }
         return [TapeOSCpuNative]::IsProcessorFeaturePresent([uint32]$FeatureCode)
     } catch {
-        return $true
+        # Fail-safe: sin deteccion fiable se asume que NO esta disponible
+        return $false
     }
 }
 
@@ -55,21 +56,34 @@ function Get-TapeOSHardwareReport {
     }
 
     # 3. Firmware UEFI / BIOS, Secure Boot, TPM, BitLocker
-    $isUefi = $true
+    # Firmware UEFI x64 / BIOS Legacy (compatible con PS 5.1: no usa el modulo SecureBoot)
+    $isUefi = $null
     try {
         $peFirmware = (Get-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control" -Name "PEFirmwareType" -ErrorAction SilentlyContinue).PEFirmwareType
         if ($peFirmware -eq 1) { $isUefi = $false }
         elseif ($peFirmware -eq 2) { $isUefi = $true }
-        else {
-            $null = Confirm-SecureBootUEFI -ErrorAction Stop
-            $isUefi = $true
-        }
-    } catch [System.PlatformNotSupportedException] {
-        $isUefi = $false
     } catch { }
+    if ($null -eq $isUefi) {
+        try {
+            $bcd = & bcdedit.exe /enum "{current}" 2>$null | Out-String
+            if ($bcd -match 'winload\.efi') { $isUefi = $true }
+            elseif ($bcd -match 'winload\.exe') { $isUefi = $false }
+        } catch { }
+    }
+    if ($null -eq $isUefi) {
+        try {
+            $ft = (Get-ComputerInfo -Property BiosFirmwareType -ErrorAction Stop).BiosFirmwareType
+            if ($ft -eq 'UEFI') { $isUefi = $true }
+            elseif ($ft -eq 'Legacy') { $isUefi = $false }
+        } catch { }
+    }
+    if ($null -eq $isUefi) { $isUefi = $true }   # valor por defecto (se avisa en el resumen)
 
     $secureBoot = $false
-    try { $secureBoot = [bool](Confirm-SecureBootUEFI -ErrorAction SilentlyContinue) } catch { }
+    try {
+        $sb = (Get-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\SecureBoot\State" -Name "UEFISecureBootEnabled" -ErrorAction SilentlyContinue).UEFISecureBootEnabled
+        if ($sb -eq 1) { $secureBoot = $true }
+    } catch { }
 
     $tpmPresent = $false
     try {
@@ -122,13 +136,17 @@ function Get-TapeOSHardwareReport {
                 $profiles.Add('gpu-nvidia-legacy')
             }
         } elseif ($vid -eq '1002') {
-            if ($vname -match 'RX |Radeon \(TM\) RX|R9 |R7 |HD [78]\d{3}|Pro W|XT|XTX|GRE' -or $isDesktop) {
-                if ($vname -match 'RX |R9 |R7 |Pro W|XT') { $hasAmdDgpu = $true }
-                if ($did -match '^(678|679|680|681|660|661|664|665)') {
-                    $profiles.Add('gpu-amd-gcn-si-cik')
-                } else {
-                    $profiles.Add('gpu-amd-dgpu-modern')
-                }
+            # Clasificacion por Device ID (misma tabla que framework/runtime/load_profiles.sh),
+            # con el nombre solo como refuerzo para dGPUs modernas sin ID en las tablas.
+            if ($did -match '^(678|679|680|681|660|661|664|665|983|985|130|131)') {
+                $hasAmdDgpu = $true
+                $profiles.Add('gpu-amd-gcn-si-cik')
+            } elseif ($did -match '^(688|689|68B|68C|68D|68E|68F|670|671|672|673|674|675|94|95|96|97|71)') {
+                $hasAmdDgpu = $true
+                $profiles.Add('gpu-amd-radeon-legacy')
+            } elseif ($vname -match 'RX |R9 |R7 |Pro W|XTX|XT |GRE' -and $vname -notmatch 'Vega|Radeon\(TM\) Graphics|Renoir|Cezanne|Rembrandt|Phoenix') {
+                $hasAmdDgpu = $true
+                $profiles.Add('gpu-amd-dgpu-modern')
             } else {
                 $profiles.Add('gpu-amd-igpu')
             }
@@ -149,11 +167,13 @@ function Get-TapeOSHardwareReport {
         $profiles.Add('gpu-hybrid-optimus')
     }
 
-    # 5. Almacenamiento
-    $profiles.Add('storage-nvme-vmd')
-    $profiles.Add('storage-sata-ahci')
+    # 5. Almacenamiento (derivado de los controladores presentes, nunca fijo)
+    $storPnP = @(Get-PnpDevice -Class SCSIAdapter -PresentOnly -ErrorAction SilentlyContinue) + @(Get-PnpDevice -Class HDC -PresentOnly -ErrorAction SilentlyContinue)
+    $storText = ($storPnP | ForEach-Object { "$($_.FriendlyName) $($_.InstanceId)" }) -join ' '
+    if ($storText -match 'NVMe|NVM Express|stornvme') { $profiles.Add('storage-nvme-vmd') }
+    if ($storText -match 'SATA|AHCI|storahci') { $profiles.Add('storage-sata-ahci') }
+    if ((-not $isUefi) -or $storText -match 'IDE|PATA|atapi') { $profiles.Add('storage-legacy-ide-pata') }
     $profiles.Add('storage-filesystems')
-    if (-not $isUefi) { $profiles.Add('storage-legacy-ide-pata') }
 
     # 6. Red (WiFi, Ethernet y Bluetooth)
     $wifiList = @()
@@ -232,8 +252,10 @@ function Get-TapeOSHardwareReport {
 
     # 8. Seleccionar edicion y recovery recomendados
     $hasDedicatedGpu = ($hasNvidiaDgpu -or $hasAmdDgpu -or $hasIntelArc)
+    # Las tres ediciones arrancan tanto en UEFI x64 como en MBR Legacy:
+    # la recomendacion depende de CPU y GPU, no del firmware.
     $recEdition = "igpu"
-    if ((-not $hasAvx2) -or (-not $isUefi)) {
+    if (-not $hasAvx2) {
         $recEdition = "free"
     } elseif ($hasDedicatedGpu -or $isDesktop) {
         $recEdition = "dgpu"

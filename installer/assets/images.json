@@ -1,0 +1,31 @@
+{
+  "schema_version": "2.0",
+  "description": "Catalogo de imagenes TapeOS listas para grabar, una por edicion del Framework (free, igpu, dgpu). El instalador elige la entrada segun el hardware detectado y la preferencia del usuario. Los campos sha256 y sizeMB se rellenan al publicar cada imagen; la imagen debe generarse con: sh tools/make_tapeos_image.sh --edition <ed> [--mbr] [--persist N]",
+  "images": [
+    {
+      "edition": "free",
+      "file": "TapeOS-free-YYYYMMDD.img",
+      "sha256": "",
+      "sizeMB": 0,
+      "firmware": "bios-mbr,uefi-x64",
+      "notes": "TapeOS Free (Bliss OS 16 / Zenith FOSS, sin Google). Generada con --edition free."
+    },
+    {
+      "edition": "igpu",
+      "file": "TapeOS-igpu-YYYYMMDD.img",
+      "sha256": "",
+      "sizeMB": 0,
+      "firmware": "uefi-x64,bios-mbr",
+      "notes": "TapeOS Integrada (graficos Intel/AMD integrados, multi-recovery). Generada con --edition igpu."
+    },
+    {
+      "edition": "dgpu",
+      "file": "TapeOS-dgpu-YYYYMMDD.img",
+      "sha256": "",
+      "sizeMB": 0,
+      "firmware": "uefi-x64,bios-mbr",
+      "notes": "TapeOS Dedicada (NVIDIA NVK / AMD RADV / Intel Arc, recovery moonstone R6 por defecto). Generada con --edition dgpu."
+    }
+  ],
+  "generated": "2026-11-28"
+}

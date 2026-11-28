@@ -12,11 +12,8 @@ if [ ! -c /dev/null ]; then
   fi
 fi
 
-# Reset one-shot MODE=live back to MODE=ask
-if [ -f "$T/tapeos.cfg" ] && grep -q '^MODE=live' "$T/tapeos.cfg" 2>/dev/null; then
-  sed -i 's/^MODE=live/MODE=ask/' "$T/tapeos.cfg" 2>/dev/null || true
-  sync 2>/dev/null || true
-fi
+# MODE lo gestiona stage0_init.sh antes de llegar aqui:
+#   boot | live | ask = arrancan Android; install = ejecuta install.sh (instalacion a disco).
 
 # 2. AVX2 requirement check for Standard / Dedicated GPU editions (REQUIRE_AVX=0 on Free)
 if [ "${REQUIRE_AVX:-1}" != 0 ]; then

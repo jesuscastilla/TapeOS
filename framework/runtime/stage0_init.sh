@@ -63,6 +63,28 @@ L="$T/logs/boot-$N"; mkdir -p "$L" 2>/dev/null || L=/tmp
 
 [ -f "$T/tapeos.cfg" ] && . "$T/tapeos.cfg"
 
+# MODE semantics (from tapeos.cfg):
+#   boot | live | ask  -> arrancar Android desde el volumen TapeOS (el menu de eleccion es GRUB)
+#   install            -> ejecutar el instalador a disco interno ($T/install.sh)
+case "${MODE:-ask}" in
+  install)
+    if [ -f "$T/install.sh" ]; then
+      log "MODE=install: ejecutando el instalador a disco de TapeOS"
+      mkdir -p /tapeos_efi
+      EFIDEV=$(findfs LABEL=TAPEOS_EFI 2>/dev/null || findfs LABEL=EFI 2>/dev/null || true)
+      [ -n "$EFIDEV" ] && mount -o ro "$EFIDEV" /tapeos_efi 2>/dev/null || true
+      sh "$T/install.sh" || fail "install.sh termino con error"
+    else
+      fail "MODE=install pero $T/install.sh no existe en el volumen TapeOS"
+    fi
+    ;;
+  boot|live|ask|"")
+    ;;
+  *)
+    log "MODE='$MODE' desconocido; arrancando Android (modos validos: boot, live, ask, install)"
+    ;;
+esac
+
 # Bind full kernel module tree for $(uname -r) and run modular hardware profiles + modalias coldplug
 KVER=$(uname -r)
 if [ -f "$T/modules/lib/modules/$KVER/modules.dep" ]; then

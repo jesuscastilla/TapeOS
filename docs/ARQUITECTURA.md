@@ -14,17 +14,17 @@ TapeOS **no aloja ni redistribuye imágenes monolíticas** de varios gigabytes. 
 
 ## 2. Los tres paquetes del Framework (`framework/editions/`)
 
-### 2.1 `free` (`6.18.21-tapeos-free` — ~2.328 módulos)
+### 2.1 `free` (`6.18.21-tapeos-free` — ~2.334 módulos)
 - **Objetivo**: máxima cobertura histórica (2004-2026), sin servicios de Google y sin requisito de instrucciones `AVX2`.
 - **Arranque dual**: BIOS MBR Legacy (`mbr_boot.bin` + `core_gap.bin` embebibles en los primeros sectores MBR) y UEFI x64 (`BOOTX64.EFI`).
 - **Subsistemas**: `EROFS`, `SquashFS` (xz/zstd/lz4/lzo), `ISO9660`, `UDF` y `OverlayFS` integrados en el kernel (`=y`) para montar tanto el contenedor moderno **`system.efs` (EROFS)** de Bliss OS 16 / Zenith FOSS como `system.sfs` o `system.img`. Incluye controladoras PATA/IDE clásicas, SATA1/2/AHCI, PCMCIA/CardBus, FireWire, lectores Sony MemoryStick (`platform-sony-vaio-legacy`), tarjetas de sonido AC'97 y PCI clásicas, gráficas Intel GMA500/`i915`/Radeon TeraScale/Nouveau, cámaras GSPCA, Wi-Fi clásico (`b43`, `ath5k`, `ath9k`, `iwlegacy`, `rt2x00`, `rtl818x`) y tarjetas Ethernet PCI clásicas (`3c59x`, `forcedeth`, `via-rhine`, `sis900`), además de todo el soporte moderno NVMe y Wi-Fi 6/7.
 
-### 2.2 `igpu` (`6.18.21-tapeos-igpu` — ~1.998 módulos)
+### 2.2 `igpu` (`6.18.21-tapeos-igpu` — ~1.995 módulos)
 - **Objetivo**: portátiles, convertibles 2-en-1, tablets x86 y mini-PCs modernos hasta generaciones recién lanzadas (2025/2026) con gráficos integrados Intel o AMD.
 - **Gráficos e IA**: Intel `i915` (Haswell..Raptor Lake) + `xe` (Meteor Lake, Lunar Lake Xe2, Arrow Lake y Panther Lake) + NPU `intel_vpu`; AMD `amdgpu` (APUs Vega, RDNA2, RDNA3 y RDNA3.5 Strix Point / Strix Halo) + NPU Ryzen AI `amdxdna`, con HAL Vulkan **RADV** para APUs AMD.
 - **Plataforma portátil**: audio Intel/AMD SOF (IPC3/IPC4) + SoundWire (`CONFIG_SOUNDWIRE_AMD`, `ACP6.3`, `ACP7.0`) y amplificadores inteligentes Cirrus/Maxim/Realtek/TI; Wi-Fi 6/6E/7 (`iwlmld`, `ath12k`, `rtw89`, `mt7925`); cámaras MIPI Intel IPU6; hubs sensores Intel ISH, Intel THC (`QuickI2C`/`QuickSPI`) y AMD SFH; USB4/Thunderbolt, Type-C UCSI y todos los drivers WMI/EC de fabricantes OEM.
 
-### 2.3 `dgpu` (`6.18.21-tapeos-dgpu` — ~2.120 módulos)
+### 2.3 `dgpu` (`6.18.21-tapeos-dgpu` — ~2.126 módulos)
 - **Objetivo**: ordenadores de sobremesa, estaciones de trabajo y portátiles gaming híbridos (Optimus / MUX) con tarjeta gráfica dedicada. Incorpora todo el soporte de `igpu` más la pila dedicada completa:
 - **NVIDIA Maxwell, Pascal, Volta, Turing, Ampere y Ada (`nouveau` + Mesa NVK)**:
   - **Parches de kernel en `nouveau` y DRM**:

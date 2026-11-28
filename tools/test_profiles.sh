@@ -28,7 +28,7 @@ for f in "$PDIR"/*/*.sh; do
     bad "sh -n $f"
   fi
 done
-[ "$script_count" -ge 55 ] && ok "syntax valid across all $script_count profile scripts" || bad "expected >=55 profile scripts, got $script_count"
+[ "$script_count" -eq 67 ] && ok "syntax valid across all $script_count profile scripts" || bad "expected 67 profile scripts, got $script_count"
 
 python3 - "$CAT" "$PDIR" <<'PY' && ok "catalog.json schema & 1:1 script coverage verified" || bad "catalog.json mismatch"
 import json, pathlib, sys

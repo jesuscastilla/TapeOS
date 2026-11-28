@@ -68,7 +68,8 @@ function New-TapeOSRuntimeConfig {
     }
 
     $lines = @(
-        "MODE=ask",
+        "# MODE: boot | live | ask = arrancar Android; install = ejecutar install.sh",
+        "MODE=boot",
         "EDITION=$Edition",
         "REQUIRE_AVX=$reqAvx",
         "DENSITY=auto",

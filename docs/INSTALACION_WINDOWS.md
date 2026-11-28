@@ -1,6 +1,6 @@
 # Guía de Instalación en Windows — TapeOS v2
 
-> El instalador de Windows v2 se encuentra en fase de conexión con el nuevo catálogo de hardware (`framework/profiles/catalog.json`) y los tres paquetes compilados del Framework (`free`, `igpu` y `dgpu`). Esta guía documenta el flujo completo de análisis, selección y grabación.
+> El instalador de Windows v2 (GUI/CLI/EXE, PowerShell 5.1, sin WSL) esta implementado: analiza el hardware, elige la edicion (free/igpu/dgpu), usa la imagen local o la descarga con verificacion SHA-256, la graba en el pendrive y aplica la configuracion de arranque con los perfiles detectados.
 
 ## Requisitos previos
 
@@ -45,5 +45,5 @@ cd installer\windows
 ## Solución de problemas
 
 - **Pantalla sin señal o artefactos gráficos**: inicia con la opción *Modo seguro / sin aceleracion grafica* del menú GRUB y revisa `tapeos/logs/boot-N/stage0-dmesg.txt` y `hwdetect.txt`.
-- **Equipo antiguo (p. ej. Sony Vaio con MBR) no muestra opciones UEFI**: asegúrate de haber grabado **TapeOS Free (`free`)**, única edición preparada para BIOS MBR Legacy y procesadores sin AVX2.
+- **Equipo antiguo (p. ej. Sony Vaio con MBR) no muestra opciones UEFI**: asegúrate de haber grabado una imagen con soporte MBR: las tres ediciones lo incluyen; si ademas la CPU no tiene AVX2, usa **TapeOS Free (`free`)**.
 - **Sin sonido en PC de sobremesa con gráfica dedicada**: verifica que estás usando la variante **Dedicada (`dgpu`)** con `DESKTOP_LID_OPEN=1` (activo por defecto en `tapeos.cfg`) y conecta los altavoces o auriculares a la salida de la placa base o USB.

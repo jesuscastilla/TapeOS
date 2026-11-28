@@ -112,11 +112,11 @@ if 'ovly = NULL; /* pre-Volta ovly' not in htxt and old_ovly in htxt:
 conn_p = pathlib.Path('/build/src/drivers/gpu/drm/nouveau/nouveau_connector.c')
 ctxt = conn_p.read_text()
 if 'tapeos_cap_1080p' not in ctxt:
-    if 'module_param_named(gbos_cap_1080p, nouveau_gbos_cap_1080p, int, 0644);' in ctxt:
+    if 'module_param_named(tapeos_cap_1080p, nouveau_tapeos_cap_1080p, int, 0644);' in ctxt:
         ctxt = ctxt.replace(
-            'module_param_named(gbos_cap_1080p, nouveau_gbos_cap_1080p, int, 0644);',
-            'module_param_named(gbos_cap_1080p, nouveau_gbos_cap_1080p, int, 0644);\n'
-            'module_param_named(tapeos_cap_1080p, nouveau_gbos_cap_1080p, int, 0644);',
+            'module_param_named(tapeos_cap_1080p, nouveau_tapeos_cap_1080p, int, 0644);',
+            'module_param_named(tapeos_cap_1080p, nouveau_tapeos_cap_1080p, int, 0644);\n'
+            'module_param_named(tapeos_cap_1080p, nouveau_tapeos_cap_1080p, int, 0644);',
             1,
         )
         conn_p.write_text(ctxt)
@@ -283,7 +283,8 @@ menuentry "Apagar el equipo" {
 }
 GRUBEOF
       cat > "$ED_DST/tapeos.cfg" <<CFGEOF
-MODE=ask
+# MODE: boot | live | ask = arrancar Android; install = ejecutar install.sh
+MODE=boot
 EDITION=free
 REQUIRE_AVX=0
 DENSITY=auto
@@ -320,7 +321,8 @@ menuentry "Apagar el equipo" {
 }
 GRUBEOF
       cat > "$ED_DST/tapeos.cfg" <<CFGEOF
-MODE=ask
+# MODE: boot | live | ask = arrancar Android; install = ejecutar install.sh
+MODE=boot
 EDITION=igpu
 REQUIRE_AVX=1
 DENSITY=auto
@@ -354,7 +356,8 @@ menuentry "Apagar el equipo" {
 }
 GRUBEOF
       cat > "$ED_DST/tapeos.cfg" <<CFGEOF
-MODE=ask
+# MODE: boot | live | ask = arrancar Android; install = ejecutar install.sh
+MODE=boot
 EDITION=dgpu
 REQUIRE_AVX=1
 DENSITY=auto

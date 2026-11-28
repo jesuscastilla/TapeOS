@@ -137,9 +137,53 @@ def main() -> None:
                 if not url:
                     raise SystemExit(f"Base '{target}' uses manual/browse URL: {b.get('browse_url')}")
                 out_dir = ROOT / "base_sources/free"
+                out_dir.mkdir(parents=True, exist_ok=True)
                 iso_path = out_dir / b["filename"]
                 download_file(url, iso_path)
                 print(f"Downloaded Free AOSP ISO to {iso_path}")
+
+                # Verification portable (SHA-256 puro de la libreria estandar, funciona
+                # en cualquier CPU/SO). Se guarda un sidecar .sha256 y, si el catalogo
+                # publica un hash esperado, se compara de forma estricta.
+                sha = hashlib.sha256()
+                with iso_path.open("rb") as f:
+                    for chunk in iter(lambda: f.read(1 << 20), b""):
+                        sha.update(chunk)
+                hexdigest = sha.hexdigest()
+                (out_dir / (b["filename"] + ".sha256")).write_text(
+                    f"{hexdigest}  {b['filename']}\n", encoding="utf-8")
+                expected = b.get("sha256", "").lower()
+                if expected:
+                    if hexdigest != expected:
+                        iso_path.unlink(missing_ok=True)
+                        raise SystemExit(
+                            f"SHA-256 mismatch on {b['filename']}: got {hexdigest}, expected {expected}")
+                    print(f"SHA-256 verified against catalog: {hexdigest}")
+                else:
+                    print(f"SHA-256 recorded (no expected hash in catalog): {hexdigest}")
+
+                # Extraer el rootfs que espera el generador de imagenes Free
+                # (system.efs EROFS, system.sfs SquashFS o system.img) y los
+                # payloads de arranque opcionales.
+                for want in ("system.efs", "system.sfs", "system.img"):
+                    if (out_dir / want).is_file():
+                        break
+                    found = subprocess.run(
+                        [sys.executable, str(HERE / "iso_extract.py"), "--search",
+                         str(iso_path), want, str(out_dir)],
+                        check=False)
+                    if found.returncode == 0:
+                        break
+                else:
+                    raise SystemExit(
+                        f"No se encontro system.efs/.sfs/.img dentro de {b['filename']}; "
+                        f"revisa la estructura del ISO o pasalo a tools/iso_extract.py a mano.")
+                for extra in ("ramdisk.img", "initrd.img", "kernel"):
+                    subprocess.run(
+                        [sys.executable, str(HERE / "iso_extract.py"), "--search",
+                         str(iso_path), extra, str(out_dir)],
+                        check=False)
+                print(f"Extraido el rootfs de TapeOS Free en {out_dir}")
                 return
 
         raise SystemExit(f"Unknown base or recovery '{target}'. Run with --list to see valid IDs.")

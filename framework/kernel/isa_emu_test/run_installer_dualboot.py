@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""run_installer_dualboot.py KERNEL [--boot] [--keep DIR] -- test the dual-boot mode of usb/install.sh on an emulated NVMe laid out like a
+"""run_installer_dualboot.py KERNEL [--boot] [--keep DIR] -- test the dual-boot mode of framework/runtime/install.sh on an emulated NVMe laid out like a
 Windows machine (GPT: p1 "SYSTEM" EFI system partition with a Windows boot manager and a fallback EFI/BOOT/BOOTX64.EFI, p2 a 4 GiB data
 partition with marker bytes, about 28 GiB unallocated).
 
   1. wrong serial          -> nothing written: the GPT, the ESP and the data partition are byte-identical
   2. correct serial        -> TAPEOS_SYS + TAPEOS_DATA appended after the two existing partitions, which are unchanged; the kernel is at
                               EFI/tapeos/BOOTX64.EFI and every other file on the ESP (Windows boot manager, fallback BOOTX64.EFI) is untouched;
-                              no TAPEOS_META partition, instead gbos/metadata.img (ext4) on TAPEOS_SYS; TAPEOS_DATA is clean ext4
+                              no TAPEOS_META partition, instead tapeos/metadata.img (ext4) on TAPEOS_SYS; TAPEOS_DATA is clean ext4
   3. ACTION=update         -> updates EFI/tapeos only, still no change to the fallback EFI/BOOT/BOOTX64.EFI
   4. dual-boot again       -> refused (an install exists), nothing written
   5. no room               -> a disk with only 4 GiB unallocated is refused before anything is written
@@ -26,7 +26,7 @@ kernel = pathlib.Path(args[0]).resolve()
 
 free_gb = shutil.disk_usage(tempfile.gettempdir()).free / 1e9
 if free_gb < 15: sys.exit(f'refusing to run: only {free_gb:.1f} GB free, need 15 GB')
-work = keep or pathlib.Path(tempfile.mkdtemp(prefix='gbos-dualboot-'))
+work = keep or pathlib.Path(tempfile.mkdtemp(prefix='tapeos-dualboot-'))
 work.mkdir(parents=True, exist_ok=True)
 FAIL = []
 def check(ok, msg):
@@ -46,9 +46,9 @@ SERIAL = 'NVME-DUALBOOT-1'
 
 # ---------------------------------------------------------------- the stick (as in run_installer_emmc.py)
 def build_tree(cfg):
-    g = work / 'gbos'
-    shutil.rmtree(g, ignore_errors=True); (g / 'gbos').mkdir(parents=True)
-    G = g / 'gbos'
+    g = work / 'tapeos'
+    shutil.rmtree(g, ignore_errors=True); (g / 'tapeos').mkdir(parents=True)
+    G = g / 'tapeos'
     for f in ['install.sh', 'hook.sh', 'aidiag.sh', 'early_patch.sh', 'hwdetect.sh', 'apex_patch.sh', 'crossystem', 'libkm_compat.so',
               'system_ext_manifest.xml', 'soft_gk', 'bootdisk.img']:
         src = usb / f
@@ -62,14 +62,14 @@ def build_tree(cfg):
     md = G / 'modules/lib/modules' / kver; md.mkdir(parents=True)
     for f in (usb / 'modules/lib/modules' / kver).iterdir():
         if f.is_file(): shutil.copy(f, md / f.name)
-    (G / 'gbos.cfg').write_text(cfg)
+    (G / 'tapeos.cfg').write_text(cfg)
 
 def pack_stick(path):
-    g = work / 'gbos'
+    g = work / 'tapeos'
     efi = work / 'efi'; shutil.rmtree(efi, ignore_errors=True); (efi / 'EFI/BOOT').mkdir(parents=True)
     shutil.copy(kernel, efi / 'EFI/BOOT/BOOTX64.EFI')
     p1, p2 = work / 'p1.fat', work / 'p2.fat'
-    for f, mb, label, src in ((p1, 64, 'EFI', efi), (p2, 160, 'GBOS', g)):
+    for f, mb, label, src in ((p1, 64, 'EFI', efi), (p2, 160, 'TAPEOS', g)):
         f.write_bytes(b''); os.truncate(f, mb * MIB)
         r = run(['mkfs.fat', '-F', '32', '-n', label, str(f)]); assert r.returncode == 0, r.stderr
         r = run(['mcopy', '-s', '-i', str(f)] + [str(x) for x in sorted(src.iterdir())] + ['::/']); assert r.returncode == 0, r.stderr
@@ -84,7 +84,7 @@ def pack_stick(path):
 
 def make_stick(path, cfg, edit=None):
     build_tree(cfg)
-    if edit: edit(work / 'gbos/gbos')
+    if edit: edit(work / 'tapeos/tapeos')
     pack_stick(path)
 
 # ---------------------------------------------------------------- QEMU
@@ -201,24 +201,24 @@ def windows_intact(nvme, tag):
     check((a, b) == DATA_MARK, f'{tag}: the Windows data partition is byte-identical (markers at both ends)')
 
 stick = work / 'stick.img'
-cfg = f'MODE=install\nLOAD_I915=0\nGBOS_INSTALL_MODE=dualboot\n'
+cfg = f'MODE=install\nLOAD_I915=0\nTAPEOS_INSTALL_MODE=dualboot\n'
 
 print('== 1. wrong serial: must cancel and write nothing')
 nvme = fresh_nvme()
 before = read_gpt(nvme)
 with open(nvme, 'rb') as f: head0 = f.read(2 * MIB)
 make_stick(stick, cfg)
-txt, ok = qemu(stick, nvme, 'gbos_install_confirm=wrong-serial', r'Cancelled\. Nothing was written', 600, 'cancel')
+txt, ok = qemu(stick, nvme, 'tapeos_install_confirm=wrong-serial', r'Cancelled\. Nothing was written', 600, 'cancel')
 check('Target disk: /dev/nvme0n1 (NVMe)' in txt, 'installer picked the NVMe')
 check('[Unallocated free space]' in txt and '[vfat]' in txt, 'partition layout with filesystem types and the free space is shown')
-check('mode taken from gbos.cfg: dualboot' in txt, 'dual-boot mode selected')
+check('mode taken from tapeos.cfg: dualboot' in txt, 'dual-boot mode selected')
 check(ok, 'cancelled with a wrong serial')
 with open(nvme, 'rb') as f: head1 = f.read(2 * MIB)
 check(head0 == head1 and read_gpt(nvme) == before, 'GPT, ESP and start of the disk unchanged after the cancel')
 windows_intact(nvme, 'after cancel')
 
 print('== 2. correct serial: dual-boot install')
-txt, ok = qemu(stick, nvme, f'gbos_install_confirm={SERIAL}', r'TapeOS is installed on /dev/nvme0n1 alongside', 1500, 'install')
+txt, ok = qemu(stick, nvme, f'tapeos_install_confirm={SERIAL}', r'TapeOS is installed on /dev/nvme0n1 alongside', 1500, 'install')
 check(ok, 'installer reports success')
 parts = read_gpt(nvme)
 names = [p[0] for p in parts or []]
@@ -234,40 +234,40 @@ if parts and names[2:] == ['TAPEOS_SYS', 'TAPEOS_DATA']:
     r = run(['mcopy', '-n', '-i', f'{nvme}@@{e[1] * 512}', '::EFI/tapeos/BOOTX64.EFI', str(out)])
     check(r.returncode == 0 and out.read_bytes() == kernel.read_bytes(), 'kernel is at EFI/tapeos/BOOTX64.EFI on the Windows ESP')
     o = work / 'x'; shutil.rmtree(o, ignore_errors=True); o.mkdir()
-    r = run(['mcopy', '-n', '-s', '-i', f'{nvme}@@{off("TAPEOS_SYS")}', '::gbos', str(o)])
+    r = run(['mcopy', '-n', '-s', '-i', f'{nvme}@@{off("TAPEOS_SYS")}', '::tapeos', str(o)])
     check(r.returncode == 0, 'TAPEOS_SYS read back with mtools')
     bad = []
-    srcg = work / 'gbos/gbos'
+    srcg = work / 'tapeos/tapeos'
     for f in sorted(p for p in srcg.rglob('*') if p.is_file()):
         rel = f.relative_to(srcg)
-        if rel.name in ('gbos.cfg', 'install.sh'): continue
-        g = o / 'gbos' / rel
+        if rel.name in ('tapeos.cfg', 'install.sh'): continue
+        g = o / 'tapeos' / rel
         if not g.exists() or g.read_bytes() != f.read_bytes(): bad.append(str(rel))
     check(not bad, f'every stick file is on TAPEOS_SYS and identical ({len(bad)} differ{": " + ", ".join(bad[:5]) if bad else ""})')
-    mi = o / 'gbos/metadata.img'
-    check(mi.exists() and mi.stat().st_size == 64 * MIB, 'gbos/metadata.img (64 MiB) is on TAPEOS_SYS: /metadata without a TAPEOS_META partition')
+    mi = o / 'tapeos/metadata.img'
+    check(mi.exists() and mi.stat().st_size == 64 * MIB, 'tapeos/metadata.img (64 MiB) is on TAPEOS_SYS: /metadata without a TAPEOS_META partition')
     if mi.exists():
         r = e2fsck(mi, 0)
         check(r.returncode == 0, 'metadata.img is a clean ext4 filesystem')
     check(e2fsck(nvme, off('TAPEOS_DATA')).returncode == 0, 'TAPEOS_DATA clean ext4')
-    cfgi = (o / 'gbos/gbos.cfg').read_text() if (o / 'gbos/gbos.cfg').exists() else ''
-    check('MODE=boot' in cfgi and 'MODE=install' not in cfgi, 'installed gbos.cfg boots normally')
+    cfgi = (o / 'tapeos/tapeos.cfg').read_text() if (o / 'tapeos/tapeos.cfg').exists() else ''
+    check('MODE=boot' in cfgi and 'MODE=install' not in cfgi, 'installed tapeos.cfg boots normally')
 
 print('== 3. update of the dual-boot install must not touch the fallback loader')
 if parts and names[2:] == ['TAPEOS_SYS', 'TAPEOS_DATA']:
     make_stick(stick, 'MODE=install\nLOAD_I915=0\nACTION=update\n', lambda G: (G / 'hook.sh').write_bytes(b'# changed on the stick\n'))
-    txt, ok = qemu(stick, nvme, 'gbos_install_confirm=update-test', r'Update done\.', 900, 'update')
+    txt, ok = qemu(stick, nvme, 'tapeos_install_confirm=update-test', r'Update done\.', 900, 'update')
     check(ok and 'verify failed' not in txt, 'update completed and verified')
     windows_intact(nvme, 'after update')
     o2 = work / 'x2'; shutil.rmtree(o2, ignore_errors=True); o2.mkdir()
-    run(['mcopy', '-n', '-s', '-i', f'{nvme}@@{off("TAPEOS_SYS")}', '::gbos/hook.sh', str(o2)])
+    run(['mcopy', '-n', '-s', '-i', f'{nvme}@@{off("TAPEOS_SYS")}', '::tapeos/hook.sh', str(o2)])
     check((o2 / 'hook.sh').exists() and (o2 / 'hook.sh').read_bytes().startswith(b'# changed on the stick'), 'changed file reached TAPEOS_SYS')
 
 print('== 4. a second dual-boot install is refused')
 if parts and names[2:] == ['TAPEOS_SYS', 'TAPEOS_DATA']:
     gpt_before = read_gpt(nvme)
     make_stick(stick, cfg)
-    txt, ok = qemu(stick, nvme, f'gbos_install_confirm={SERIAL}', r'INSTALL FAILED|TapeOS is installed|Update done|Found an existing', 600, 'again')
+    txt, ok = qemu(stick, nvme, f'tapeos_install_confirm={SERIAL}', r'INSTALL FAILED|TapeOS is installed|Update done|Found an existing', 600, 'again')
     check(ok and 'never a second dual-boot' in txt or 'Found an existing TapeOS install' in txt, 'refused (or asked: an install exists)')
     check(read_gpt(nvme) == gpt_before, 'GPT unchanged')
     windows_intact(nvme, 'after the refused install')
@@ -278,7 +278,7 @@ nvme = fresh_nvme(free_gib=12, data_gib=12)   # >= 24 GB disk (installer minimum
 before = read_gpt(nvme)
 with open(nvme, 'rb') as f: head0 = f.read(2 * MIB)
 make_stick(stick, cfg)
-txt, ok = qemu(stick, nvme, f'gbos_install_confirm={SERIAL}', r'INSTALL FAILED|TapeOS is installed', 600, 'nospace')
+txt, ok = qemu(stick, nvme, f'tapeos_install_confirm={SERIAL}', r'INSTALL FAILED|TapeOS is installed', 600, 'nospace')
 check('dual-boot needs 17 GB' in txt, 'refused for lack of unallocated space')
 with open(nvme, 'rb') as f: head1 = f.read(2 * MIB)
 check(head0 == head1 and read_gpt(nvme) == before, 'nothing written')
@@ -287,9 +287,9 @@ if do_boot:
     print('== 6. boot from the NVMe alone')
     nvme.unlink(missing_ok=True); nvme = fresh_nvme()
     make_stick(stick, cfg)
-    txt, ok = qemu(stick, nvme, f'gbos_install_confirm={SERIAL}', r'TapeOS is installed on /dev/nvme0n1 alongside', 1500, 'install2')
-    txt, ok = qemu(None, nvme, '', r'found gbos volume on nvme at /dev/nvme0n1p\d|FATAL: no GBOS', 240, 'boot')
-    check(re.search(r'found gbos volume on nvme at /dev/nvme0n1p3', txt) is not None, 'stage0 found TAPEOS_SYS (p3) without the stick')
+    txt, ok = qemu(stick, nvme, f'tapeos_install_confirm={SERIAL}', r'TapeOS is installed on /dev/nvme0n1 alongside', 1500, 'install2')
+    txt, ok = qemu(None, nvme, '', r'found tapeos volume on nvme at /dev/nvme0n1p\d|FATAL: no TAPEOS', 240, 'boot')
+    check(re.search(r'found tapeos volume on nvme at /dev/nvme0n1p3', txt) is not None, 'stage0 found TAPEOS_SYS (p3) without the stick')
 
 print('RESULT:', 'ISA_EMU_INSTALLER_DUALBOOT_PASS' if not FAIL else 'FAILED: ' + '; '.join(FAIL))
 if not keep: shutil.rmtree(work, ignore_errors=True)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""run_installer_emmc.py KERNEL [--boot] [--keep DIR] -- test usb/install.sh on an emulated eMMC (QEMU q35 + sdhci-pci + emmc).
+"""run_installer_emmc.py KERNEL [--boot] [--keep DIR] -- test framework/runtime/install.sh on an emulated eMMC (QEMU q35 + sdhci-pci + emmc).
 
-KERNEL is a BOOTX64.EFI (kernel with the stage0 initramfs). The test builds a fake USB stick (MBR, p1 EFI with KERNEL, p2 FAT "GBOS"
+KERNEL is a BOOTX64.EFI (kernel with the stage0 initramfs). The test builds a fake USB stick (MBR, p1 EFI with KERNEL, p2 FAT "TAPEOS"
 with the real install.sh, hwdetect.sh, installer tools and the other stick files; the big items are small dummies) and a 32 GiB qcow2
 eMMC image (with boot partitions, as real eMMC has), then boots QEMU several times:
   1. wrong serial typed      -> installer must show "(eMMC)", the serial, and write NOTHING to the eMMC
@@ -25,7 +25,7 @@ free_gb = shutil.disk_usage(tempfile.gettempdir()).free / 1e9
 if free_gb < 15:
     # The first runs of this test filled a Mac's disk: the eMMC image grew by ~6 GB while the installer formatted the 25 GB data partition.
     sys.exit(f'refusing to run: only {free_gb:.1f} GB free, need 15 GB (the emulated eMMC image can grow by several GB)')
-work = keep or pathlib.Path(tempfile.mkdtemp(prefix='gbos-emmc-'))
+work = keep or pathlib.Path(tempfile.mkdtemp(prefix='tapeos-emmc-'))
 work.mkdir(parents=True, exist_ok=True)
 FAIL = []
 def check(ok, msg):
@@ -41,9 +41,9 @@ def e2fsck(img, offset):
 # ---------------------------------------------------------------- the stick
 MIB = 1 << 20
 def build_tree(cfg):
-    g = work / 'gbos'
-    shutil.rmtree(g, ignore_errors=True); (g / 'gbos').mkdir(parents=True)
-    G = g / 'gbos'
+    g = work / 'tapeos'
+    shutil.rmtree(g, ignore_errors=True); (g / 'tapeos').mkdir(parents=True)
+    G = g / 'tapeos'
     for f in ['install.sh', 'hook.sh', 'aidiag.sh', 'early_patch.sh', 'hwdetect.sh', 'apex_patch.sh', 'crossystem', 'libkm_compat.so',
               'system_ext_manifest.xml', 'soft_gk', 'bootdisk.img']:
         src = usb / f
@@ -61,14 +61,14 @@ def build_tree(cfg):
     for m in ('sdhci', 'sdhci-uhs2', 'cqhci', 'sdhci-pci'):
         dst = md / 'kernel/drivers/mmc/host'; dst.mkdir(parents=True, exist_ok=True)
         shutil.copy(usb / 'modules/lib/modules' / kver / 'kernel/drivers/mmc/host' / (m + '.ko'), dst / (m + '.ko'))
-    (G / 'gbos.cfg').write_text(cfg)
+    (G / 'tapeos.cfg').write_text(cfg)
 
 def pack_stick(path):
-    g = work / 'gbos'
+    g = work / 'tapeos'
     efi = work / 'efi'; shutil.rmtree(efi, ignore_errors=True); (efi / 'EFI/BOOT').mkdir(parents=True)
     shutil.copy(kernel, efi / 'EFI/BOOT/BOOTX64.EFI')
     p1, p2 = work / 'p1.fat', work / 'p2.fat'
-    for f, mb, label, src in ((p1, 64, 'EFI', efi), (p2, 160, 'GBOS', g)):
+    for f, mb, label, src in ((p1, 64, 'EFI', efi), (p2, 160, 'TAPEOS', g)):
         f.write_bytes(b''); os.truncate(f, mb * MIB)
         r = run(['mkfs.fat', '-F', '32', '-n', label, str(f)]); assert r.returncode == 0, r.stderr
         r = run(['mcopy', '-s', '-i', str(f)] + [str(x) for x in sorted(src.iterdir())] + ['::/']); assert r.returncode == 0, r.stderr
@@ -84,7 +84,7 @@ def pack_stick(path):
 
 def make_stick(path, cfg, edit=None):
     build_tree(cfg)
-    if edit: edit(work / 'gbos/gbos')
+    if edit: edit(work / 'tapeos/tapeos')
     pack_stick(path)
 
 # ---------------------------------------------------------------- QEMU
@@ -164,7 +164,7 @@ cfg_install = 'MODE=install\nLOAD_I915=0\n'
 
 print('== 1. wrong serial: must cancel and write nothing')
 make_stick(stick, cfg_install)
-txt, ok = qemu(stick, emmc_q, 'gbos_install_confirm=wrong-serial', r'Cancelled\. Nothing was written', 600, 'cancel')
+txt, ok = qemu(stick, emmc_q, 'tapeos_install_confirm=wrong-serial', r'Cancelled\. Nothing was written', 600, 'cancel')
 check('Target disk: /dev/mmcblk0 (eMMC)' in txt, 'installer picked /dev/mmcblk0 and reports it as eMMC')
 check(not re.search(r'Target disk: /dev/mmcblk0boot', txt), 'no eMMC boot partition chosen as the target')
 serial = serial_of(txt)
@@ -177,7 +177,7 @@ if not serial:
     print(txt[-3000:]); sys.exit(1)
 
 print('== 2. correct serial: install')
-txt, ok = qemu(stick, emmc_q, f'gbos_install_confirm={serial}', r'TapeOS is installed on /dev/mmcblk0', 1500, 'install')
+txt, ok = qemu(stick, emmc_q, f'tapeos_install_confirm={serial}', r'TapeOS is installed on /dev/mmcblk0', 1500, 'install')
 check(ok, 'installer reports success')
 export_raw()
 parts = gpt(emmc)
@@ -190,18 +190,18 @@ if parts:
     r = run(['mdir', '-b', '-i', f'{emmc}@@{off("TAPEOS_EFI")}', '::EFI/BOOT/BOOTX64.EFI'])
     check(r.returncode == 0, 'TAPEOS_EFI has EFI/BOOT/BOOTX64.EFI')
     out = work / 'x'; shutil.rmtree(out, ignore_errors=True); out.mkdir()
-    r = run(['mcopy', '-n', '-s', '-i', f'{emmc}@@{off("TAPEOS_SYS")}', '::gbos', str(out)])
+    r = run(['mcopy', '-n', '-s', '-i', f'{emmc}@@{off("TAPEOS_SYS")}', '::tapeos', str(out)])
     check(r.returncode == 0, 'read TAPEOS_SYS back with mtools: ' + r.stderr.strip()[:200])
     bad = []
-    srcg = work / 'gbos/gbos'
+    srcg = work / 'tapeos/tapeos'
     for f in sorted(p for p in srcg.rglob('*') if p.is_file()):
         rel = f.relative_to(srcg)
-        if rel.name in ('gbos.cfg', 'install.sh'): continue   # gbos.cfg is rewritten; install.sh is never installed (stage0 runs it from the stick)
-        g = out / 'gbos' / rel
+        if rel.name in ('tapeos.cfg', 'install.sh'): continue   # tapeos.cfg is rewritten; install.sh is never installed (stage0 runs it from the stick)
+        g = out / 'tapeos' / rel
         if not g.exists() or g.read_bytes() != f.read_bytes(): bad.append(str(rel))
     check(not bad, f'every stick file is on TAPEOS_SYS and identical ({len(bad)} differ{": " + ", ".join(bad[:5]) if bad else ""})')
-    cfgi = (out / 'gbos/gbos.cfg').read_text() if (out / 'gbos/gbos.cfg').exists() else ''
-    check('MODE=boot' in cfgi and 'MODE=install' not in cfgi, 'installed gbos.cfg boots normally (MODE=boot)')
+    cfgi = (out / 'tapeos/tapeos.cfg').read_text() if (out / 'tapeos/tapeos.cfg').exists() else ''
+    check('MODE=boot' in cfgi and 'MODE=install' not in cfgi, 'installed tapeos.cfg boots normally (MODE=boot)')
     for n, label in (('TAPEOS_META', 'TAPEOS_META'), ('TAPEOS_DATA', 'TAPEOS_DATA')):
         r = e2fsck(emmc, off(n))
         check(r.returncode == 0, f'e2fsck {label} clean')
@@ -213,26 +213,26 @@ if parts:
     # a changed file on the stick must reach the installed copy
     make_stick(stick, 'MODE=install\nLOAD_I915=0\nACTION=update\n',
                lambda G: (G / 'hook.sh').write_bytes(b'# changed on the stick, update must copy this\n'))
-    txt, ok = qemu(stick, emmc_q, 'gbos_install_confirm=update-test', r'Update done\.', 900, 'update')
+    txt, ok = qemu(stick, emmc_q, 'tapeos_install_confirm=update-test', r'Update done\.', 900, 'update')
     check(ok, 'update completed')
     export_raw()
     check('Verifying' in txt and 'verify failed' not in txt, 'update verified')
     out2 = work / 'x2'; shutil.rmtree(out2, ignore_errors=True); out2.mkdir()
-    run(['mcopy', '-n', '-s', '-i', f'{emmc}@@{off("TAPEOS_SYS")}', '::gbos/hook.sh', str(out2)])
+    run(['mcopy', '-n', '-s', '-i', f'{emmc}@@{off("TAPEOS_SYS")}', '::tapeos/hook.sh', str(out2)])
     check((out2 / 'hook.sh').exists() and (out2 / 'hook.sh').read_bytes().startswith(b'# changed on the stick'), 'changed file reached TAPEOS_SYS')
     r = e2fsck(emmc, off('TAPEOS_DATA'))
     check(r.returncode == 0, 'TAPEOS_DATA still clean after update')
 
 if do_boot and parts:
     print('== 4. boot from the eMMC alone (stage0 must load sdhci-pci itself)')
-    txt, ok = qemu(None, emmc_q, '', r'found gbos volume on nvme at /dev/mmcblk0p2|FATAL: no GBOS', 240, 'boot')
-    check('found gbos volume on nvme at /dev/mmcblk0p2' in txt, 'stage0 found TAPEOS_SYS on /dev/mmcblk0p2 without the stick')
+    txt, ok = qemu(None, emmc_q, '', r'found tapeos volume on nvme at /dev/mmcblk0p2|FATAL: no TAPEOS', 240, 'boot')
+    check('found tapeos volume on nvme at /dev/mmcblk0p2' in txt, 'stage0 found TAPEOS_SYS on /dev/mmcblk0p2 without the stick')
 
 print('== 5. regression: an NVMe disk is still a target')
 nv = work / 'nvme.raw'
 with open(nv, 'wb') as f: f.truncate(32 * (1 << 30))
 make_stick(stick, cfg_install)
-txt, ok = qemu(stick, None, 'gbos_install_confirm=wrong-serial', r'Cancelled\. Nothing was written|no internal NVMe, eMMC or SATA', 300, 'nvme',
+txt, ok = qemu(stick, None, 'tapeos_install_confirm=wrong-serial', r'Cancelled\. Nothing was written|no internal NVMe, eMMC or SATA', 300, 'nvme',
                disk=['-drive', f'if=none,id=nv,file={nv},format=raw', '-device', 'nvme,drive=nv,serial=NVME-TEST-123'])
 check('Target disk: /dev/nvme0n1 (NVMe)' in txt and 'serial: NVME-TEST-123' in txt, 'NVMe disk found, shown as NVMe with its serial')
 check(ok and 'Cancelled. Nothing was written' in txt, 'NVMe: cancelled with a wrong serial')
@@ -241,7 +241,7 @@ nv.unlink()
 print('== 6. regression: an SD card (not eMMC) is never a target')
 sd = work / 'sd.raw'
 with open(sd, 'wb') as f: f.truncate(32 * (1 << 30))
-txt, ok = qemu(stick, None, 'gbos_install_confirm=whatever', r'no internal NVMe, eMMC or SATA disk found|Target disk:', 300, 'sdcard',
+txt, ok = qemu(stick, None, 'tapeos_install_confirm=whatever', r'no internal NVMe, eMMC or SATA disk found|Target disk:', 300, 'sdcard',
                disk=['-drive', f'if=none,id=sd0,file={sd},format=raw', '-device', 'sdhci-pci', '-device', 'sd-card,drive=sd0'])
 check('no internal NVMe, eMMC or SATA disk found' in txt and 'Target disk:' not in txt, 'SD card refused as an install target')
 sd.unlink()
