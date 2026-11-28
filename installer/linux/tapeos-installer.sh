@@ -62,20 +62,43 @@ if [ -z "$EDITION" ] || [ -z "$IMG" ]; then
   esac
   log "Edicion elegida: $EDITION"
 
-  # --- 2. Imagen (local o descarga verificada) ---
+  # --- 2. Servidor oficial + Construccion local del Framework e imagen .img ---
   IMG=""
-  for _d in "$DIST" "$ROOT"; do
-    IMG=$(ls -t "$_d"/TapeOS-$EDITION-*.img 2>/dev/null | head -n1 || true)
-    [ -n "$IMG" ] && break
-  done
+  echo ""
+  echo "Servidor oficial de imagen base:"
+  echo "  [A] Automatico   1) Google (dl.google.com)   2) cros.tech   3) FydeOS / openFyde   4) Android-x86 / Bliss OS"
+  if [ -n "$(ls -t "$DIST"/TapeOS-$EDITION-*.img 2>/dev/null | head -n1 || true)" ]; then
+    echo "  [L] Reutilizar imagen local ya generada en dist/"
+  fi
+  printf "> "; read PANS || die "no se pudo leer la respuesta"
+  PROVIDER="auto"
+  case "${PANS:-A}" in
+    1) PROVIDER="google" ;;
+    2) PROVIDER="crostech" ;;
+    3) PROVIDER="fydeos" ;;
+    4) PROVIDER="androidx86" ;;
+    l|L) IMG=$(ls -t "$DIST"/TapeOS-$EDITION-*.img 2>/dev/null | head -n1 || true) ;;
+    *) PROVIDER="auto" ;;
+  esac
+
+  if [ -z "$IMG" ]; then
+    if [ -f "$ROOT/tools/make_tapeos_image.sh" ] && command -v python3 >/dev/null 2>&1; then
+      log "Descargando base oficial ($PROVIDER) y construyendo el Framework de TapeOS ($EDITION) ..."
+      PROF_ARG=""
+      [ -n "$OPTS" ] && PROF_ARG="--profiles=$OPTS"
+      sh "$ROOT/tools/make_tapeos_image.sh" --edition "$EDITION" --provider "$PROVIDER" $PROF_ARG "$DIST"
+      IMG=$(ls -t "$DIST"/TapeOS-$EDITION-*.img 2>/dev/null | head -n1 || true)
+    fi
+  fi
+
   if [ -z "$IMG" ]; then
     BASE=$(sed -n 's/.*"imagesBaseUrl"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$CONFIG" 2>/dev/null || true)
-    [ -n "$BASE" ] || die "No hay imagen local (TapeOS-$EDITION-*.img en dist/) ni imagesBaseUrl en tapeos-config.json"
+    [ -n "$BASE" ] || die "No se pudo construir localmente la imagen (revisa python3 / mtools / docker) ni hay imagesBaseUrl configurado"
     BASE="${BASE%/}/"
     FILE=$(catalog_field "$EDITION" "file")
     SHA=$(catalog_field "$EDITION" "sha256")
     [ -n "$FILE" ] || die "El catalogo installer/assets/images.json no tiene la edicion $EDITION"
-    echo "$FILE" | grep -q YYYYMMDD && die "El catalogo aun no publica la imagen $EDITION (nombre con YYYYMMDD). Genera y publica la imagen antes."
+    echo "$FILE" | grep -q YYYYMMDD && die "El catalogo aun no publica la imagen $EDITION."
     command -v curl >/dev/null 2>&1 || die "se necesita curl para descargar la imagen"
     mkdir -p "$DIST"
     log "Descargando ${BASE}${FILE} ..."

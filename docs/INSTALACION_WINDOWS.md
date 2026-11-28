@@ -1,6 +1,6 @@
 # Guía de Instalación en Windows — TapeOS v2
 
-> El instalador de Windows v2 (GUI/CLI/EXE, PowerShell 5.1, sin WSL) esta implementado: analiza el hardware, elige la edicion (free/igpu/dgpu), usa la imagen local o la descarga con verificacion SHA-256, la graba en el pendrive y aplica la configuracion de arranque con los perfiles detectados.
+> El instalador de Windows v2 (GUI/CLI/EXE, PowerShell 5.1, sin WSL ni Docker) descarga automáticamente la imagen base limpia desde **Google (`dl.google.com`)**, **cros.tech**, **FydeOS / openFyde** o **Android-x86 / Bliss OS**, extrae en flujo el sistema (`super.img`, `rootfs.img` o `system.efs`/`.sfs`) y construye encima el Framework completo de TapeOS (`6.18.21-tapeos-*`, 67 perfiles modulares, GRUB dual MBR+UEFI y configuración de arranque) directamente en el pendrive USB o en un archivo `.img`.
 
 ## Requisitos previos
 
@@ -23,10 +23,10 @@ Todos los perfiles detectados quedan grabados automáticamente tanto en la líne
 ## Métodos de ejecución previstos
 
 ### Método 1: Ejecutable autocontenido (`TapeOS-Installer-<version>.exe`)
-1. Descarga `TapeOS-Installer-<version>.exe` desde GitHub Releases (incluye manifiesto UAC de elevación automática, módulos y recursos embebidos).
-2. Ejecútalo; revisa el resumen de hardware detectado y la variante recomendada (`Free`, `Integrada` o `Dedicada`).
-3. En el Paso 3 elige el pendrive USB de destino (o marca **Solo descargar / verificar la imagen**), pudiendo seleccionar manualmente cualquier `.img` local con **Elegir .img local ...**, usar una imagen ya generada en `dist/` (`sh tools/make_tapeos_image.sh --edition <ed>`) o descargarla desde el servidor privado/catálogo configurado en `tapeos-config.json`.
-4. Pulsa **Descargar, Parchear y Grabar** y confirma el dispositivo destino.
+1. Descarga `TapeOS-Installer-<version>.exe` desde GitHub Releases (incluye manifiesto UAC de elevación automática, motor nativo de extracción `.zip`/`.xz`/`.iso`, módulos y recursos embebidos; si los paquetes compilados del Framework no están en caché local, los obtiene automáticamente de Releases).
+2. Ejecútalo; en el Paso 1 revisa el resumen de hardware detectado y en el Paso 2 elige el paquete del Framework (`Free`, `Integrada` o `Dedicada`) y el servidor oficial de descarga (**Automático**, **Google (`dl.google.com`)**, **cros.tech**, **FydeOS / openFyde** o **Android-x86 / Bliss OS**).
+3. En el Paso 3 elige el pendrive USB de destino o marca **Generar archivo .img completo en disco** (también puedes indicar un `.zip`/`.xz`/`.iso` ya descargado o una `.img` previa).
+4. Pulsa **Descargar, Construir y Grabar** y confirma el dispositivo destino.
 
 ### Método 2: Interfaz gráfica o consola PowerShell 5.1
 ```powershell

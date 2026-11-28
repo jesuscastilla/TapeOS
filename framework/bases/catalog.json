@@ -1,10 +1,43 @@
 {
-  "schema_version": "2.0",
+  "schema_version": "2.1",
   "project": "TapeOS",
   "updated_at": "2026-11-28",
+  "providers": [
+    {
+      "id": "google",
+      "name": "Google Oficial (Android Desktop / dl.google.com)",
+      "feed_url": "https://dl.google.com/dl/edgedl/device/recovery/production_recovery.json",
+      "payload_kind": "google-super",
+      "recommended_editions": ["igpu", "dgpu"]
+    },
+    {
+      "id": "crostech",
+      "name": "cros.tech (Recoveries GoogleBook OS / Aluminium OS)",
+      "search_url": "https://cros.tech/search.json",
+      "site_url": "https://cros.tech/googlebook/{board}/",
+      "payload_kind": "google-super",
+      "recommended_editions": ["igpu", "dgpu"]
+    },
+    {
+      "id": "fydeos",
+      "name": "FydeOS / openFyde (fydeos.io / GitHub)",
+      "site_url": "https://fydeos.io/download/pc/",
+      "openfyde_api": "https://api.github.com/repos/openFyde/overlay-amd64-openfyde/releases/latest",
+      "payload_kind": "gpt-rootfs",
+      "recommended_editions": ["free", "igpu", "dgpu"]
+    },
+    {
+      "id": "androidx86",
+      "name": "Android-x86 / Bliss OS FOSS (SourceForge / OSDN)",
+      "feed_url": "https://sourceforge.net/projects/android-x86/best_release.json",
+      "payload_kind": "iso-aosp",
+      "recommended_editions": ["free"]
+    }
+  ],
   "free_bases": [
     {
       "id": "blissos-16-foss",
+      "provider": "androidx86",
       "name": "Bliss OS 16 FOSS (Android 13 AOSP)",
       "android_version": "13",
       "upstream_project": "Bliss OS / AOSP-x86",
@@ -14,26 +47,33 @@
       "requires_avx2": false,
       "firmware_modes": ["bios-mbr", "uefi-x64"],
       "rootfs_format": "system.efs (EROFS)",
+      "payload_kind": "iso-aosp",
       "filename": "Bliss-v16.9.7-x86_64-OFFICIAL-foss-20241011.iso",
       "download_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/FOSS/Generic/Bliss-v16.9.7-x86_64-OFFICIAL-foss-20241011.iso/download",
       "notes": "Base AOSP moderna recomendada para TapeOS Free: escritorio con barra de tareas y ventanas libres, F-Droid / Aurora Droid, Mesa moderno y compatibilidad MBR + UEFI sin AVX2."
     },
     {
-      "id": "blissos-zenith-foss",
-      "name": "Bliss OS Zenith FOSS (Android 13/14 AOSP)",
-      "android_version": "13-14",
-      "upstream_project": "Bliss OS Zenith / AOSP-x86",
-      "license": "Apache-2.0 / GPLv2 (100% FOSS, sin servicios de Google)",
+      "id": "androidx86-9.0-r2",
+      "provider": "androidx86",
+      "name": "Android-x86 9.0-r2 Oficial (64-bit)",
+      "android_version": "9",
+      "upstream_project": "Android-x86",
+      "license": "Apache-2.0 (100% FOSS, sin servicios de Google)",
       "default": false,
-      "requires_sse42": true,
+      "requires_sse42": false,
       "requires_avx2": false,
       "firmware_modes": ["bios-mbr", "uefi-x64"],
-      "rootfs_format": "system.efs (EROFS)",
-      "browse_url": "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOSZenith/FOSS/Generic/",
-      "notes": "Rama moderna alternativa para hardware reciente cuando se desea Android AOSP puro sin Google."
+      "rootfs_format": "system.sfs (SquashFS)",
+      "payload_kind": "iso-aosp",
+      "filename": "android-x86_64-9.0-r2.iso",
+      "md5": "e9ba997cede7bf3514d2ba3e624ff767",
+      "download_url": "https://sourceforge.net/projects/android-x86/files/Release%209.0/android-x86_64-9.0-r2.iso/download",
+      "mirror_url": "https://osdn.net/dl/android-x86/android-x86_64-9.0-r2.iso",
+      "notes": "Imagen oficial de Android-x86.org compatible tanto con equipos modernos como con procesadores x86_64 clasicos pre-SSE4.2."
     },
     {
       "id": "android-x86-legacy-foss",
+      "provider": "androidx86",
       "name": "Android-x86 9.0-r2 FOSS (Reserva pre-SSE4.2)",
       "android_version": "9",
       "upstream_project": "Android-x86",
@@ -43,11 +83,102 @@
       "requires_avx2": false,
       "firmware_modes": ["bios-mbr", "uefi-x64"],
       "rootfs_format": "system.sfs (SquashFS)",
+      "payload_kind": "iso-aosp",
       "filename": "android-x86_64-9.0-r2.iso",
+      "md5": "e9ba997cede7bf3514d2ba3e624ff767",
       "download_url": "https://sourceforge.net/projects/android-x86/files/Release%209.0/android-x86_64-9.0-r2.iso/download",
-      "notes": "Reserva exclusiva para procesadores x86_64 muy antiguos anteriores a 2008 que carecen de SSE4.2 (primeros Intel Core 2 Duo / AMD Athlon 64 X2)."
+      "notes": "Reserva exclusiva para procesadores x86_64 muy antiguos anteriores a 2008 que carecen de SSE4.2."
+    },
+    {
+      "id": "cm-x86-14.1-r5",
+      "provider": "androidx86",
+      "name": "Android-x86 CM 14.1-r5 Oficial (64-bit)",
+      "android_version": "7.1",
+      "upstream_project": "Android-x86",
+      "license": "Apache-2.0 (100% FOSS)",
+      "default": false,
+      "requires_sse42": false,
+      "requires_avx2": false,
+      "firmware_modes": ["bios-mbr", "uefi-x64"],
+      "rootfs_format": "system.sfs (SquashFS)",
+      "payload_kind": "iso-aosp",
+      "filename": "cm-x86_64-14.1-r5.iso",
+      "download_url": "https://sourceforge.net/projects/android-x86/files/LineageOS%2014.1/cm-x86_64-14.1-r5.iso/download",
+      "notes": "Variante ligera oficial del proyecto Android-x86 para equipos muy antiguos con poca RAM."
     }
   ],
+  "fydeos_bases": [
+    {
+      "id": "fydeos-iris",
+      "provider": "fydeos",
+      "slug": "intel-iris",
+      "name": "FydeOS for PC (Intel Iris / Core Gen8+)",
+      "cpu_family": "Intel",
+      "requires_avx2": true,
+      "payload_kind": "gpt-rootfs",
+      "page_url": "https://fydeos.io/download/pc/intel-iris/",
+      "filename": "FydeOS_for_PC_iris_v23.1-io.bin.zip",
+      "download_url": "https://download.fydeos.io/v23.1/FydeOS_for_PC_iris_v23.1-io.bin.zip",
+      "sha256": "7a21825977b6d2987790078b36d81cde98d061432f6ebeceb41ea77dc1ddf5c6",
+      "notes": "Recomendada para procesadores Intel Core de 8a a 14a generacion / Core Ultra."
+    },
+    {
+      "id": "fydeos-apu",
+      "provider": "fydeos",
+      "slug": "apu",
+      "name": "FydeOS for PC (AMD Ryzen / Radeon APU)",
+      "cpu_family": "AMD",
+      "requires_avx2": true,
+      "payload_kind": "gpt-rootfs",
+      "page_url": "https://fydeos.io/download/pc/apu/",
+      "filename": "FydeOS_for_PC_apu_v23.1-io.bin.zip",
+      "download_url": "https://download.fydeos.io/v23.1/FydeOS_for_PC_apu_v23.1-io.bin.zip",
+      "sha256": "bcd4866c7e5f0e2ee7b3f680b6ea7be15b6b89bb3461a8985e76c02e554cf608",
+      "notes": "Recomendada para equipos con procesador o grafica AMD Ryzen / Radeon."
+    },
+    {
+      "id": "fydeos-slim",
+      "provider": "fydeos",
+      "slug": "intel-slim",
+      "name": "FydeOS for PC Slim (Intel Core Gen6..Gen10)",
+      "cpu_family": "Intel",
+      "requires_avx2": false,
+      "payload_kind": "gpt-rootfs",
+      "page_url": "https://fydeos.io/download/pc/intel-slim/",
+      "filename": "FydeOS_for_PC_slim_v23.1-io.bin.zip",
+      "download_url": "https://download.fydeos.io/v23.1/FydeOS_for_PC_slim_v23.1-io.bin.zip",
+      "sha256": "5f1db7d670a2808e4c40574d0f710e7c9e68bf366bcd1f111c14f13eddf9db45",
+      "notes": "Variante ligera para portatiles Intel de gama de entrada."
+    },
+    {
+      "id": "fydeos-hd",
+      "provider": "fydeos",
+      "slug": "intel-hd",
+      "name": "FydeOS for PC Legacy (Intel HD Gen3..Gen7)",
+      "cpu_family": "Intel",
+      "requires_avx2": false,
+      "payload_kind": "gpt-rootfs",
+      "page_url": "https://fydeos.io/download/pc/intel-hd/",
+      "filename": "FydeOS_for_PC_v19.0-io-stable.img.xz",
+      "download_url": "https://download.fydeos.io/v19.0/FydeOS_for_PC_v19.0-io-stable.img.xz",
+      "sha256": "e73fc85766df73df4cb4e7246a8f8539589dd3f6b40e3ee98fe3c79bad64790d",
+      "notes": "Para equipos Intel clasicos anteriores a 8a generacion."
+    },
+    {
+      "id": "openfyde",
+      "provider": "fydeos",
+      "slug": "openfyde",
+      "name": "openFyde x86_64 FOSS (Sin servicios propietarios)",
+      "cpu_family": "Any",
+      "requires_avx2": false,
+      "payload_kind": "gpt-rootfs",
+      "api_url": "https://api.github.com/repos/openFyde/overlay-amd64-openfyde/releases/latest",
+      "filename": "amd64-openfyde-r132.bin.xz",
+      "download_url": "https://github.com/openFyde/overlay-amd64-openfyde/releases/download/r132/amd64-openfyde-r132.bin.xz",
+      "notes": "Edicion 100% abierta publicada por openFyde en GitHub Releases."
+    }
+  ],
+  "crostech_googlebook_index": "https://cros.tech/search.json",
   "standard_recoveries_feed": "https://dl.google.com/dl/edgedl/device/recovery/production_recovery.json",
   "standard_recoveries": [
     {
@@ -59,6 +190,7 @@
       "build_id": "16708002",
       "build_identifier": "16708002_CL3B.260622.276.R6",
       "url": "https://dl.google.com/device/recovery/moonstone-user/16708002/recovery.zip",
+      "crostech_url": "https://cros.tech/googlebook/moonstone/",
       "md5": "b478bb5f4c3ca8512e747897e40f69e3",
       "default_for": ["dgpu", "desktop", "Acer", "MSI", "generic"],
       "notes": "Recovery recomendado por defecto (build R6 mas reciente) para PCs de sobremesa, edicion con grafica dedicada (dGPU) y equipos genericos / Acer / MSI."
@@ -72,6 +204,7 @@
       "build_id": "16693588",
       "build_identifier": "16693588_CL3B.260622.276.R5",
       "url": "https://dl.google.com/device/recovery/ruby-user/16693588/recovery.zip",
+      "crostech_url": "https://cros.tech/googlebook/ruby/",
       "md5": "3ffdac37db9c80bc90a1384c0afdd73e",
       "default_for": ["Lenovo"],
       "notes": "Recomendado para portatiles Lenovo ThinkPad / IdeaPad / Yoga / Legion."
@@ -85,6 +218,7 @@
       "build_id": "16693588",
       "build_identifier": "16693588_CL3B.260622.276.R5",
       "url": "https://dl.google.com/device/recovery/lapis-user/16693588/recovery.zip",
+      "crostech_url": "https://cros.tech/googlebook/lapis/",
       "md5": "a77018d77aae45b56e780f9580860966",
       "default_for": ["ASUS", "ASUSTeK"],
       "notes": "Recomendado para portatiles ASUS Zenbook / Vivobook / ROG."
@@ -98,6 +232,7 @@
       "build_id": "16693588",
       "build_identifier": "16693588_CL3B.260622.276.R5",
       "url": "https://dl.google.com/device/recovery/mica-user/16693588/recovery.zip",
+      "crostech_url": "https://cros.tech/googlebook/mica/",
       "md5": "47a9db285a6604653424f90af3943295",
       "default_for": ["Dell"],
       "notes": "Recomendado para portatiles y convertibles Dell XPS / Latitude / Inspiron."
@@ -111,6 +246,7 @@
       "build_id": "16693588",
       "build_identifier": "16693588_CL3B.260622.276.R5",
       "url": "https://dl.google.com/device/recovery/quartz-user/16693588/recovery.zip",
+      "crostech_url": "https://cros.tech/googlebook/quartz/",
       "md5": "b611bc540e60288a199ae01e2ed17949",
       "default_for": ["HP", "Hewlett-Packard"],
       "notes": "Recomendado para portatiles HP Pavilion / ENVY / Spectre / EliteBook / OMEN."

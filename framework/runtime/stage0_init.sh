@@ -142,9 +142,33 @@ esac
 
 modprobe -q zram 2>/dev/null || true
 
-# Mount rootfs: Free (Bliss OS 16/Zenith system.efs EROFS, system.sfs SquashFS, or system.img)
-# OR Standard/Dedicated (super.img dynamic EROFS partitions from ruby/lapis/moonstone/mica/quartz)
+# Mount rootfs:
+#   1) Android-x86 / Bliss OS FOSS (system.efs EROFS, system.sfs SquashFS, or system.img + optional ramdisk.img)
+#   2) GoogleBook OS / Aluminium OS via Google o cros.tech (super.img dynamic EROFS partitions: moonstone/ruby/lapis/mica/quartz)
+#   3) FydeOS / openFyde (rootfs.img GPT ROOT-A with OverlayFS + TapeOS modules/firmware)
+IS_FYDE_ROOTFS=0
 mkdir -p /new /dev/block/by-name
+
+unpack_aosp_ramdisk_if_needed() {
+  # Legacy Android-x86 (e.g. 9.0-r2) mounts /system directly (bin/init, no /init at root)
+  # and provides root skeleton + /init inside ramdisk.img.
+  if [ ! -x /new/system/bin/init ] && [ ! -x /new/init ] && [ -x /new/bin/init ]; then
+    if [ -f "$T/ramdisk.img" ]; then
+      log "unpacking legacy Android-x86 ramdisk.img + mounting /system"
+      mkdir -p /new_root
+      mount -t tmpfs -o mode=0755 tmpfs /new_root
+      (cd /new_root && (gzip -dc "$T/ramdisk.img" 2>/dev/null || cat "$T/ramdisk.img") | cpio -idm 2>/dev/null) || true
+      mkdir -p /new_root/system /new_root/data /new_root/cache /new_root/mnt /new_root/proc /new_root/sys /new_root/dev
+      mount --move /new /new_root/system
+      mount --move /new_root /new
+    elif [ -x /new/bin/init ]; then
+      ln -sf /bin/init /new/init 2>/dev/null || true
+    fi
+  elif [ ! -x /new/init ] && [ -x /new/system/bin/init ]; then
+    ln -sf /system/bin/init /new/init 2>/dev/null || true
+  fi
+}
+
 if [ -f "$T/system.efs" ]; then
   log "mounting TapeOS Free modern AOSP system.efs (EROFS)"
   mkdir -p /efs
@@ -159,11 +183,9 @@ if [ -f "$T/system.efs" ]; then
   else
     fail "mount system.efs failed"
   fi
-  if [ -f "$T/ramdisk.img" ] && [ ! -x /new/init ] && [ -x /new/system/bin/init ]; then
-    ln -sf /system/bin/init /new/init 2>/dev/null || true
-  fi
+  unpack_aosp_ramdisk_if_needed
 elif [ -f "$T/system.sfs" ]; then
-  log "mounting TapeOS Free system.sfs (SquashFS)"
+  log "mounting TapeOS Free Android-x86 system.sfs (SquashFS)"
   mkdir -p /sfs
   losetup -r /dev/loop0 "$T/system.sfs" || fail "losetup system.sfs failed"
   mount -t squashfs -o ro /dev/loop0 /sfs || fail "mount system.sfs failed"
@@ -173,10 +195,43 @@ elif [ -f "$T/system.sfs" ]; then
   else
     mount --bind /sfs /new
   fi
+  unpack_aosp_ramdisk_if_needed
 elif [ -f "$T/system.img" ] && [ ! -f "$T/super.layout" ]; then
   log "mounting TapeOS Free system.img"
   losetup -r /dev/loop0 "$T/system.img" || fail "losetup system.img failed"
   mount -o ro /dev/loop0 /new || fail "mount system.img failed"
+  unpack_aosp_ramdisk_if_needed
+elif [ -f "$T/rootfs.img" ]; then
+  log "mounting FydeOS / openFyde rootfs.img with TapeOS OverlayFS"
+  IS_FYDE_ROOTFS=1
+  mkdir -p /ro_root /stateful
+  losetup -r /dev/loop0 "$T/rootfs.img" || fail "losetup rootfs.img failed"
+  mount -t ext4 -o ro,noload /dev/loop0 /ro_root 2>/dev/null \
+    || mount -t ext2 -o ro /dev/loop0 /ro_root 2>/dev/null \
+    || mount -o ro /dev/loop0 /ro_root \
+    || fail "mount rootfs.img failed"
+  DATA_FYDE=$(findfs LABEL=TAPEOS_DATA 2>/dev/null || findfs LABEL=STATE 2>/dev/null || true)
+  if [ -n "$DATA_FYDE" ]; then
+    mount -t ext4 -o noatime "$DATA_FYDE" /stateful 2>/dev/null || mount -t tmpfs -o size=75% tmpfs /stateful
+  else
+    mount -t tmpfs -o size=75% tmpfs /stateful
+  fi
+  mkdir -p /stateful/tapeos_ovl/upper /stateful/tapeos_ovl/work /stateful/tapeos_fw_work
+  mount -t overlay overlay -o "lowerdir=/ro_root,upperdir=/stateful/tapeos_ovl/upper,workdir=/stateful/tapeos_ovl/work" /new \
+    || fail "overlayfs over rootfs.img failed"
+  if [ -d "/lib/modules/$KVER" ]; then
+    mkdir -p "/new/lib/modules/$KVER"
+    mount --bind "/lib/modules/$KVER" "/new/lib/modules/$KVER" 2>/dev/null || true
+  fi
+  if [ -d "$T/firmware" ] && [ -d /ro_root/lib/firmware ]; then
+    mkdir -p /stateful/tapeos_fw_upper /new/lib/firmware
+    mount -t overlay overlay -o "lowerdir=$T/firmware:/ro_root/lib/firmware,upperdir=/stateful/tapeos_fw_upper,workdir=/stateful/tapeos_fw_work" /new/lib/firmware 2>/dev/null || true
+  fi
+  mkdir -p /new/mnt/stateful_partition
+  mount --bind /stateful /new/mnt/stateful_partition 2>/dev/null || true
+  if [ -f /new/etc/lsb-release ]; then
+    sed -i 's/_RELEASE_DESCRIPTION=.*/_RELEASE_DESCRIPTION=TapeOS/' /new/etc/lsb-release 2>/dev/null || true
+  fi
 elif [ -f "$T/super.img" ] && [ -f "$T/super.layout" ]; then
   log "mounting TapeOS Standard super.img"
   dmctl() { LD_LIBRARY_PATH=/system/lib64/bootstrap:/system/lib64 chroot /new /system/bin/bootstrap/linker64 /system/bin/dmctl "$@"; }
@@ -197,22 +252,24 @@ elif [ -f "$T/super.img" ] && [ -f "$T/super.layout" ]; then
   umount /new/sys; umount /new/proc; umount /new/dev
 fi
 
-[ -f "$T/hook.sh" ] && { DEV="$VOLDEV" . "$T/hook.sh"; }
+if [ "$IS_FYDE_ROOTFS" = "0" ]; then
+  [ -f "$T/hook.sh" ] && { DEV="$VOLDEV" . "$T/hook.sh"; }
 
-DATA_PART=$(findfs LABEL=TAPEOS_DATA 2>/dev/null || true)
-META_PART=$(findfs LABEL=TAPEOS_META 2>/dev/null || true)
-mkdir -p /new/data /new/metadata
-if [ -n "$META_PART" ]; then
-  mount -t ext4 -o noatime,nosuid,nodev "$META_PART" /new/metadata 2>/dev/null || mount -t tmpfs tmpfs /new/metadata
-elif [ -f "$T/metadata.img" ]; then
-  mount -t ext4 -o loop,noatime,nosuid,nodev "$T/metadata.img" /new/metadata 2>/dev/null || mount -t tmpfs tmpfs /new/metadata
-else
-  mount -t tmpfs tmpfs /new/metadata 2>/dev/null || true
-fi
-if [ -n "$DATA_PART" ]; then
-  mount -t ext4 -o noatime,nosuid,nodev "$DATA_PART" /new/data 2>/dev/null || mount -t tmpfs -o mode=0771 tmpfs /new/data
-else
-  mount -t tmpfs -o mode=0771 tmpfs /new/data 2>/dev/null || true
+  DATA_PART=$(findfs LABEL=TAPEOS_DATA 2>/dev/null || true)
+  META_PART=$(findfs LABEL=TAPEOS_META 2>/dev/null || true)
+  mkdir -p /new/data /new/metadata
+  if [ -n "$META_PART" ]; then
+    mount -t ext4 -o noatime,nosuid,nodev "$META_PART" /new/metadata 2>/dev/null || mount -t tmpfs tmpfs /new/metadata
+  elif [ -f "$T/metadata.img" ]; then
+    mount -t ext4 -o loop,noatime,nosuid,nodev "$T/metadata.img" /new/metadata 2>/dev/null || mount -t tmpfs tmpfs /new/metadata
+  else
+    mount -t tmpfs tmpfs /new/metadata 2>/dev/null || true
+  fi
+  if [ -n "$DATA_PART" ]; then
+    mount -t ext4 -o noatime,nosuid,nodev "$DATA_PART" /new/data 2>/dev/null || mount -t tmpfs -o mode=0771 tmpfs /new/data
+  else
+    mount -t tmpfs -o mode=0771 tmpfs /new/data 2>/dev/null || true
+  fi
 fi
 
 mkdir -p -m 0755 /dev/dri
@@ -229,12 +286,16 @@ mount --move /dev /new/dev
 mount --move /proc /new/proc
 mount --move /sys /new/sys
 [ -d /new/sys/fs/selinux ] && mount -t selinuxfs selinuxfs /new/sys/fs/selinux 2>/dev/null || true
-for d in mnt debug_ramdisk second_stage_resources; do [ -d "/new/$d" ] && mount -t tmpfs -o mode=0755 tmpfs "/new/$d" 2>/dev/null || true; done
+if [ "$IS_FYDE_ROOTFS" = "0" ]; then
+  for d in mnt debug_ramdisk second_stage_resources; do [ -d "/new/$d" ] && mount -t tmpfs -o mode=0755 tmpfs "/new/$d" 2>/dev/null || true; done
+fi
 
 if [ -x /new/system/bin/init ]; then
   exec switch_root /new /system/bin/init selinux_setup
 elif [ -x /new/init ]; then
   exec switch_root /new /init
+elif [ -x /new/sbin/init ]; then
+  exec switch_root /new /sbin/init
 else
-  fail "no Android init found in /new"
+  fail "no Android/OS init found in /new"
 fi

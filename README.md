@@ -95,8 +95,8 @@ La bariante **`dgpu`** incorpora un trabaho profundo de inheniería en kernel, *
 
 1. **Análiçî de hardware**: el îttaladôh îppêççiona lô IDs PCI/USB, flags de CPU (`sse4_2`, `avx2`), fabricante/xaçî DMI y firmware (BIOS MBR o UEFI x64), contrâttándolô contra [`framework/profiles/catalog.json`](framework/profiles/catalog.json) y er catálogo de baçê y recoveries [`framework/bases/catalog.json`](framework/bases/catalog.json).
 2. **Çelêççión de imahen, recovery y perfilê**: êccohe er paquete óttimo (`free`, `igpu` o `dgpu`), recomienda er recovery ofiçiâh mâh êttable pa el equipo (**`moonstone` R6** por defêtto en çobremeça y `dgpu`, o `ruby`/`lapis`/`mica`/`quartz` çegún fabricante, çiempre elehible por el uçuario) — o **Bliss OS 16/Zenith FOSS** en `free` — y côttruye la lîtta êççâtta de perfilê entre lô **67 scripts dîpponiblê** en `framework/profiles/`.
-3. **Dêccarga limpia**: ôttiene la ISO FOSS ofiçiâh de Bliss OS (SourceForge) o el `recovery.zip` ofiçiâh elehío dêdde `dl.google.com` mediante [`tools/fetch_base.py`](tools/fetch_base.py) çin arterâl-lo.
-4. **Inyêççión Late-Binding**: îttala er GRUB de TapeOS, er kernel `6.18.21-tapeos-*` con `stage0` embebío, el árbô de módulô y êccribe lô perfilê en `options=...` (`grub.cfg`) y `PROFILES="..."` (`tapeos.cfg`).
+3. **Dêccarga automática murti-çerbidôh**: er propio îttaladôh conçurta en bibo y dêccarga de forma berificá (SHA-256 / SHA-1 / MD5 con reanudaçión HTTP Range) la imahen baçe limpia dêdde **Google (`dl.google.com`)**, **cros.tech**, **FydeOS / openFyde (`fydeos.io` / GitHub)** o **Android-x86 / Bliss OS FOSS (`sourceforge.net` / OSDN)** çin arterâl-la.
+4. **Côttrûççión der Framework e inyêççión Late-Binding**: el îttaladôh êtttrae en fluho er çîttema de la imahen dêccargá (`super.img`, `rootfs.img` de `ROOT-A` o `system.efs`/`.sfs` + `ramdisk.img`) y côttruye ençima er Framework completo de TapeOS (GRUB duâh MBR+UEFI, kernel `6.18.21-tapeos-*` con `stage0` embebío, árbô de módulô, firmware, drivers Vulkan y `options=...` / `PROFILES="..."`), henerando dirêttamente er pendrive arrancable o un arxibo `.img` çin neçeçitâh WSL ni Docker.
 5. **Arranque en 4 façê**: durante el arranque, [`load_profiles.sh`](framework/runtime/load_profiles.sh) ehecuta lâ façê `early` (armaçenamiento antê de montâh raîh), `modopts` (parámetrô y *blacklists* en `/etc/modprobe.d`), `load` (cadena ordená de dependençiâ de módulô) y `post` (`op_mode`, dêbbloqueo `rfkill` y ahûttê finalê), rêppardao por autodetêççión en bibo çobre `/sys` (`PROFILES_AUTO=1`).
 
 ### Cadena de arranque
@@ -118,7 +118,7 @@ Nota çobre CPUs en `igpu` y `dgpu`: lâ builds de êccritorio de Google emplean
 
 ## Îttaladôh Windows
 
-El îttaladôh analiça er hardware del equipo (o permite elehîh er perfîh pa otro ordenadôh dêttino) y graba la ediçión corrêppondiente çin requerîh WSL en el equipo del uçuario finâh:
+El îttaladôh analiça er hardware del equipo, dêccarga automáticamente la imahen baçe ofiçiâh der çerbidôh elehío (**Google**, **cros.tech**, **FydeOS / openFyde** o **Android-x86**) y côttruye ençima er Framework de TapeOS dirêttamente en er pendrive o en un arxibo `.img`, çin requerîh WSL ni Docker:
 
 ```text
 installer/windows/
@@ -126,10 +126,11 @@ installer/windows/
   TapeOS-Installer.ps1      # GUI interâttiba redimençionable (Windows Forms)
   TapeOS-CLI.ps1            # açîttente por conçola (TUI)
   modules/
-    InstallerCore.psm1      # orquêttaçión de ediçión, imahen y grabaçión
+    InstallerCore.psm1      # orquêttaçión completa de dêccarga, côttrûççión y grabaçión
+    FrameworkBuilder.psm1   # êtttrâççión en fluho (.zip/.xz/.iso) y côttrûççión natiba der Framework
     HardwareDetector.psm1   # êccaneo PCI/USB/CPU/DMI y cruçe con catalog.json
-    BaseDownloader.psm1     # dêccarga ofiçiâh con reanudaçión HTTP Range y SHA-256/MD5
-    ImagePatcher.psm1       # localiçaçión de imahen e inyêççión de grub.cfg + tapeos.cfg
+    BaseDownloader.psm1     # conçurta en bibo y dêccarga berificá (Google, cros.tech, FydeOS, Android-x86)
+    ImagePatcher.psm1       # localiçaçión de .img êççîttentê y âttualiçaçión de grub.cfg + tapeos.cfg
     UsbFlasher.psm1         # grabaçión çêttôh a çêttôh (MBR Legacy o GPT/UEFI)
     BootManager.psm1        # heneraçión de grub.cfg (incl. mode=install) y tapeos.cfg
 ```

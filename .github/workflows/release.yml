@@ -48,14 +48,13 @@ jobs:
       - name: Empaquetar (tar.gz)
         run: |
           mkdir -p dist
-          tar -czf dist/TapeOS-Linux-Installer.tar.gz \
-            installer/linux installer/assets/images.json tapeos-config.json \
-            tools/detect_hardware.sh framework/profiles framework/bases \
-            README.es.md CHANGELOG.md LICENSE
-          tar -czf dist/TapeOS-macOS-Installer.tar.gz \
-            installer/macos installer/assets/images.json tapeos-config.json \
-            tools/detect_hardware.sh framework/profiles framework/bases \
-            README.es.md CHANGELOG.md LICENSE
+          COMMON_ITEMS="installer/assets/images.json tapeos-config.json \
+            tools/detect_hardware.sh tools/fetch_base.py tools/fetch_google_parts.py \
+            tools/lp_extract.py tools/make_super.py tools/iso_extract.py tools/make_tapeos_image.sh \
+            framework/profiles framework/bases framework/editions framework/runtime \
+            README.es.md CHANGELOG.md LICENSE"
+          tar -czf dist/TapeOS-Linux-Installer.tar.gz installer/linux $COMMON_ITEMS
+          tar -czf dist/TapeOS-macOS-Installer.tar.gz installer/macos $COMMON_ITEMS
 
       - name: Subir artefactos Linux/macOS
         uses: actions/upload-artifact@v4

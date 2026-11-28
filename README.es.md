@@ -97,8 +97,8 @@ La variante **`dgpu`** incorpora un trabajo profundo de ingeniería en kernel, *
 
 1. **Análisis de hardware**: el instalador inspecciona los IDs PCI/USB, flags de CPU (`sse4_2`, `avx2`), fabricante/chasis DMI y firmware (BIOS MBR o UEFI x64), contrastándolos contra [`framework/profiles/catalog.json`](framework/profiles/catalog.json) y el catálogo de bases y recoveries [`framework/bases/catalog.json`](framework/bases/catalog.json).
 2. **Selección de imagen, recovery y perfiles**: escoge el paquete óptimo (`free`, `igpu` o `dgpu`), recomienda el recovery oficial más estable para el equipo (**`moonstone` R6** por defecto en sobremesa y `dgpu`, o `ruby`/`lapis`/`mica`/`quartz` según fabricante, siempre elegible por el usuario) — o **Bliss OS 16/Zenith FOSS** en `free` — y construye la lista exacta de perfiles entre los **67 scripts disponibles** en `framework/profiles/`.
-3. **Descarga limpia**: obtiene la ISO FOSS oficial de Bliss OS (SourceForge) o el `recovery.zip` oficial elegido desde `dl.google.com` mediante [`tools/fetch_base.py`](tools/fetch_base.py) sin alterarlo.
-4. **Inyección Late-Binding**: instala el GRUB de TapeOS, el kernel `6.18.21-tapeos-*` con `stage0` embebido, el árbol de módulos y escribe los perfiles en `options=...` (`grub.cfg`) y `PROFILES="..."` (`tapeos.cfg`).
+3. **Descarga automática multi-servidor**: el propio instalador consulta en vivo y descarga de forma verificada (SHA-256 / SHA-1 / MD5 con reanudación HTTP Range) la imagen base limpia desde **Google (`dl.google.com`)**, **cros.tech**, **FydeOS / openFyde (`fydeos.io` / GitHub)** o **Android-x86 / Bliss OS FOSS (`sourceforge.net` / OSDN)** sin alterarla.
+4. **Construcción del Framework e inyección Late-Binding**: el instalador extrae en flujo el sistema de la imagen descargada (`super.img`, `rootfs.img` de `ROOT-A` o `system.efs`/`.sfs` + `ramdisk.img`) y construye encima el Framework completo de TapeOS (GRUB dual MBR+UEFI, kernel `6.18.21-tapeos-*` con `stage0` embebido, árbol de módulos, firmware, drivers Vulkan y `options=...` / `PROFILES="..."`), generando directamente el pendrive arrancable o un archivo `.img` sin necesitar WSL ni Docker.
 5. **Arranque en 4 fases**: durante el arranque, [`load_profiles.sh`](framework/runtime/load_profiles.sh) ejecuta las fases `early` (almacenamiento antes de montar raíz), `modopts` (parámetros y *blacklists* en `/etc/modprobe.d`), `load` (cadena ordenada de dependencias de módulos) y `post` (`op_mode`, desbloqueo `rfkill` y ajustes finales), respaldado por autodetección en vivo sobre `/sys` (`PROFILES_AUTO=1`).
 
 ### Cadena de arranque
@@ -120,7 +120,7 @@ Nota sobre CPUs en `igpu` y `dgpu`: las builds de escritorio de Google emplean i
 
 ## Instalador Windows
 
-El instalador analiza el hardware del equipo (o permite elegir el perfil para otro ordenador destino) y graba la edición correspondiente sin requerir WSL en el equipo del usuario final:
+El instalador analiza el hardware del equipo, descarga automáticamente la imagen base oficial del servidor elegido (**Google**, **cros.tech**, **FydeOS / openFyde** o **Android-x86**) y construye encima el Framework de TapeOS directamente en el pendrive o en un archivo `.img`, sin requerir WSL ni Docker:
 
 ```text
 installer/windows/
@@ -128,10 +128,11 @@ installer/windows/
   TapeOS-Installer.ps1      # GUI interactiva redimensionable (Windows Forms)
   TapeOS-CLI.ps1            # asistente por consola (TUI)
   modules/
-    InstallerCore.psm1      # orquestacion de edicion, imagen y grabacion
+    InstallerCore.psm1      # orquestacion completa de descarga, construccion y grabacion
+    FrameworkBuilder.psm1   # extraccion en flujo (.zip/.xz/.iso) y construccion nativa del Framework
     HardwareDetector.psm1   # escaneo PCI/USB/CPU/DMI y cruce con catalog.json
-    BaseDownloader.psm1     # descarga oficial con reanudacion HTTP Range y SHA-256/MD5
-    ImagePatcher.psm1       # localizacion de imagen e inyeccion de grub.cfg + tapeos.cfg
+    BaseDownloader.psm1     # consulta en vivo y descarga verificada (Google, cros.tech, FydeOS, Android-x86)
+    ImagePatcher.psm1       # localizacion de .img existentes y actualizacion de grub.cfg + tapeos.cfg
     UsbFlasher.psm1         # grabacion sector a sector (MBR Legacy o GPT/UEFI)
     BootManager.psm1        # generacion de grub.cfg (incl. mode=install) y tapeos.cfg
 ```

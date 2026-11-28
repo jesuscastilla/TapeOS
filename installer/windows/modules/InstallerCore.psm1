@@ -15,7 +15,8 @@ function Get-TapeOSModule {
         @{ Name = "BaseDownloader";   Probe = "Start-TapeOSDownload" },
         @{ Name = "ImagePatcher";     Probe = "Find-TapeOSLocalImage" },
         @{ Name = "BootManager";      Probe = "New-TapeOSGrubConfig" },
-        @{ Name = "UsbFlasher";       Probe = "Start-TapeOSUsbFlash" }
+        @{ Name = "UsbFlasher";       Probe = "Start-TapeOSUsbFlash" },
+        @{ Name = "FrameworkBuilder"; Probe = "Invoke-TapeOSBuildUsbFromUpstream" }
     )
     foreach ($entry in $map) {
         if (Get-Command $entry.Probe -ErrorAction SilentlyContinue) { continue }
@@ -114,5 +115,98 @@ function Invoke-TapeOSFlashAndConfigure {
     }
 }
 
+function Invoke-TapeOSFullSetup {
+    [CmdletBinding()]
+    param(
+        [ValidateSet("free", "igpu", "dgpu")][string]$Edition = "dgpu",
+        [ValidateSet("auto", "google", "crostech", "fydeos", "androidx86")][string]$Provider = "auto",
+        [string]$Target = "auto",
+        [object]$Hardware = $null,
+        [string]$PhysicalDriveId = "",
+        [switch]$BuildImageOnly,
+        [string]$CustomImagePath = "",
+        [string]$CustomBaseArchivePath = "",
+        [string]$RepoRoot = "",
+        [string]$OutputDir = "",
+        [scriptblock]$StageProgress = $null
+    )
+
+    Get-TapeOSModule
+    if (-not $Hardware) { $Hardware = Get-TapeOSHardwareReport }
+
+    # Caso 1: el usuario eligio una imagen .img ya ensamblada
+    if ($CustomImagePath) {
+        if (-not (Test-Path -LiteralPath $CustomImagePath)) {
+            throw "El archivo .img seleccionado no existe: $CustomImagePath"
+        }
+        $resolvedImg = (Resolve-Path -LiteralPath $CustomImagePath).Path
+        if ($BuildImageOnly) {
+            if ($StageProgress) { & $StageProgress 100 "Imagen existente verificada: $resolvedImg" }
+            return [PSCustomObject]@{
+                Mode      = "image-existing"
+                ImagePath = $resolvedImg
+                Edition   = $Edition
+                Provider  = "local"
+                BaseId    = "custom-img"
+                Profiles  = ($Hardware.Profiles -join " ")
+            }
+        }
+        if (-not $PhysicalDriveId) { throw "Indica un pendrive USB de destino para grabar $resolvedImg" }
+        $flashRes = Invoke-TapeOSFlashAndConfigure -ImagePath $resolvedImg -PhysicalDriveId $PhysicalDriveId `
+            -Edition $Edition -OptionsCsv $Hardware.OptionsCsv -Profiles $Hardware.Profiles `
+            -ProgressCallback {
+                param($pct, $speed, $recv, $tot)
+                if ($StageProgress) { & $StageProgress ([int](10 + $pct * 0.9)) "Grabando imagen .img: $pct % ($speed MB/s)" }
+            }
+        if ($StageProgress) { & $StageProgress 100 "Imagen grabada y configurada en $PhysicalDriveId" }
+        return [PSCustomObject]@{
+            Mode      = "usb-from-img"
+            ImagePath = $resolvedImg
+            Target    = $PhysicalDriveId
+            Edition   = $Edition
+            Provider  = "local"
+            BaseId    = "custom-img"
+            Profiles  = ($Hardware.Profiles -join " ")
+            BootConfig = $flashRes.BootConfig
+        }
+    }
+
+    # Caso 2: Descarga automatica desde Google / cros.tech / FydeOS / Android-x86 + construccion del Framework
+    if ($StageProgress) { & $StageProgress 1 "Consultando servidor oficial de imagenes ($Provider) ..." }
+    $baseInfo = Resolve-TapeOSUpstreamBase -Provider $Provider -Target $Target -Edition $Edition -Hardware $Hardware
+
+    if ($BuildImageOnly) {
+        $builtImg = New-TapeOSImageFromUpstream -Edition $Edition -BaseInfo $baseInfo `
+            -OutputDir $OutputDir -RepoRoot $RepoRoot -LocalArchiveOverride $CustomBaseArchivePath `
+            -OptionsCsv $Hardware.OptionsCsv -Profiles $Hardware.Profiles -StageProgress $StageProgress
+        return [PSCustomObject]@{
+            Mode      = "image-built"
+            ImagePath = $builtImg
+            Edition   = $Edition
+            Provider  = $baseInfo.Provider
+            BaseId    = $baseInfo.Id
+            BaseUrl   = $baseInfo.Url
+            Profiles  = ($Hardware.Profiles -join " ")
+        }
+    }
+
+    if (-not $PhysicalDriveId) {
+        throw "Selecciona un pendrive USB de destino o activa el modo de generacion de archivo .img."
+    }
+
+    $usbRes = Invoke-TapeOSBuildUsbFromUpstream -PhysicalDriveId $PhysicalDriveId -Edition $Edition -BaseInfo $baseInfo `
+        -RepoRoot $RepoRoot -LocalArchiveOverride $CustomBaseArchivePath `
+        -OptionsCsv $Hardware.OptionsCsv -Profiles $Hardware.Profiles -StageProgress $StageProgress
+    return [PSCustomObject]@{
+        Mode     = "usb-built"
+        Target   = $PhysicalDriveId
+        Edition  = $Edition
+        Provider = $baseInfo.Provider
+        BaseId   = $baseInfo.Id
+        BaseUrl  = $baseInfo.Url
+        Profiles = $usbRes.Profiles
+    }
+}
+
 Export-ModuleMember -Function Get-TapeOSModule, Resolve-TapeOSEdition, Get-TapeOSEditionLabel,
-    Resolve-TapeOSImagePath, Invoke-TapeOSFlashAndConfigure
+    Resolve-TapeOSImagePath, Invoke-TapeOSFlashAndConfigure, Invoke-TapeOSFullSetup

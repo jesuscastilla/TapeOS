@@ -59,6 +59,8 @@ $exeOut = Join-Path $OutputDir "TapeOS-Installer-$cleanVer.exe"
 try {
     $sb = New-Object System.Text.StringBuilder
     [void]$sb.AppendLine('$ErrorActionPreference = "Stop"')
+    [void]$sb.AppendLine('Add-Type -AssemblyName System.IO.Compression')
+    [void]$sb.AppendLine('Add-Type -AssemblyName System.IO.Compression.FileSystem')
     [void]$sb.AppendLine('function global:Write-Host { param([Parameter(ValueFromRemainingArguments=$true)]$Rest) }')
     [void]$sb.AppendLine('$Global:TapeOSEmbeddedAssetsDir = Join-Path $env:TEMP "TapeOS-Installer-Assets-' + $cleanVer + '"')
     [void]$sb.AppendLine('New-Item -ItemType Directory -Path $Global:TapeOSEmbeddedAssetsDir -Force | Out-Null')
@@ -77,7 +79,7 @@ try {
         }
     }
 
-    foreach ($modName in @("HardwareDetector", "BaseDownloader", "ImagePatcher", "BootManager", "UsbFlasher", "InstallerCore")) {
+    foreach ($modName in @("HardwareDetector", "BaseDownloader", "ImagePatcher", "BootManager", "UsbFlasher", "FrameworkBuilder", "InstallerCore")) {
         $modPath = Join-Path $ModuleDir "$modName.psm1"
         if (-not (Test-Path -LiteralPath $modPath)) { throw "Falta el modulo requerido: $modPath" }
         $modCode = [System.IO.File]::ReadAllText($modPath, [System.Text.Encoding]::UTF8).TrimStart([char]0xFEFF)

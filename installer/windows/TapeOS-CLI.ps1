@@ -1,8 +1,12 @@
 ﻿#Requires -Version 5.1
 # TapeOS-CLI.ps1 - Instalador / grabador de TapeOS por consola (solo espanol, sin WSL).
-# Uso: .\TapeOS-CLI.ps1 [-ImagePath ruta.img] [-DownloadOnly]   (ejecutar como administrador)
+# Uso: .\TapeOS-CLI.ps1 [-Provider auto|google|crostech|fydeos|androidx86] [-Target auto|<id>] [-ImagePath ruta.img] [-BaseArchivePath ruta.zip] [-DownloadOnly]
 param(
+    [ValidateSet("auto", "google", "crostech", "fydeos", "androidx86")]
+    [string]$Provider = "",
+    [string]$Target = "auto",
     [string]$ImagePath = "",
+    [string]$BaseArchivePath = "",
     [switch]$DownloadOnly
 )
 
@@ -40,7 +44,8 @@ $moduleProbes = @(
     @{ Name = "ImagePatcher";     Probe = "Find-TapeOSLocalImage" },
     @{ Name = "BootManager";      Probe = "New-TapeOSGrubConfig" },
     @{ Name = "UsbFlasher";       Probe = "Start-TapeOSUsbFlash" },
-    @{ Name = "InstallerCore";    Probe = "Resolve-TapeOSEdition" }
+    @{ Name = "FrameworkBuilder"; Probe = "Invoke-TapeOSBuildUsbFromUpstream" },
+    @{ Name = "InstallerCore";    Probe = "Invoke-TapeOSFullSetup" }
 )
 foreach ($entry in $moduleProbes) {
     if (Get-Command $entry.Probe -ErrorAction SilentlyContinue) { continue }
@@ -95,61 +100,112 @@ Write-Host ""
 Write-Host "  Edicion elegida: $(Get-TapeOSEditionLabel -Edition $Edition)" -ForegroundColor Cyan
 Write-Host ""
 
-# --- 3. Imagen (local o descarga) ---
-Write-Host "[3/5] Localizando la imagen $Edition ..." -ForegroundColor Green
-$ImgPath = $null
-try {
-    $ImgPath = Resolve-TapeOSImagePath -Edition $Edition -RepoRoot $Root -CustomImagePath $ImagePath `
-        -ProgressCallback { param($pct, $recv, $tot) Write-Progress -Activity "Descargando imagen $Edition" -Status "$pct % ($([math]::Round($recv/1MB,0)) MB)" -PercentComplete ([int]$pct) }
-} catch {
-    Write-Host "  ERROR: $($_.Exception.Message)" -ForegroundColor Red
-    exit 1
+# --- 3. Servidor oficial de imagen base ---
+if (-not $ImagePath) {
+    if (-not $Provider) {
+        Write-Host "[3/5] Elige el servidor oficial para descargar la imagen base:" -ForegroundColor Green
+        Write-Host "  A) Automatico (recomendado segun edicion y hardware)"
+        Write-Host "  1) Google Oficial (dl.google.com: recoveries GoogleBook OS moonstone, ruby, lapis, mica, quartz)"
+        Write-Host "  2) cros.tech (cros.tech/googlebook/: indice en vivo de recoveries GoogleBook OS)"
+        Write-Host "  3) FydeOS / openFyde (fydeos.io / GitHub: iris, apu, slim, hd, openfyde)"
+        Write-Host "  4) Android-x86 / Bliss OS FOSS (SourceForge / OSDN: android-x86 9.0-r2, Bliss OS 16 FOSS)"
+        $psel = (Read-Host "Servidor (A/1/2/3/4)").Trim().ToLower()
+        switch ($psel) {
+            "1" { $Provider = "google" }
+            "2" { $Provider = "crostech" }
+            "3" { $Provider = "fydeos" }
+            "4" { $Provider = "androidx86" }
+            default { $Provider = "auto" }
+        }
+        if ($Provider -ne "auto") {
+            $targets = @(Get-TapeOSProviderTargets -Provider $Provider)
+            Write-Host ""
+            Write-Host "  Variantes disponibles en ${Provider}:" -ForegroundColor Cyan
+            for ($ti = 0; $ti -lt $targets.Count; $ti++) {
+                Write-Host "    $ti) $($targets[$ti].Label) [$($targets[$ti].Id)]"
+            }
+            $tsel = (Read-Host "Variante (Enter o 0 para automatica)").Trim()
+            if ($tsel -match '^\d+$' -and [int]$tsel -ge 0 -and [int]$tsel -lt $targets.Count) {
+                $Target = $targets[[int]$tsel].Id
+            }
+        }
+    }
+    Write-Host ""
 }
-Write-Host "  Imagen: $ImgPath" -ForegroundColor Cyan
-Write-Host ""
 
 if ($DownloadOnly) {
-    Write-Host "  Modo solo descarga completado: $ImgPath" -ForegroundColor Green
-    exit 0
+    Write-Host "[4/5] Descargando imagen base y construyendo archivo .img con el Framework de TapeOS ..." -ForegroundColor Green
+    try {
+        $res = Invoke-TapeOSFullSetup -Edition $Edition -Provider $(if ($Provider) { $Provider } else { "auto" }) -Target $Target `
+            -Hardware $Hw -BuildImageOnly -CustomImagePath $ImagePath -CustomBaseArchivePath $BaseArchivePath `
+            -RepoRoot $Root -StageProgress {
+                param($pct, $msg)
+                Write-Progress -Activity "Construyendo TapeOS ($Edition)" -Status $msg -PercentComplete ([int]$pct)
+            }
+        Write-Host ""
+        Write-Host "  LISTO. Imagen generada: $($res.ImagePath)" -ForegroundColor Green
+        exit 0
+    } catch {
+        Write-Host "  ERROR: $($_.Exception.Message)" -ForegroundColor Red
+        exit 1
+    }
 }
 
 # --- 4. Pendrive destino ---
 Write-Host "[4/5] Buscando pendrives USB ..." -ForegroundColor Green
 $drives = @(Get-TapeOSUsbDrives)
 if (-not $drives) {
-    Write-Host "  No se ha detectado ningun pendrive USB. Conecta uno y reintenta." -ForegroundColor Red
+    Write-Host "  No se ha detectado ningun pendrive USB. Conecta uno (o usa -DownloadOnly para generar un .img) y reintenta." -ForegroundColor Red
     exit 1
 }
 Write-Host "  Pendrives disponibles:"
+Write-Host "    0) No grabar en USB: generar archivo .img en dist\"
 $i = 1
 foreach ($d in $drives) {
     Write-Host "    $i) $($d.DisplayName)"
     $i++
 }
-$pick = (Read-Host "Numero de pendrive").Trim()
-$idx = 0
+$pick = (Read-Host "Opcion (0..$($drives.Count))").Trim()
+if ($pick -eq "0") {
+    try {
+        $res = Invoke-TapeOSFullSetup -Edition $Edition -Provider $(if ($Provider) { $Provider } else { "auto" }) -Target $Target `
+            -Hardware $Hw -BuildImageOnly -CustomImagePath $ImagePath -CustomBaseArchivePath $BaseArchivePath `
+            -RepoRoot $Root -StageProgress {
+                param($pct, $msg)
+                Write-Progress -Activity "Construyendo TapeOS ($Edition)" -Status $msg -PercentComplete ([int]$pct)
+            }
+        Write-Host ""
+        Write-Host "  LISTO. Imagen generada: $($res.ImagePath)" -ForegroundColor Green
+        exit 0
+    } catch {
+        Write-Host "  ERROR: $($_.Exception.Message)" -ForegroundColor Red
+        exit 1
+    }
+}
+$idx = -1
 try { $idx = [int]$pick - 1 } catch { $idx = -1 }
 if ($idx -lt 0 -or $idx -ge $drives.Count) { Write-Host "Seleccion invalida." -ForegroundColor Red; exit 1 }
-$Target = $drives[$idx]
+$TargetDrive = $drives[$idx]
 Write-Host ""
-Write-Host "  ADVERTENCIA: se BORRARA por completo $($Target.DisplayName)" -ForegroundColor Red
+Write-Host "  ADVERTENCIA: se BORRARA por completo $($TargetDrive.DisplayName)" -ForegroundColor Red
 $confirm = (Read-Host "Escribe SI para confirmar").Trim()
 if ($confirm -ne "SI") { Write-Host "Cancelado."; exit 1 }
 Write-Host ""
 
-# --- 5. Grabacion + configuracion de arranque ---
-Write-Host "[5/5] Grabando y configurando el arranque ..." -ForegroundColor Green
+# --- 5. Descarga automatica + construccion del Framework + grabacion ---
+Write-Host "[5/5] Descargando base oficial, construyendo el Framework de TapeOS y grabando ..." -ForegroundColor Green
 try {
-    $res = Invoke-TapeOSFlashAndConfigure -ImagePath $ImgPath -PhysicalDriveId $Target.DeviceID `
-        -Edition $Edition -OptionsCsv $Hw.OptionsCsv -Profiles $Hw.Profiles `
-        -ProgressCallback { param($pct, $speed, $recv, $tot) Write-Progress -Activity "Grabando TapeOS en $($Target.DeviceID)" -Status "$pct % ($speed MB/s)" -PercentComplete $pct }
+    $res = Invoke-TapeOSFullSetup -Edition $Edition -Provider $(if ($Provider) { $Provider } else { "auto" }) -Target $Target `
+        -Hardware $Hw -PhysicalDriveId $TargetDrive.DeviceID -CustomImagePath $ImagePath -CustomBaseArchivePath $BaseArchivePath `
+        -RepoRoot $Root -StageProgress {
+            param($pct, $msg)
+            Write-Progress -Activity "TapeOS ($Edition) -> $($TargetDrive.DeviceID)" -Status $msg -PercentComplete ([int]$pct)
+        }
     Write-Host ""
-    Write-Host "  LISTO. La edicion $Edition quedo grabada en $($Target.DeviceID)." -ForegroundColor Green
-    if ($res.BootConfig) {
-        Write-Host "  Configuracion de arranque aplicada (perfiles: $($res.BootConfig.Profiles))" -ForegroundColor Green
-    }
+    Write-Host "  LISTO. TapeOS ($Edition, origen $($res.Provider)/$($res.BaseId)) quedo construido en $($TargetDrive.DeviceID)." -ForegroundColor Green
+    Write-Host "  Perfiles aplicados: $($res.Profiles)" -ForegroundColor Green
     Write-Host "  Reinicia el equipo y arranca desde el pendrive (F12/F11/ESC)." -ForegroundColor Green
 } catch {
-    Write-Host "  ERROR durante la grabacion: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host "  ERROR durante el proceso: $($_.Exception.Message)" -ForegroundColor Red
     exit 1
 }

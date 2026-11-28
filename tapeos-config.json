@@ -1,4 +1,5 @@
 {
   "imagesBaseUrl": "",
-  "imagesCatalogFile": "images.json"
+  "imagesCatalogFile": "images.json",
+  "frameworkBaseUrl": "https://github.com/jesuscastilla/TapeOS/releases/download/latest-build/"
 }

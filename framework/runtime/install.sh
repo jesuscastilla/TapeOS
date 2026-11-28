@@ -139,6 +139,7 @@ copy_and_verify_payloads() {
   log "Verifying payloads copiados ..."
   for _f in $(find "$T" -type f 2>/dev/null); do
     _rel=${_f#$T/}
+    # Verificacion de integridad por tamano de los ficheros criticos
     case "$_rel" in
       install.sh|tapeos.cfg|logs/*) continue ;;
     esac

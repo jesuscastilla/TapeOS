@@ -6,9 +6,11 @@
 
 TapeOS **no aloja ni redistribuye imágenes monolíticas** de varios gigabytes. El modelo de distribución es **Late-Binding**:
 
-- Las **imágenes base** se descargan limpias de sus servidores oficiales en el ordenador del usuario (catalogadas en [`framework/bases/catalog.json`](../framework/bases/catalog.json) y gestionadas con [`tools/fetch_base.py`](../tools/fetch_base.py)):
-  - **Free**: ISO oficial FOSS de **Bliss OS 16 / Bliss OS Zenith** (Android 13 / 14 AOSP en formato `system.efs` EROFS, sin servicios de Google, desde SourceForge), con reserva automática a **Android-x86 9.0-r2** (`system.sfs` SquashFS) únicamente si la CPU es anterior a `SSE4.2`.
-  - **Integrada (`igpu`) y Dedicada (`dgpu`)**: soporte **multi-recovery oficial** desde `dl.google.com` (`production_recovery.json`), permitiendo elegir o autoseleccionar entre **`moonstone`** (build R6 recomendada por defecto en sobremesa, `dgpu` y equipos genéricos), **Lenovo `ruby`**, **ASUS `lapis`**, **Dell `mica`** y **HP `quartz`**.
+- Las **imágenes base** se descargan automáticamente limpias en el equipo del usuario (catalogadas en [`framework/bases/catalog.json`](../framework/bases/catalog.json) y resueltas en vivo por `BaseDownloader.psm1` y [`tools/fetch_base.py`](../tools/fetch_base.py)) desde cuatro ecosistemas oficiales:
+  - **Google (`dl.google.com`)**: feed oficial `production_recovery.json` con soporte multi-recovery de **GoogleBook OS / Aluminium OS** (**`moonstone` R6**, Lenovo `ruby`, ASUS `lapis`, Dell `mica` y HP `quartz`), extrayendo en flujo `super.img` + `super.layout` (`liblp` v10).
+  - **cros.tech (`https://cros.tech/googlebook/<board>/`)**: índice dinámico en vivo (`cros.tech/search.json` `platform=googlebook`) para descubrir y obtener los recoveries oficiales de **GoogleBook OS** (`moonstone`, `ruby`, `lapis`, `mica`, `quartz` y futuros modelos publicados), extrayendo igualmente `super.img` + `super.layout`.
+  - **FydeOS / openFyde (`fydeos.io` / `download.fydeos.io` / GitHub Releases)**: variantes `intel-iris`, `apu`, `intel-slim`, `intel-hd` (con verificación SHA-256 oficial) y `openfyde` FOSS (`.bin.zip` / `.img.xz`), extrayendo `ROOT-A` -> `rootfs.img`.
+  - **Android-x86 / Bliss OS FOSS (`sourceforge.net` / OSDN)**: **Android-x86 9.0-r2** (`system.sfs` + `ramdisk.img`), **CM-x86 14.1-r5** y **Bliss OS 16 FOSS** (`system.efs` EROFS).
 - TapeOS mantiene y distribuye el instalador y **tres paquetes ligeros del Framework** (`framework/editions/{free,igpu,dgpu}/`), cada uno con su kernel Linux `6.18.21`, `stage0.cpio`, árbol completo de módulos `.ko` y plantillas GRUB/`tapeos.cfg`.
 - El instalador analiza el hardware destino mediante [`framework/profiles/catalog.json`](../framework/profiles/catalog.json), elige uno de los tres paquetes e inyecta en `grub.cfg` (`options=...`) y `tapeos.cfg` (`PROFILES="..."`) la lista exacta de scripts de configuración del kernel.
 
