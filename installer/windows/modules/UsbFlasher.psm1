@@ -7,7 +7,8 @@
     y graba la imagen TapeOS sector a sector con progreso, velocidad y reintentos.
 #>
 
-Add-Type -MemberDefinition @"
+if (-not ("TapeOSWin32.NativeMethods" -as [type])) {
+    Add-Type -MemberDefinition @"
 [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
 public static extern IntPtr CreateFile(string lpFileName, uint dwDesiredAccess, uint dwShareMode, IntPtr lpSecurityAttributes, uint dwCreationDisposition, uint dwFlagsAndAttributes, IntPtr hTemplateFile);
 [DllImport("kernel32.dll", SetLastError = true)]
@@ -17,6 +18,7 @@ public static extern bool FlushFileBuffers(IntPtr hFile);
 [DllImport("kernel32.dll", SetLastError = true)]
 public static extern bool CloseHandle(IntPtr hObject);
 "@ -Name NativeMethods -Namespace TapeOSWin32
+}
 
 function Get-TapeOSUsbDrives {
     [CmdletBinding()]
@@ -105,12 +107,24 @@ function Start-TapeOSUsbFlash {
         throw "El archivo de imagen no existe: $ImageFilePath"
     }
 
-    # Seguridad 1: nunca flashear un disco del sistema operativo
+    # Seguridad 1: nunca flashear un disco del sistema operativo y verificar capacidad
+    $sourceFileInfo = New-Object System.IO.FileInfo($ImageFilePath)
+    $totalBytes = $sourceFileInfo.Length
+    if ($totalBytes -le 0) {
+        throw "El archivo de imagen esta vacio: $ImageFilePath"
+    }
+
     $targetNumber = [regex]::Match($PhysicalDriveId, '\d+$').Value
+    $checkDisk = $null
     if ($targetNumber) {
         $checkDisk = Get-Disk -Number $targetNumber -ErrorAction SilentlyContinue
         if ($checkDisk -and ($checkDisk.IsSystem -or $checkDisk.IsBoot)) {
             throw "SEGURIDAD: el disco seleccionado ($PhysicalDriveId) es un disco del sistema Windows. Operacion cancelada."
+        }
+        if ($checkDisk -and $checkDisk.Size -gt 0 -and $checkDisk.Size -lt $totalBytes) {
+            $needGB = [math]::Round($totalBytes / 1GB, 2)
+            $haveGB = [math]::Round($checkDisk.Size / 1GB, 2)
+            throw "Capacidad insuficiente en ${PhysicalDriveId}: la imagen requiere $needGB GB y el dispositivo tiene $haveGB GB."
         }
     }
 
@@ -154,8 +168,6 @@ function Start-TapeOSUsbFlash {
 
     Invoke-TapeOSDismountAndClean -DiskNum $targetNumber
 
-    $sourceFileInfo = New-Object System.IO.FileInfo($ImageFilePath)
-    $totalBytes = $sourceFileInfo.Length
     $bufferSize = 1MB
     $buffer = New-Object byte[] $bufferSize
 
@@ -183,13 +195,22 @@ function Start-TapeOSUsbFlash {
             $lastReportTime = 0
 
             while (($read = $sourceStream.Read($buffer, 0, $buffer.Length)) -gt 0) {
+                $toWrite = $read
+                if (($toWrite % 4096) -ne 0) {
+                    $aligned = [int]([math]::Ceiling($toWrite / 4096.0) * 4096)
+                    if ($aligned -le $buffer.Length) {
+                        [System.Array]::Clear($buffer, $toWrite, ($aligned - $toWrite))
+                        $toWrite = $aligned
+                    }
+                }
                 $written = [uint32]0
-                $ok = [TapeOSWin32.NativeMethods]::WriteFile($hFile, $buffer, [uint32]$read, [ref]$written, [IntPtr]::Zero)
-                if (-not $ok -or $written -ne $read) {
+                $ok = [TapeOSWin32.NativeMethods]::WriteFile($hFile, $buffer, [uint32]$toWrite, [ref]$written, [IntPtr]::Zero)
+                if (-not $ok -or $written -ne [uint32]$toWrite) {
                     $err = [System.Runtime.InteropServices.Marshal]::GetLastWin32Error()
-                    throw "WriteFile fallo (error Win32 $err): se escribieron $written de $read bytes."
+                    throw "WriteFile fallo (error Win32 $err): se escribieron $written de $toWrite bytes."
                 }
                 $bytesWritten += $read
+                if ($bytesWritten -gt $totalBytes) { $bytesWritten = $totalBytes }
 
                 $elapsedSec = $stopwatch.Elapsed.TotalSeconds
                 if ($elapsedSec - $lastReportTime -ge 0.5 -or $bytesWritten -ge $totalBytes) {

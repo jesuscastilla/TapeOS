@@ -122,14 +122,16 @@ El îttaladôh analiça er hardware del equipo (o permite elehîh er perfîh pa 
 
 ```text
 installer/windows/
-  TapeOS-Installer.ps1      # GUI interactiva (Windows Forms)
-  TapeOS-CLI.ps1            # asistente por consola (TUI)
+  Run-Installer.cmd         # lançadôh con elebaçión automática de permiçô (UAC)
+  TapeOS-Installer.ps1      # GUI interâttiba redimençionable (Windows Forms)
+  TapeOS-CLI.ps1            # açîttente por conçola (TUI)
   modules/
-    HardwareDetector.psm1   # escaneo PCI/USB/CPU/DMI y cruce con catalog.json
-    BaseDownloader.psm1     # descarga oficial verificada (Android-x86 / Google)
-    ImagePatcher.psm1       # inyección del paquete free, igpu o dgpu + options=
-    UsbFlasher.psm1         # grabación sector a sector (MBR Legacy o GPT/UEFI)
-    BootManager.psm1        # generación de grub.cfg y tapeos.cfg
+    InstallerCore.psm1      # orquêttaçión de ediçión, imahen y grabaçión
+    HardwareDetector.psm1   # êccaneo PCI/USB/CPU/DMI y cruçe con catalog.json
+    BaseDownloader.psm1     # dêccarga ofiçiâh con reanudaçión HTTP Range y SHA-256/MD5
+    ImagePatcher.psm1       # localiçaçión de imahen e inyêççión de grub.cfg + tapeos.cfg
+    UsbFlasher.psm1         # grabaçión çêttôh a çêttôh (MBR Legacy o GPT/UEFI)
+    BootManager.psm1        # heneraçión de grub.cfg (incl. mode=install) y tapeos.cfg
 ```
 
 Gía paço a paço: [`docs/INSTALACION_WINDOWS.md`](docs/INSTALACION_WINDOWS.md).
@@ -141,7 +143,7 @@ Gía paço a paço: [`docs/INSTALACION_WINDOWS.md`](docs/INSTALACION_WINDOWS.md)
 | Requiçito | **TapeOS Free** (`free`) | **TapeOS Integrá** (`igpu`) | **TapeOS Dedicá** (`dgpu`) |
 |---|---|---|---|
 | **CPU** | x86_64 Intel/AMD (con o çin AVX2) | x86_64 con **AVX2** | x86_64 con **AVX2** |
-| **Firmware** | BIOS MBR Legacy o UEFI x64 | UEFI x64 | UEFI x64 |
+| **Firmware** | BIOS MBR Legacy o UEFI x64 | UEFI x64 o BIOS MBR Legacy | UEFI x64 o BIOS MBR Legacy |
 | **RAM** | 2 GB mínimo (4 GB recomendao) | 4 GB mínimo (8 GB recomendao) | 8 GB mínimo (16 GB recomendao) |
 | **Armaçenamiento** | USB 8 GB / Dîcco 16 GB | USB 16 GB / Dîcco 32 GB | USB 16 GB / Dîcco 32 GB |
 | **Gráfica** | Intel GMA500/i915/Xe, AMD Radeon/AMDGPU, NVIDIA Nouveau, VESA | Intel Gen9+ (`i915`/`xe`), AMD APU (`amdgpu`) | NVIDIA GTX 900..RTX 40 (`NVK`), AMD RX (`RADV`), Intel Arc |
@@ -167,7 +169,7 @@ Conçurta er dêggloçe completo de familiâ de hardware çoportâh en [`docs/CO
 - [x] Framework Integrá (`igpu`): kernel Linux 6.18.21 con emulaçión ISA + Intel `i915`/`xe` + AMD APU + SoundWire/SOF + Wi-Fi 7.
 - [x] Framework Dedicá (`dgpu`): NVIDIA `nouveau` çin *tearing* + Vulkan **NVK** + `minigbm` + AMD **RADV** + Intel Arc + modo çobremeça çin batería.
 - [x] Çuite de 67 perfilê modularê de carga der kernel (`options=` / `PROFILES=`) y berificadôh automatiçao (`tools/test_profiles.sh`).
-- [ ] Adâttaçión completa del îttaladôh Windows (GUI/CLI/EXE) a lô trêh paquetê der Framework.
+- [x] Îttaladôh Windows (GUI/CLI/EXE) conêttao a `catalog.json` y a lô trêh paquetê der Framework.
 - [ ] Identidá biçuâh andaluça integrá en el êccritorio (fondô, açîttente de biembenida).
 
 ---

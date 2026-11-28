@@ -1,10 +1,20 @@
 ﻿#Requires -Version 5.1
 # TapeOS-CLI.ps1 - Instalador / grabador de TapeOS por consola (solo espanol, sin WSL).
-# Uso: .\TapeOS-CLI.ps1   (ejecutar como administrador)
+# Uso: .\TapeOS-CLI.ps1 [-ImagePath ruta.img] [-DownloadOnly]   (ejecutar como administrador)
+param(
+    [string]$ImagePath = "",
+    [switch]$DownloadOnly
+)
 
 $ErrorActionPreference = "Stop"
-$Here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$Root = Split-Path -Parent (Split-Path -Parent $Here)
+$Here = if ($PSScriptRoot) {
+    $PSScriptRoot
+} elseif ($MyInvocation.MyCommand.Path) {
+    Split-Path -Parent $MyInvocation.MyCommand.Path
+} else {
+    [System.AppDomain]::CurrentDomain.BaseDirectory.TrimEnd('\')
+}
+$Root = try { [System.IO.Path]::GetFullPath((Join-Path $Here "..\..")) } catch { $Here }
 $ModuleDir = Join-Path $Here "modules"
 
 function Write-TapeOSHeader {
@@ -24,9 +34,18 @@ function Test-TapeOSAdmin {
     return $isAdmin
 }
 
-foreach ($m in @("InstallerCore", "HardwareDetector", "BaseDownloader", "ImagePatcher", "BootManager", "UsbFlasher")) {
-    $p = Join-Path $ModuleDir "$m.psm1"
-    if (Test-Path -LiteralPath $p) { Import-Module $p -Force }
+$moduleProbes = @(
+    @{ Name = "HardwareDetector"; Probe = "Get-TapeOSHardwareReport" },
+    @{ Name = "BaseDownloader";   Probe = "Start-TapeOSDownload" },
+    @{ Name = "ImagePatcher";     Probe = "Find-TapeOSLocalImage" },
+    @{ Name = "BootManager";      Probe = "New-TapeOSGrubConfig" },
+    @{ Name = "UsbFlasher";       Probe = "Start-TapeOSUsbFlash" },
+    @{ Name = "InstallerCore";    Probe = "Resolve-TapeOSEdition" }
+)
+foreach ($entry in $moduleProbes) {
+    if (Get-Command $entry.Probe -ErrorAction SilentlyContinue) { continue }
+    $p = Join-Path $ModuleDir "$($entry.Name).psm1"
+    if (Test-Path -LiteralPath $p) { Import-Module $p -DisableNameChecking }
 }
 
 Write-TapeOSHeader
@@ -80,13 +99,19 @@ Write-Host ""
 Write-Host "[3/5] Localizando la imagen $Edition ..." -ForegroundColor Green
 $ImgPath = $null
 try {
-    $ImgPath = Resolve-TapeOSImagePath -Edition $Edition -RepoRoot $Root -ProgressCallback { param($pct, $recv, $tot) Write-Progress -Activity "Descargando imagen $Edition" -Status "$pct % ($([math]::Round($recv/1MB,0)) MB)" -PercentComplete $pct }
+    $ImgPath = Resolve-TapeOSImagePath -Edition $Edition -RepoRoot $Root -CustomImagePath $ImagePath `
+        -ProgressCallback { param($pct, $recv, $tot) Write-Progress -Activity "Descargando imagen $Edition" -Status "$pct % ($([math]::Round($recv/1MB,0)) MB)" -PercentComplete ([int]$pct) }
 } catch {
     Write-Host "  ERROR: $($_.Exception.Message)" -ForegroundColor Red
     exit 1
 }
 Write-Host "  Imagen: $ImgPath" -ForegroundColor Cyan
 Write-Host ""
+
+if ($DownloadOnly) {
+    Write-Host "  Modo solo descarga completado: $ImgPath" -ForegroundColor Green
+    exit 0
+}
 
 # --- 4. Pendrive destino ---
 Write-Host "[4/5] Buscando pendrives USB ..." -ForegroundColor Green

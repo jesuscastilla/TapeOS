@@ -3,18 +3,38 @@
 # Windows Forms, PowerShell 5.1, sin WSL, solo espanol, sin emojis.
 $ErrorActionPreference = "Stop"
 
-$Here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$Here = if ($PSScriptRoot) {
+    $PSScriptRoot
+} elseif ($MyInvocation.MyCommand.Path) {
+    Split-Path -Parent $MyInvocation.MyCommand.Path
+} else {
+    [System.AppDomain]::CurrentDomain.BaseDirectory.TrimEnd('\')
+}
 $Assets = Join-Path (Split-Path -Parent $Here) "assets"
+if ((-not (Test-Path -LiteralPath $Assets)) -and $Global:TapeOSEmbeddedAssetsDir -and (Test-Path -LiteralPath $Global:TapeOSEmbeddedAssetsDir)) {
+    $Assets = $Global:TapeOSEmbeddedAssetsDir
+}
+$RepoRoot = try { [System.IO.Path]::GetFullPath((Join-Path $Here "..\..")) } catch { $Here }
 $ModuleDir = Join-Path $Here "modules"
 $Script:Version = "2.0.0-alpha.3"
 
-foreach ($m in @("InstallerCore", "HardwareDetector", "BaseDownloader", "ImagePatcher", "BootManager", "UsbFlasher")) {
-    $p = Join-Path $ModuleDir "$m.psm1"
-    if (Test-Path -LiteralPath $p) { Import-Module $p -Force }
+$moduleProbes = @(
+    @{ Name = "HardwareDetector"; Probe = "Get-TapeOSHardwareReport" },
+    @{ Name = "BaseDownloader";   Probe = "Start-TapeOSDownload" },
+    @{ Name = "ImagePatcher";     Probe = "Find-TapeOSLocalImage" },
+    @{ Name = "BootManager";      Probe = "New-TapeOSGrubConfig" },
+    @{ Name = "UsbFlasher";       Probe = "Start-TapeOSUsbFlash" },
+    @{ Name = "InstallerCore";    Probe = "Resolve-TapeOSEdition" }
+)
+foreach ($entry in $moduleProbes) {
+    if (Get-Command $entry.Probe -ErrorAction SilentlyContinue) { continue }
+    $p = Join-Path $ModuleDir "$($entry.Name).psm1"
+    if (Test-Path -LiteralPath $p) { Import-Module $p -DisableNameChecking }
 }
 
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
+try { [System.Windows.Forms.Application]::EnableVisualStyles() } catch { }
 
 function Test-TapeOSAdmin {
     try {
@@ -32,8 +52,11 @@ if (-not (Test-TapeOSAdmin)) {
 $Script:Hw = $null
 $Script:Edition = "auto"
 $Script:ImagePath = $null
+$Script:CustomImagePath = ""
 $Script:TargetDrive = $null
 $Script:DownloadOnly = $false
+$Script:IsBusy = $false
+$Script:Completed = $false
 $Script:UiControls = New-Object System.Collections.Generic.List[object]
 
 function Write-TapeOSLog {
@@ -78,9 +101,16 @@ if (Test-Path -LiteralPath $bannerPath) {
 }
 $Form.Controls.Add($Banner)
 
+$AnchorTopLeftRight = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Left -bor [System.Windows.Forms.AnchorStyles]::Right
+$AnchorAll          = $AnchorTopLeftRight -bor [System.Windows.Forms.AnchorStyles]::Bottom
+$AnchorBottomLeft   = [System.Windows.Forms.AnchorStyles]::Bottom -bor [System.Windows.Forms.AnchorStyles]::Left
+$AnchorBottomRight  = [System.Windows.Forms.AnchorStyles]::Bottom -bor [System.Windows.Forms.AnchorStyles]::Right
+$AnchorTopRight     = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Right
+
 $StepLabel = New-Object System.Windows.Forms.Label
 $StepLabel.Location = New-Object System.Drawing.Point(20, 122)
 $StepLabel.Size = New-Object System.Drawing.Size(960, 30)
+$StepLabel.Anchor = $AnchorTopLeftRight
 $StepLabel.Font = New-Object System.Drawing.Font("Segoe UI", 13, [System.Drawing.FontStyle]::Bold)
 $StepLabel.ForeColor = [System.Drawing.Color]::FromArgb(0, 90, 60)
 $Form.Controls.Add($StepLabel)
@@ -88,68 +118,84 @@ $Form.Controls.Add($StepLabel)
 # ---------- Panel 1: Deteccion ----------
 $P1 = New-Object System.Windows.Forms.Panel
 $P1.Location = New-Object System.Drawing.Point(20, 160)
-$P1.Size = New-Object System.Drawing.Size(960, 440)
+$P1.Size = New-Object System.Drawing.Size(960, 460)
+$P1.Anchor = $AnchorAll
 $Form.Controls.Add($P1)
 
-$DetectText = New-Object System.Windows.Forms.Label
+$DetectText = New-Object System.Windows.Forms.TextBox
+$DetectText.Multiline = $true
+$DetectText.ReadOnly = $true
+$DetectText.BorderStyle = "None"
+$DetectText.BackColor = $Form.BackColor
+$DetectText.ScrollBars = "Vertical"
 $DetectText.Location = New-Object System.Drawing.Point(0, 0)
-$DetectText.Size = New-Object System.Drawing.Size(950, 400)
+$DetectText.Size = New-Object System.Drawing.Size(950, 415)
+$DetectText.Anchor = $AnchorAll
 $DetectText.Font = New-Object System.Drawing.Font("Consolas", 9.5)
 $P1.Controls.Add($DetectText)
 
 $DetectButton = New-Object System.Windows.Forms.Button
 $DetectButton.Text = "Volver a analizar el hardware"
-$DetectButton.Location = New-Object System.Drawing.Point(0, 405)
+$DetectButton.Location = New-Object System.Drawing.Point(0, 425)
 $DetectButton.Size = New-Object System.Drawing.Size(220, 30)
+$DetectButton.Anchor = $AnchorBottomLeft
 $DetectButton.Add_Click({ $Form.Cursor = "WaitCursor"; try { Invoke-TapeOSDetection } catch { Write-TapeOSLog "ERROR deteccion: $_" } finally { $Form.Cursor = "Default" } })
 $P1.Controls.Add($DetectButton)
 # ---------- Panel 2: Edicion ----------
 $P2 = New-Object System.Windows.Forms.Panel
 $P2.Location = New-Object System.Drawing.Point(20, 160)
-$P2.Size = New-Object System.Drawing.Size(960, 440)
+$P2.Size = New-Object System.Drawing.Size(960, 460)
+$P2.Anchor = $AnchorAll
 $P2.Visible = $false
 $Form.Controls.Add($P2)
 
 $RadioAuto = New-Object System.Windows.Forms.RadioButton
 $RadioAuto.Text = "Automatica (recomendada segun el hardware detectado)"
 $RadioAuto.Location = New-Object System.Drawing.Point(0, 10)
-$RadioAuto.Size = New-Object System.Drawing.Size(900, 28)
+$RadioAuto.Size = New-Object System.Drawing.Size(940, 28)
+$RadioAuto.Anchor = $AnchorTopLeftRight
 $RadioAuto.Checked = $true
 $P2.Controls.Add($RadioAuto)
 
 $RadioFree = New-Object System.Windows.Forms.RadioButton
 $RadioFree.Text = "TapeOS Free - sin Google (Bliss OS / Android-x86, MBR Legacy + UEFI)"
 $RadioFree.Location = New-Object System.Drawing.Point(0, 45)
-$RadioFree.Size = New-Object System.Drawing.Size(900, 28)
+$RadioFree.Size = New-Object System.Drawing.Size(940, 28)
+$RadioFree.Anchor = $AnchorTopLeftRight
 $P2.Controls.Add($RadioFree)
 
 $RadioIgpu = New-Object System.Windows.Forms.RadioButton
 $RadioIgpu.Text = "TapeOS Integrada - graficos integrados Intel/AMD (multi-recovery oficial)"
 $RadioIgpu.Location = New-Object System.Drawing.Point(0, 80)
-$RadioIgpu.Size = New-Object System.Drawing.Size(900, 28)
+$RadioIgpu.Size = New-Object System.Drawing.Size(940, 28)
+$RadioIgpu.Anchor = $AnchorTopLeftRight
 $P2.Controls.Add($RadioIgpu)
 
 $RadioDgpu = New-Object System.Windows.Forms.RadioButton
 $RadioDgpu.Text = "TapeOS Dedicada - NVIDIA NVK / AMD RADV / Intel Arc (recovery moonstone R6)"
 $RadioDgpu.Location = New-Object System.Drawing.Point(0, 115)
-$RadioDgpu.Size = New-Object System.Drawing.Size(900, 28)
+$RadioDgpu.Size = New-Object System.Drawing.Size(940, 28)
+$RadioDgpu.Anchor = $AnchorTopLeftRight
 $P2.Controls.Add($RadioDgpu)
 
 $EditionNote = New-Object System.Windows.Forms.Label
 $EditionNote.Location = New-Object System.Drawing.Point(20, 160)
 $EditionNote.Size = New-Object System.Drawing.Size(930, 120)
+$EditionNote.Anchor = $AnchorTopLeftRight
 $EditionNote.ForeColor = [System.Drawing.Color]::FromArgb(90, 90, 90)
 $P2.Controls.Add($EditionNote)
 
 $EditionWarn = New-Object System.Windows.Forms.Label
 $EditionWarn.Location = New-Object System.Drawing.Point(20, 290)
 $EditionWarn.Size = New-Object System.Drawing.Size(930, 60)
+$EditionWarn.Anchor = $AnchorTopLeftRight
 $EditionWarn.ForeColor = [System.Drawing.Color]::FromArgb(180, 120, 0)
 $P2.Controls.Add($EditionWarn)
 # ---------- Panel 3: Medio ----------
 $P3 = New-Object System.Windows.Forms.Panel
 $P3.Location = New-Object System.Drawing.Point(20, 160)
-$P3.Size = New-Object System.Drawing.Size(960, 440)
+$P3.Size = New-Object System.Drawing.Size(960, 460)
+$P3.Anchor = $AnchorAll
 $P3.Visible = $false
 $Form.Controls.Add($P3)
 
@@ -157,50 +203,88 @@ $UsbLabel = New-Object System.Windows.Forms.Label
 $UsbLabel.Text = "Pendrive USB de destino (se borrara por completo):"
 $UsbLabel.Location = New-Object System.Drawing.Point(0, 10)
 $UsbLabel.Size = New-Object System.Drawing.Size(950, 24)
+$UsbLabel.Anchor = $AnchorTopLeftRight
 $P3.Controls.Add($UsbLabel)
 
 $UsbCombo = New-Object System.Windows.Forms.ComboBox
 $UsbCombo.Location = New-Object System.Drawing.Point(0, 36)
 $UsbCombo.Size = New-Object System.Drawing.Size(780, 26)
+$UsbCombo.Anchor = $AnchorTopLeftRight
 $UsbCombo.DropDownStyle = "DropDownList"
+$UsbCombo.DisplayMember = "DisplayName"
 $P3.Controls.Add($UsbCombo)
 
 $UsbRefresh = New-Object System.Windows.Forms.Button
 $UsbRefresh.Text = "Buscar pendrives"
 $UsbRefresh.Location = New-Object System.Drawing.Point(790, 34)
-$UsbRefresh.Size = New-Object System.Drawing.Size(150, 30)
+$UsbRefresh.Size = New-Object System.Drawing.Size(160, 30)
+$UsbRefresh.Anchor = $AnchorTopRight
 $UsbRefresh.Add_Click({ $Form.Cursor = "WaitCursor"; try { Invoke-TapeOSUsbRefresh } catch { Write-TapeOSLog "ERROR: $_" } finally { $Form.Cursor = "Default" } })
 $P3.Controls.Add($UsbRefresh)
 
 $DownloadOnly = New-Object System.Windows.Forms.CheckBox
-$DownloadOnly.Text = "Solo descargar / usar la imagen (.img) sin grabar en pendrive"
+$DownloadOnly.Text = "Solo descargar / verificar la imagen (.img) sin grabar en pendrive"
 $DownloadOnly.Location = New-Object System.Drawing.Point(0, 80)
 $DownloadOnly.Size = New-Object System.Drawing.Size(950, 26)
+$DownloadOnly.Anchor = $AnchorTopLeftRight
+$DownloadOnly.Add_CheckedChanged({
+    $UsbCombo.Enabled = (-not $DownloadOnly.Checked)
+    $UsbRefresh.Enabled = (-not $DownloadOnly.Checked)
+})
 $P3.Controls.Add($DownloadOnly)
 
+$BrowseImgButton = New-Object System.Windows.Forms.Button
+$BrowseImgButton.Text = "Elegir .img local ..."
+$BrowseImgButton.Location = New-Object System.Drawing.Point(0, 118)
+$BrowseImgButton.Size = New-Object System.Drawing.Size(180, 30)
+$BrowseImgButton.Add_Click({
+    $dlg = New-Object System.Windows.Forms.OpenFileDialog
+    $dlg.Title = "Seleccionar imagen TapeOS (.img)"
+    $dlg.Filter = "Imagenes de disco (*.img)|*.img|Todos los archivos (*.*)|*.*"
+    if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+        $Script:CustomImagePath = $dlg.FileName
+        $ImageLabel.Text = "Imagen seleccionada manualmente: $($Script:CustomImagePath)"
+    }
+})
+$P3.Controls.Add($BrowseImgButton)
+
+$ClearImgButton = New-Object System.Windows.Forms.Button
+$ClearImgButton.Text = "Usar automatica"
+$ClearImgButton.Location = New-Object System.Drawing.Point(190, 118)
+$ClearImgButton.Size = New-Object System.Drawing.Size(140, 30)
+$ClearImgButton.Add_Click({
+    $Script:CustomImagePath = ""
+    $ImageLabel.Text = "Imagen: automatica (local en dist/ o catalogo remoto)"
+})
+$P3.Controls.Add($ClearImgButton)
+
 $ImageLabel = New-Object System.Windows.Forms.Label
-$ImageLabel.Text = "Imagen: (se buscara al continuar)"
-$ImageLabel.Location = New-Object System.Drawing.Point(0, 120)
+$ImageLabel.Text = "Imagen: automatica (local en dist/ o catalogo remoto)"
+$ImageLabel.Location = New-Object System.Drawing.Point(0, 158)
 $ImageLabel.Size = New-Object System.Drawing.Size(950, 60)
+$ImageLabel.Anchor = $AnchorTopLeftRight
 $ImageLabel.ForeColor = [System.Drawing.Color]::FromArgb(90, 90, 90)
 $P3.Controls.Add($ImageLabel)
 
 # ---------- Panel 4: Ejecucion ----------
 $P4 = New-Object System.Windows.Forms.Panel
 $P4.Location = New-Object System.Drawing.Point(20, 160)
-$P4.Size = New-Object System.Drawing.Size(960, 440)
+$P4.Size = New-Object System.Drawing.Size(960, 460)
+$P4.Anchor = $AnchorAll
 $P4.Visible = $false
 $Form.Controls.Add($P4)
 
 $Script:ProgressBar = New-Object System.Windows.Forms.ProgressBar
 $Script:ProgressBar.Location = New-Object System.Drawing.Point(0, 10)
 $Script:ProgressBar.Size = New-Object System.Drawing.Size(950, 26)
+$Script:ProgressBar.Anchor = $AnchorTopLeftRight
 $P4.Controls.Add($Script:ProgressBar)
 
 $Script:ProgressLabel = New-Object System.Windows.Forms.Label
 $Script:ProgressLabel.Text = "Preparado"
 $Script:ProgressLabel.Location = New-Object System.Drawing.Point(0, 42)
 $Script:ProgressLabel.Size = New-Object System.Drawing.Size(950, 24)
+$Script:ProgressLabel.Anchor = $AnchorTopLeftRight
 $P4.Controls.Add($Script:ProgressLabel)
 
 $Script:LogBox = New-Object System.Windows.Forms.TextBox
@@ -208,21 +292,24 @@ $Script:LogBox.Multiline = $true
 $Script:LogBox.ReadOnly = $true
 $Script:LogBox.ScrollBars = "Vertical"
 $Script:LogBox.Location = New-Object System.Drawing.Point(0, 72)
-$Script:LogBox.Size = New-Object System.Drawing.Size(950, 300)
+$Script:LogBox.Size = New-Object System.Drawing.Size(950, 380)
+$Script:LogBox.Anchor = $AnchorAll
 $Script:LogBox.Font = New-Object System.Drawing.Font("Consolas", 9)
 $P4.Controls.Add($Script:LogBox)
 
 # ---------- Navegacion ----------
 $PrevButton = New-Object System.Windows.Forms.Button
 $PrevButton.Text = "Anterior"
-$PrevButton.Location = New-Object System.Drawing.Point(20, 640)
+$PrevButton.Location = New-Object System.Drawing.Point(20, 650)
 $PrevButton.Size = New-Object System.Drawing.Size(150, 34)
+$PrevButton.Anchor = $AnchorBottomLeft
 $Form.Controls.Add($PrevButton)
 
 $NextButton = New-Object System.Windows.Forms.Button
 $NextButton.Text = "Siguiente"
-$NextButton.Location = New-Object System.Drawing.Point(830, 640)
+$NextButton.Location = New-Object System.Drawing.Point(830, 650)
 $NextButton.Size = New-Object System.Drawing.Size(150, 34)
+$NextButton.Anchor = $AnchorBottomRight
 $Form.Controls.Add($NextButton)
 
 $Script:StepIndex = 0
@@ -243,8 +330,18 @@ function Set-TapeOSStep {
         $Script:Panels[$s].Visible = ($s -eq $Index)
     }
     $StepLabel.Text = $Script:StepTitles[$Index]
-    if ($Index -eq 3) { $NextButton.Text = "Descargar, Parchear y Grabar" }
-    else { $NextButton.Text = "Siguiente" }
+    $PrevButton.Enabled = ($Index -gt 0 -and -not $Script:IsBusy -and -not $Script:Completed)
+    if ($Script:Completed) {
+        $NextButton.Text = "Cerrar"
+    } elseif ($Index -eq 3) {
+        $NextButton.Text = if ($DownloadOnly.Checked) { "Localizar / Descargar" } else { "Descargar, Parchear y Grabar" }
+        $NextButton.Size = New-Object System.Drawing.Size(210, 34)
+        $NextButton.Location = New-Object System.Drawing.Point(($Form.ClientSize.Width - 230), ($Form.ClientSize.Height - 80))
+    } else {
+        $NextButton.Text = "Siguiente"
+        $NextButton.Size = New-Object System.Drawing.Size(150, 34)
+        $NextButton.Location = New-Object System.Drawing.Point(($Form.ClientSize.Width - 170), ($Form.ClientSize.Height - 80))
+    }
 }
 function Invoke-TapeOSDetection {
     $DetectText.Text = "Analizando el hardware ..."
@@ -291,14 +388,30 @@ function Resolve-TapeOSUiEdition {
 }
 
 function Invoke-TapeOSPipeline {
+    $Script:DownloadOnly = $DownloadOnly.Checked
+    if (-not $Script:DownloadOnly) {
+        if ($null -eq $UsbCombo.SelectedItem) {
+            [System.Windows.Forms.MessageBox]::Show("Selecciona un pendrive USB de destino en el Paso 3.", "TapeOS", "OK", "Warning") | Out-Null
+            return
+        }
+        $Script:TargetDrive = $UsbCombo.SelectedItem
+        $ans = [System.Windows.Forms.MessageBox]::Show(
+            "Se BORRARA POR COMPLETO el siguiente dispositivo:`n`n$($Script:TargetDrive.DisplayName)`n`nDeseas continuar?",
+            "TapeOS - Confirmar grabacion", "YesNo", "Warning")
+        if ($ans -ne [System.Windows.Forms.DialogResult]::Yes) {
+            Write-TapeOSLog "Grabacion cancelada por el usuario."
+            return
+        }
+    }
+
     try {
+        $Script:IsBusy = $true
         $Script:UiControls | ForEach-Object { $_.Enabled = $false }
         $Script:Edition = Resolve-TapeOSEdition -Preference (Resolve-TapeOSUiEdition) -Hardware $Script:Hw
-        $Script:DownloadOnly = $DownloadOnly.Checked
         Write-TapeOSLog "Edicion elegida: $($Script:Edition)"
 
         Set-TapeOSProgress 5 "Localizando la imagen ..."
-        $Script:ImagePath = Resolve-TapeOSImagePath -Edition $Script:Edition -RepoRoot (Split-Path -Parent (Split-Path -Parent $Here)) `
+        $Script:ImagePath = Resolve-TapeOSImagePath -Edition $Script:Edition -RepoRoot $RepoRoot -CustomImagePath $Script:CustomImagePath `
             -ProgressCallback { param($pct, $recv, $tot) Set-TapeOSProgress ([math]::Max(10, [int]($pct * 0.7))) ("Descargando imagen: $([math]::Round($recv / 1MB, 0)) MB") }
         $ImageLabel.Text = "Imagen: $($Script:ImagePath)"
         Write-TapeOSLog "Imagen lista: $($Script:ImagePath)"
@@ -307,14 +420,10 @@ function Invoke-TapeOSPipeline {
             Set-TapeOSProgress 100 "Imagen lista (no se graba en ningun pendrive)"
             Write-TapeOSLog "Modo solo descarga: la imagen queda en $($Script:ImagePath)"
             [System.Windows.Forms.MessageBox]::Show("Imagen lista:`n$($Script:ImagePath)", "TapeOS", "OK", "Information") | Out-Null
+            $Script:Completed = $true
             $NextButton.Text = "Cerrar"
             return
         }
-
-        if ($UsbCombo.SelectedItem -eq $null) {
-            throw "Selecciona un pendrive USB de destino (Paso 3)."
-        }
-        $Script:TargetDrive = $UsbCombo.SelectedItem
 
         Set-TapeOSProgress 75 "Grabando en $($Script:TargetDrive.DeviceID) ..."
         $res = Invoke-TapeOSFlashAndConfigure -ImagePath $Script:ImagePath -PhysicalDriveId $Script:TargetDrive.DeviceID `
@@ -323,25 +432,38 @@ function Invoke-TapeOSPipeline {
         Write-TapeOSLog "Grabacion completada en $($Script:TargetDrive.DeviceID)"
 
         Set-TapeOSProgress 100 "Listo. Reinicia el equipo y arranca desde el pendrive (F12/F11/ESC)."
-        Write-TapeOSLog "PERFILES aplicados: $($res.BootConfig.Profiles)"
+        if ($res.BootConfig) {
+            Write-TapeOSLog "PERFILES aplicados: $($res.BootConfig.Profiles)"
+        }
         [System.Windows.Forms.MessageBox]::Show(
             "TapeOS $($Script:Edition) quedo grabado y configurado en $($Script:TargetDrive.DeviceID).`n`nReinicia el equipo y arranca desde el pendrive (F12/F11/ESC).",
             "TapeOS - Completado", "OK", "Information") | Out-Null
+        $Script:Completed = $true
         $NextButton.Text = "Cerrar"
     } catch {
         Set-TapeOSProgress 0 "Error: $($_.Exception.Message)"
         Write-TapeOSLog "ERROR: $($_.Exception.Message)"
         [System.Windows.Forms.MessageBox]::Show($_.Exception.Message, "TapeOS - Error", "OK", "Error") | Out-Null
     } finally {
-        $Script:UiControls | ForEach-Object { $_.Enabled = $true }
+        $Script:IsBusy = $false
+        if ($Script:Completed) {
+            $NextButton.Enabled = $true
+            $PrevButton.Enabled = $false
+        } else {
+            $Script:UiControls | ForEach-Object { $_.Enabled = $true }
+            $UsbCombo.Enabled = (-not $DownloadOnly.Checked)
+            $UsbRefresh.Enabled = (-not $DownloadOnly.Checked)
+            $PrevButton.Enabled = ($Script:StepIndex -gt 0)
+        }
     }
 }
 $PrevButton.Add_Click({
-    if ($Script:StepIndex -eq 0) { return }
+    if ($Script:IsBusy -or $Script:Completed -or $Script:StepIndex -eq 0) { return }
     Set-TapeOSStep ($Script:StepIndex - 1)
 })
 
 $NextButton.Add_Click({
+    if ($Script:IsBusy) { return }
     switch ($Script:StepIndex) {
         0 {
             if ($null -eq $Script:Hw) {
@@ -351,11 +473,29 @@ $NextButton.Add_Click({
             Set-TapeOSStep 1
         }
         1 { Invoke-TapeOSUsbRefresh; Set-TapeOSStep 2 }
-        2 { Set-TapeOSStep 3 }
+        2 {
+            if ((-not $DownloadOnly.Checked) -and ($null -eq $UsbCombo.SelectedItem)) {
+                [System.Windows.Forms.MessageBox]::Show(
+                    "Conecta y selecciona un pendrive USB o marca la casilla de solo descargar/verificar la imagen (.img).",
+                    "TapeOS - Elegir medio", "OK", "Warning") | Out-Null
+                return
+            }
+            Set-TapeOSStep 3
+        }
         3 {
-            if ($NextButton.Text -eq "Cerrar") { $Form.Close(); return }
+            if ($Script:Completed -or $NextButton.Text -eq "Cerrar") { $Form.Close(); return }
             Invoke-TapeOSPipeline
         }
+    }
+})
+
+$Form.Add_FormClosing({
+    param($sender, $e)
+    if ($Script:IsBusy) {
+        [System.Windows.Forms.MessageBox]::Show(
+            "Hay una descarga o grabacion en curso. Espera a que termine para no corromper el pendrive.",
+            "TapeOS - Operacion en curso", "OK", "Warning") | Out-Null
+        $e.Cancel = $true
     }
 })
 
@@ -364,7 +504,7 @@ $Form.Add_Shown({
     try { Invoke-TapeOSDetection } catch { Write-TapeOSLog "ERROR deteccion: $_" } finally { $Form.Cursor = "Default" }
 })
 
-$Script:UiControls.AddRange(@($PrevButton, $NextButton, $RadioAuto, $RadioFree, $RadioIgpu, $RadioDgpu, $DownloadOnly, $UsbCombo, $UsbRefresh, $DetectButton))
+$Script:UiControls.AddRange(@($PrevButton, $NextButton, $RadioAuto, $RadioFree, $RadioIgpu, $RadioDgpu, $DownloadOnly, $UsbCombo, $UsbRefresh, $BrowseImgButton, $ClearImgButton, $DetectButton))
 Set-TapeOSStep 0
 $null = $Form.ShowDialog()
 

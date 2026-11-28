@@ -12,6 +12,18 @@
       los perfiles detectados, en UTF-8 sin BOM.
 #>
 
+function Read-TapeOSJsonFile {
+    param([Parameter(Mandatory = $true)][string]$Path)
+    $raw = [System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::UTF8).TrimStart([char]0xFEFF)
+    return ($raw | ConvertFrom-Json)
+}
+
+function Get-TapeOSModuleBaseDir {
+    if ($PSScriptRoot) { return $PSScriptRoot }
+    if ($MyInvocation.MyCommand.Path) { return (Split-Path -Parent $MyInvocation.MyCommand.Path) }
+    return ([System.AppDomain]::CurrentDomain.BaseDirectory.TrimEnd('\'))
+}
+
 function Get-TapeOSEditionImagePattern {
     [CmdletBinding()]
     param(
@@ -29,14 +41,30 @@ function Find-TapeOSLocalImage {
         [string]$RepoRoot = ""
     )
 
+    $baseDir = Get-TapeOSModuleBaseDir
+    $appBase = [System.AppDomain]::CurrentDomain.BaseDirectory.TrimEnd('\')
+    $candidates = New-Object System.Collections.Generic.List[string]
+
+    if ($RepoRoot) {
+        $candidates.Add((Join-Path $RepoRoot "dist"))
+        $candidates.Add($RepoRoot)
+    }
+    try {
+        $relRepo = [System.IO.Path]::GetFullPath((Join-Path $baseDir "..\..\.."))
+        $candidates.Add((Join-Path $relRepo "dist"))
+    } catch { }
+    if ($appBase) {
+        $candidates.Add((Join-Path $appBase "dist"))
+        $candidates.Add($appBase)
+    }
+    $candidates.Add("C:\TapeOS\images")
+    $candidates.Add("C:\TapeOS\dist")
+
     $searchDirs = New-Object System.Collections.Generic.List[string]
-    foreach ($d in @("G:\TapeOS\dist", "C:\TapeOS\images", "C:\TapeOS\dist")) {
-        if ((Test-Path -LiteralPath $d) -and (-not $searchDirs.Contains($d))) {
+    foreach ($d in $candidates) {
+        if ($d -and (Test-Path -LiteralPath $d) -and (-not $searchDirs.Contains($d))) {
             $searchDirs.Add($d)
         }
-    }
-    if ($RepoRoot -and (Test-Path -LiteralPath (Join-Path $RepoRoot "dist"))) {
-        $searchDirs.Add((Join-Path $RepoRoot "dist"))
     }
 
     $pattern = Get-TapeOSEditionImagePattern -Edition $Edition
@@ -46,6 +74,23 @@ function Find-TapeOSLocalImage {
         if ($hit) { return $hit.FullName }
     }
     return $null
+}
+
+function Update-TapeOSDiskCache {
+    param([int]$DiskNumber)
+    try { Update-HostStorageCache -ErrorAction SilentlyContinue | Out-Null } catch { }
+    $dpRescan = Join-Path $env:TEMP ("tapeos-rescan-" + $DiskNumber + ".txt")
+    try {
+        Set-Content -Path $dpRescan -Value "rescan" -Encoding ASCII
+        $null = & diskpart.exe /s $dpRescan 2>&1
+    } catch { } finally {
+        Remove-Item -LiteralPath $dpRescan -Force -ErrorAction SilentlyContinue
+    }
+    for ($i = 0; $i -lt 8; $i++) {
+        $parts = @(Get-Partition -DiskNumber $DiskNumber -ErrorAction SilentlyContinue | Where-Object { $_.PartitionNumber -gt 0 })
+        if ($parts.Count -ge 2) { break }
+        Start-Sleep -Seconds 1
+    }
 }
 
 function Mount-TapeOSTargetPartitions {
@@ -65,13 +110,15 @@ function Mount-TapeOSTargetPartitions {
     foreach ($p in $parts) {
         if ($p.DriveLetter) {
             $label = (Get-Volume -Partition $p -ErrorAction SilentlyContinue).FileSystemLabel
-            if ($label -eq 'TAPEOS_EFI') { $assigned += [PSCustomObject]@{ PartitionNumber = $p.PartitionNumber; Letter = "$($p.DriveLetter):"; IsEsp = $true } }
-            elseif ($label -eq 'TAPEOS') { $assigned += [PSCustomObject]@{ PartitionNumber = $p.PartitionNumber; Letter = "$($p.DriveLetter):"; IsEsp = $false } }
+            $isEsp = ($p.Type -eq 'System') -or ($label -eq 'TAPEOS_EFI')
+            if ($isEsp -or $label -eq 'TAPEOS' -or $label -eq 'TAPEOS_SYS') {
+                $assigned += [PSCustomObject]@{ PartitionNumber = $p.PartitionNumber; Letter = "$($p.DriveLetter):"; IsEsp = $isEsp; AssignedByUs = $false }
+            }
             continue
         }
         $label = (Get-Volume -Partition $p -ErrorAction SilentlyContinue).FileSystemLabel
         $isEsp = ($p.Type -eq 'System') -or ($label -eq 'TAPEOS_EFI')
-        $isSys = ($label -eq 'TAPEOS')
+        $isSys = ($label -eq 'TAPEOS' -or $label -eq 'TAPEOS_SYS')
         if (-not ($isEsp -or $isSys)) { continue }
         if ($freeLetters.Count -eq 0) {
             Write-Warning "No quedan letras libres para montar las particiones del disco $DiskNumber"
@@ -81,7 +128,7 @@ function Mount-TapeOSTargetPartitions {
         $freeLetters.RemoveAt(0)
         try {
             Set-Partition -DiskNumber $DiskNumber -PartitionNumber $p.PartitionNumber -NewDriveLetter ($letter.TrimEnd(':')) -ErrorAction Stop | Out-Null
-            $assigned += [PSCustomObject]@{ PartitionNumber = $p.PartitionNumber; Letter = $letter; IsEsp = $isEsp }
+            $assigned += [PSCustomObject]@{ PartitionNumber = $p.PartitionNumber; Letter = $letter; IsEsp = $isEsp; AssignedByUs = $true }
         } catch {
             Write-Warning "No se pudo asignar la letra $letter a la particion $($p.PartitionNumber): $_"
         }
@@ -98,6 +145,7 @@ function Dismount-TapeOSTargetPartitions {
     )
 
     foreach ($a in $Assigned) {
+        if (-not $a.AssignedByUs) { continue }
         try {
             Remove-PartitionAccessPath -DiskNumber $DiskNumber -PartitionNumber $a.PartitionNumber -AccessPath "$($a.Letter)\" -ErrorAction Stop
         } catch {
@@ -114,7 +162,7 @@ function Write-TapeOSBootConfig {
         [string[]]$Profiles = @()
     )
 
-    Start-Sleep -Seconds 2
+    Update-TapeOSDiskCache -DiskNumber $DiskNumber
     $assigned = @(Mount-TapeOSTargetPartitions -DiskNumber $DiskNumber)
     if (-not $assigned) {
         throw "No se pudieron montar las particiones del disco $DiskNumber (ESP TAPEOS_EFI / TAPEOS). Conecta de nuevo el pendrive y reintenta."
@@ -177,47 +225,82 @@ function Get-TapeOSRemoteImage {
         [scriptblock]$ProgressCallback = $null
     )
 
+    $baseDir = Get-TapeOSModuleBaseDir
+    $appBase = [System.AppDomain]::CurrentDomain.BaseDirectory.TrimEnd('\')
+
     if (-not $BaseUrl) {
-        foreach ($c in @((Join-Path $PSScriptRoot "..\assets\tapeos-config.json"), "C:\TapeOS\tapeos-config.json", "G:\TapeOS\tapeos-config.json")) {
-            if (Test-Path -LiteralPath $c) {
+        $cfgCandidates = New-Object System.Collections.Generic.List[string]
+        try { $cfgCandidates.Add([System.IO.Path]::GetFullPath((Join-Path $baseDir "..\..\..\tapeos-config.json"))) } catch { }
+        try { $cfgCandidates.Add([System.IO.Path]::GetFullPath((Join-Path $baseDir "..\..\tapeos-config.json"))) } catch { }
+        if ($appBase) { $cfgCandidates.Add((Join-Path $appBase "tapeos-config.json")) }
+        if ($Global:TapeOSEmbeddedAssetsDir) { $cfgCandidates.Add((Join-Path $Global:TapeOSEmbeddedAssetsDir "tapeos-config.json")) }
+        $cfgCandidates.Add("C:\TapeOS\tapeos-config.json")
+
+        foreach ($c in $cfgCandidates) {
+            if ($c -and (Test-Path -LiteralPath $c)) {
                 try {
-                    $cfg = Get-Content -LiteralPath $c -Raw | ConvertFrom-Json
+                    $cfg = Read-TapeOSJsonFile -Path $c
                     if ($cfg.imagesBaseUrl) { $BaseUrl = $cfg.imagesBaseUrl.TrimEnd('/') + '/'; break }
                 } catch { }
             }
         }
     }
-    if (-not $BaseUrl) { throw "No hay URL de imagenes configurada (imagesBaseUrl). Coloca la imagen en dist/ o configura tapeos-config.json" }
+    if (-not $BaseUrl) {
+        throw "No hay imagen local TapeOS-$Edition-*.img en dist/ ni URL remota configurada (imagesBaseUrl en tapeos-config.json). Genera la imagen con tools/make_tapeos_image.sh --edition $Edition, selecciona un archivo .img local o configura tapeos-config.json."
+    }
 
-    $catPath = Join-Path $PSScriptRoot "..\assets\images.json"
+    $catCandidates = New-Object System.Collections.Generic.List[string]
+    try { $catCandidates.Add([System.IO.Path]::GetFullPath((Join-Path $baseDir "..\..\assets\images.json"))) } catch { }
+    try { $catCandidates.Add([System.IO.Path]::GetFullPath((Join-Path $baseDir "..\assets\images.json"))) } catch { }
+    if ($appBase) {
+        $catCandidates.Add((Join-Path $appBase "installer\assets\images.json"))
+        $catCandidates.Add((Join-Path $appBase "assets\images.json"))
+    }
+    if ($Global:TapeOSEmbeddedAssetsDir) { $catCandidates.Add((Join-Path $Global:TapeOSEmbeddedAssetsDir "images.json")) }
+
     $entry = $null
-    if (Test-Path -LiteralPath $catPath) {
-        $cat = Get-Content -LiteralPath $catPath -Raw | ConvertFrom-Json
-        $entry = $cat.images | Where-Object { $_.edition -eq $Edition } | Select-Object -First 1
+    foreach ($catPath in $catCandidates) {
+        if ($catPath -and (Test-Path -LiteralPath $catPath)) {
+            try {
+                $cat = Read-TapeOSJsonFile -Path $catPath
+                $entry = $cat.images | Where-Object { $_.edition -eq $Edition } | Select-Object -First 1
+                if ($entry) { break }
+            } catch { }
+        }
     }
     if (-not $entry -or -not $entry.file -or $entry.file -match 'YYYYMMDD') {
-        throw "No hay imagen '$Edition' publicada en el catalogo. Genera y publica la imagen antes de descargarla."
+        throw "No hay imagen '$Edition' publicada en installer/assets/images.json. Genera y publica la imagen antes de descargarla."
     }
 
     New-Item -ItemType Directory -Path $DestDir -Force | Out-Null
     $dest = Join-Path $DestDir $entry.file
-    if ((Test-Path -LiteralPath $dest) -and $entry.sha256) {
+    $url = $BaseUrl + $entry.file
+    $expectedSha = if ($entry.sha256) { [string]$entry.sha256 } else { "" }
+
+    if (Get-Command Start-TapeOSDownload -ErrorAction SilentlyContinue) {
+        try {
+            return (Start-TapeOSDownload -Url $url -DestinationFile $dest -ExpectedSha256 $expectedSha -ProgressCallback $ProgressCallback)
+        } catch {
+            Write-Verbose "Start-TapeOSDownload fallo ($_); intentando reserva con curl.exe ..."
+        }
+    }
+
+    if ((Test-Path -LiteralPath $dest) -and $expectedSha) {
         $hash = (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash.ToLower()
-        if ($hash -eq $entry.sha256.ToLower()) { return $dest }
-        Remove-Item -LiteralPath $dest -Force
+        if ($hash -eq $expectedSha.ToLower()) { return $dest }
+        Remove-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue
     }
     if (-not (Test-Path -LiteralPath $dest)) {
-        $url = $BaseUrl + $entry.file
         Write-Host "[TapeOS] Descargando $url ..."
         $curl = Get-Command curl.exe -ErrorAction SilentlyContinue
-        if (-not $curl) { throw "Se necesita curl.exe (incluido en Windows 10/11) para descargar la imagen" }
-        & curl.exe -sS -L -C - -o $dest $url
+        if (-not $curl) { throw "No se pudo descargar la imagen desde $url (y curl.exe no esta disponible)" }
+        & curl.exe -f -sS -L -C - -o $dest $url
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $dest)) { throw "Descarga fallida (curl exit $LASTEXITCODE)" }
     }
-    if ($entry.sha256) {
+    if ($expectedSha) {
         $hash = (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash.ToLower()
-        if ($hash -ne $entry.sha256.ToLower()) {
-            Remove-Item -LiteralPath $dest -Force
+        if ($hash -ne $expectedSha.ToLower()) {
+            Remove-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue
             throw "SHA256 de $($entry.file) no coincide: $hash"
         }
     } else {

@@ -168,10 +168,13 @@ function Get-TapeOSHardwareReport {
     }
 
     # 5. Almacenamiento (derivado de los controladores presentes, nunca fijo)
-    $storPnP = @(Get-PnpDevice -Class SCSIAdapter -PresentOnly -ErrorAction SilentlyContinue) + @(Get-PnpDevice -Class HDC -PresentOnly -ErrorAction SilentlyContinue)
+    $storPnP = @(Get-PnpDevice -Class SCSIAdapter -PresentOnly -ErrorAction SilentlyContinue) +
+               @(Get-PnpDevice -Class HDC -PresentOnly -ErrorAction SilentlyContinue) +
+               @(Get-PnpDevice -Class SDHost -PresentOnly -ErrorAction SilentlyContinue)
     $storText = ($storPnP | ForEach-Object { "$($_.FriendlyName) $($_.InstanceId)" }) -join ' '
-    if ($storText -match 'NVMe|NVM Express|stornvme') { $profiles.Add('storage-nvme-vmd') }
+    if ($storText -match 'NVMe|NVM Express|stornvme|VMD') { $profiles.Add('storage-nvme-vmd') }
     if ($storText -match 'SATA|AHCI|storahci') { $profiles.Add('storage-sata-ahci') }
+    if ($storText -match 'SD Host|SDHCI|eMMC|UFS|CardReader|rtsx|BayHub') { $profiles.Add('storage-emmc-ufs-cardreader') }
     if ((-not $isUefi) -or $storText -match 'IDE|PATA|atapi') { $profiles.Add('storage-legacy-ide-pata') }
     $profiles.Add('storage-filesystems')
 
@@ -184,9 +187,9 @@ function Get-TapeOSHardwareReport {
         $id = [string]$nd.InstanceId
         if ($nm -match 'Wi-Fi|Wireless|802\.11|WLAN|Centrino|FastConnect|RZ6|MT79|Killer\(R\) Wi-Fi') {
             $wifiList += [PSCustomObject]@{ Name = $nm; InstanceId = $id }
-            if ($id -match 'VEN_17CB' -or $nm -match 'FastConnect 7800|WCN785|QCNCM865') {
+            if ($id -match 'VEN_17CB&DEV_1107' -or $id -match 'VEN_0489&DEV_E10A' -or $nm -match 'FastConnect 7800|WCN785|QCNCM865|Wi-Fi 7') {
                 $profiles.Add('wifi-qualcomm-ath12k'); $profiles.Add('bt-qualcomm')
-            } elseif ($id -match 'VEN_17CB' -or $nm -match 'WCN685|QCA639') {
+            } elseif ($id -match 'VEN_17CB' -or $nm -match 'WCN685|QCA639|FastConnect 6') {
                 $profiles.Add('wifi-qualcomm-ath11k'); $profiles.Add('bt-qualcomm')
             } elseif ($id -match 'VEN_168C') {
                 if ($nm -match 'QCA9377|QCA6174') { $profiles.Add('wifi-qualcomm-ath10k') } else { $profiles.Add('wifi-atheros-legacy') }

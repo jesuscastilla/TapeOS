@@ -124,14 +124,16 @@ El instalador analiza el hardware del equipo (o permite elegir el perfil para ot
 
 ```text
 installer/windows/
-  TapeOS-Installer.ps1      # GUI interactiva (Windows Forms)
+  Run-Installer.cmd         # lanzador con elevacion automatica de permisos (UAC)
+  TapeOS-Installer.ps1      # GUI interactiva redimensionable (Windows Forms)
   TapeOS-CLI.ps1            # asistente por consola (TUI)
   modules/
+    InstallerCore.psm1      # orquestacion de edicion, imagen y grabacion
     HardwareDetector.psm1   # escaneo PCI/USB/CPU/DMI y cruce con catalog.json
-    BaseDownloader.psm1     # descarga oficial verificada (Android-x86 / Google)
-    ImagePatcher.psm1       # inyección del paquete free, igpu o dgpu + options=
-    UsbFlasher.psm1         # grabación sector a sector (MBR Legacy o GPT/UEFI)
-    BootManager.psm1        # generación de grub.cfg y tapeos.cfg
+    BaseDownloader.psm1     # descarga oficial con reanudacion HTTP Range y SHA-256/MD5
+    ImagePatcher.psm1       # localizacion de imagen e inyeccion de grub.cfg + tapeos.cfg
+    UsbFlasher.psm1         # grabacion sector a sector (MBR Legacy o GPT/UEFI)
+    BootManager.psm1        # generacion de grub.cfg (incl. mode=install) y tapeos.cfg
 ```
 
 Guía paso a paso: [`docs/INSTALACION_WINDOWS.md`](docs/INSTALACION_WINDOWS.md).
@@ -143,7 +145,7 @@ Guía paso a paso: [`docs/INSTALACION_WINDOWS.md`](docs/INSTALACION_WINDOWS.md).
 | Requisito | **TapeOS Free** (`free`) | **TapeOS Integrada** (`igpu`) | **TapeOS Dedicada** (`dgpu`) |
 |---|---|---|---|
 | **CPU** | x86_64 Intel/AMD (con o sin AVX2) | x86_64 con **AVX2** | x86_64 con **AVX2** |
-| **Firmware** | BIOS MBR Legacy o UEFI x64 | UEFI x64 | UEFI x64 |
+| **Firmware** | BIOS MBR Legacy o UEFI x64 | UEFI x64 o BIOS MBR Legacy | UEFI x64 o BIOS MBR Legacy |
 | **RAM** | 2 GB mínimo (4 GB recomendado) | 4 GB mínimo (8 GB recomendado) | 8 GB mínimo (16 GB recomendado) |
 | **Almacenamiento** | USB 8 GB / Disco 16 GB | USB 16 GB / Disco 32 GB | USB 16 GB / Disco 32 GB |
 | **Gráfica** | Intel GMA500/i915/Xe, AMD Radeon/AMDGPU, NVIDIA Nouveau, VESA | Intel Gen9+ (`i915`/`xe`), AMD APU (`amdgpu`) | NVIDIA GTX 900..RTX 40 (`NVK`), AMD RX (`RADV`), Intel Arc |

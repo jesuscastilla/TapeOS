@@ -18,7 +18,13 @@ jobs:
 
       - name: Compilar EXE y ZIP
         shell: powershell
-        run: .\tools\build-exe.ps1 -Version "2.0.0-alpha.3"
+        run: |
+          $ver = "2.0.0-alpha.3"
+          $cl = Get-Content -LiteralPath .\CHANGELOG.md -Encoding UTF8
+          foreach ($line in $cl) {
+            if ($line -match '^##\s+\[([^\]]+)\]') { $ver = $Matches[1]; break }
+          }
+          .\tools\build-exe.ps1 -Version $ver
 
       - name: Subir artefactos Windows
         uses: actions/upload-artifact@v4
@@ -35,6 +41,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Validar perfiles y sintaxis POSIX
+        run: sh tools/test_profiles.sh
 
       - name: Empaquetar (tar.gz)
         run: |
@@ -67,6 +76,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: dist
+          merge-multiple: true
 
       - name: Publicar / actualizar release continua
         uses: softprops/action-gh-release@v2
@@ -76,7 +86,7 @@ jobs:
           body_path: CHANGELOG.md
           prerelease: true
           files: |
-            dist/**/*.exe
-            dist/**/*.zip
-            dist/**/*.tar.gz
+            dist/*.exe
+            dist/*.zip
+            dist/*.tar.gz
             CHANGELOG.md

@@ -23,10 +23,19 @@ FW_MODE="bios-mbr"
 
 DMI_VENDOR=$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null | tr -d '\r\n' || echo "")
 DMI_PRODUCT=$(cat /sys/class/dmi/id/product_name 2>/dev/null | tr -d '\r\n' || echo "")
+CHASSIS_TYPE=$(cat /sys/class/dmi/id/chassis_type 2>/dev/null | tr -d '\r\n' || echo "")
 
+IS_DESKTOP=0
+case "$CHASSIS_TYPE" in
+  3|4|5|6|7|13|15|16|24) IS_DESKTOP=1 ;;
+esac
+
+# Las 3 ediciones arrancan en UEFI x64 y en BIOS MBR Legacy: la recomendacion depende de CPU, GPU y chasis
 EDITION="igpu"
-if [ "$HAS_AVX2" = 0 ] || [ "$FW_MODE" = "bios-mbr" ]; then
+if [ "$HAS_AVX2" = 0 ]; then
   EDITION="free"
+elif [ "$IS_DESKTOP" = 1 ]; then
+  EDITION="dgpu"
 fi
 
 GPU_SUMMARY=""

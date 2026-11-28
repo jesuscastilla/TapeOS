@@ -274,8 +274,12 @@ menuentry "TapeOS Free (Modo seguro / graficos VESA)" {
     linux /EFI/BOOT/BOOTX64.EFI nomodeset options=gpu-vesa-safe,$DEF_OPTS loglevel=7 usbcore.autosuspend=-1
 }
 
-menuentry "TapeOS Free ( Diagnostico detallado )" {
+menuentry "TapeOS Free (Diagnostico detallado)" {
     linux /EFI/BOOT/BOOTX64.EFI options=$DEF_OPTS loglevel=7 usbcore.autosuspend=-1
+}
+
+menuentry "Instalar TapeOS Free en disco interno" {
+    linux /EFI/BOOT/BOOTX64.EFI mode=install options=$DEF_OPTS usbcore.autosuspend=-1
 }
 
 menuentry "Apagar el equipo" {
@@ -316,6 +320,10 @@ menuentry "TapeOS (Diagnostico detallado)" {
     linux /EFI/BOOT/BOOTX64.EFI options=$DEF_OPTS loglevel=7 usbcore.autosuspend=-1
 }
 
+menuentry "Instalar TapeOS en disco interno" {
+    linux /EFI/BOOT/BOOTX64.EFI mode=install options=$DEF_OPTS usbcore.autosuspend=-1
+}
+
 menuentry "Apagar el equipo" {
     halt
 }
@@ -348,7 +356,15 @@ menuentry "TapeOS (Alta resolucion 4K sin limite de reloj)" {
 }
 
 menuentry "TapeOS (Modo seguro / sin aceleracion grafica)" {
-    linux /EFI/BOOT/BOOTX64.EFI nomodeset options=gpu-vesa-safe loglevel=7 usbcore.autosuspend=-1
+    linux /EFI/BOOT/BOOTX64.EFI nomodeset options=gpu-vesa-safe,$DEF_OPTS loglevel=7 usbcore.autosuspend=-1
+}
+
+menuentry "TapeOS (Diagnostico detallado)" {
+    linux /EFI/BOOT/BOOTX64.EFI options=$DEF_OPTS loglevel=7 nouveau.modeset=1 nouveau.atomic=1 usbcore.autosuspend=-1
+}
+
+menuentry "Instalar TapeOS en disco interno" {
+    linux /EFI/BOOT/BOOTX64.EFI mode=install options=$DEF_OPTS nouveau.modeset=1 nouveau.atomic=1 usbcore.autosuspend=-1
 }
 
 menuentry "Apagar el equipo" {

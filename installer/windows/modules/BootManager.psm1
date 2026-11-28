@@ -44,6 +44,10 @@ function New-TapeOSGrubConfig {
         "    linux /EFI/BOOT/BOOTX64.EFI options=$OptionsCsv loglevel=7 $extraKargs",
         "}",
         "",
+        "menuentry `"Instalar $title en disco interno`" {",
+        "    linux /EFI/BOOT/BOOTX64.EFI mode=install options=$OptionsCsv $extraKargs",
+        "}",
+        "",
         "menuentry `"Apagar el equipo`" {",
         "    halt",
         "}"

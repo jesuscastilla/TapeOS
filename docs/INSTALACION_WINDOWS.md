@@ -22,17 +22,18 @@ Todos los perfiles detectados quedan grabados automáticamente tanto en la líne
 
 ## Métodos de ejecución previstos
 
-### Método 1: Ejecutable firmado (`TapeOS-Installer.exe`)
-1. Descarga `TapeOS-Installer-<version>.exe` y el paquete del Framework desde Releases.
-2. Ejecútalo con permisos de administrador; revisa el resumen de hardware detectado y la variante recomendada (`Free`, `Integrada` o `Dedicada`).
-3. Elige **Live-USB** (grabar pendrive directamente) o **Crear archivo `.img`**.
-4. Pulsa **Descargar, Parchear y Grabar**.
+### Método 1: Ejecutable autocontenido (`TapeOS-Installer-<version>.exe`)
+1. Descarga `TapeOS-Installer-<version>.exe` desde GitHub Releases (incluye manifiesto UAC de elevación automática, módulos y recursos embebidos).
+2. Ejecútalo; revisa el resumen de hardware detectado y la variante recomendada (`Free`, `Integrada` o `Dedicada`).
+3. En el Paso 3 elige el pendrive USB de destino (o marca **Solo descargar / verificar la imagen**), pudiendo seleccionar manualmente cualquier `.img` local con **Elegir .img local ...**, usar una imagen ya generada en `dist/` (`sh tools/make_tapeos_image.sh --edition <ed>`) o descargarla desde el servidor privado/catálogo configurado en `tapeos-config.json`.
+4. Pulsa **Descargar, Parchear y Grabar** y confirma el dispositivo destino.
 
 ### Método 2: Interfaz gráfica o consola PowerShell 5.1
 ```powershell
 cd installer\windows
-.\TapeOS-Installer.ps1   # Interfaz grafica (Windows Forms)
-.\TapeOS-CLI.ps1         # Asistente interactivo por consola
+.\Run-Installer.cmd     # Eleva permisos automaticamente y abre la GUI
+.\TapeOS-Installer.ps1  # Interfaz grafica (Windows Forms, consola elevada)
+.\TapeOS-CLI.ps1        # Asistente interactivo por consola
 ```
 
 ## Opciones del menú de arranque GRUB
@@ -41,6 +42,7 @@ cd installer\windows
 - **TapeOS (Alta resolucion 4K sin limite de reloj)** *(exclusivo de `dgpu`)*: desactiva el límite automático 1080p@60Hz (`nouveau.tapeos_cap_1080p=0`) en tarjetas NVIDIA Maxwell/Pascal conectadas a pantallas 4K.
 - **Modo seguro / sin aceleracion grafica**: añade `nomodeset` y el perfil `gpu-vesa-safe` para diagnosticar pantallas o GPUs problemáticas usando el framebuffer UEFI/VESA.
 - **Diagnostico detallado**: muestra todos los mensajes del kernel (`loglevel=7`) durante `stage0` y la carga de perfiles.
+- **Instalar TapeOS en disco interno**: arranca `stage0` en `mode=install` (con el árbol de módulos y detección de hardware ya cargados) y ejecuta `install.sh` para instalar en NVMe, eMMC o SATA (disco completo GPT/MBR o dual-boot junto a Windows respetando la ESP existente).
 
 ## Solución de problemas
 

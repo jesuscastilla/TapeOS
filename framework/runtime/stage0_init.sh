@@ -48,6 +48,7 @@ for i in $(seq 1 60); do
   sleep 1
 done
 [ -n "$VOLDEV" ] || fail "no TapeOS volume found after 60s (blocks: $(ls /sys/class/block | tr '\n' ' '))"
+log "found tapeos volume at $VOLDEV"
 
 mkdir -p /tapeos
 mount -t vfat -o rw,flush,umask=000 "$VOLDEV" /tapeos 2>/dev/null \
@@ -63,29 +64,17 @@ L="$T/logs/boot-$N"; mkdir -p "$L" 2>/dev/null || L=/tmp
 
 [ -f "$T/tapeos.cfg" ] && . "$T/tapeos.cfg"
 
-# MODE semantics (from tapeos.cfg):
-#   boot | live | ask  -> arrancar Android desde el volumen TapeOS (el menu de eleccion es GRUB)
-#   install            -> ejecutar el instalador a disco interno ($T/install.sh)
-case "${MODE:-ask}" in
-  install)
-    if [ -f "$T/install.sh" ]; then
-      log "MODE=install: ejecutando el instalador a disco de TapeOS"
-      mkdir -p /tapeos_efi
-      EFIDEV=$(findfs LABEL=TAPEOS_EFI 2>/dev/null || findfs LABEL=EFI 2>/dev/null || true)
-      [ -n "$EFIDEV" ] && mount -o ro "$EFIDEV" /tapeos_efi 2>/dev/null || true
-      sh "$T/install.sh" || fail "install.sh termino con error"
-    else
-      fail "MODE=install pero $T/install.sh no existe en el volumen TapeOS"
-    fi
-    ;;
-  boot|live|ask|"")
-    ;;
-  *)
-    log "MODE='$MODE' desconocido; arrancando Android (modos validos: boot, live, ask, install)"
-    ;;
-esac
+# Permitir override desde GRUB / linea de comandos del kernel (mode=install|boot|live)
+for _tok in $(cat /proc/cmdline 2>/dev/null); do
+  case "$_tok" in
+    mode=*|tapeos.mode=*) MODE="${_tok#*=}" ;;
+  esac
+done
+
+[ "${LOAD_I915:-1}" = 0 ] && MODOPTS="${MODOPTS:+$MODOPTS }blacklist=i915"
 
 # Bind full kernel module tree for $(uname -r) and run modular hardware profiles + modalias coldplug
+# BEFORE branching on MODE=install so NVMe/VMD, eMMC, SATA and USB keyboards are ready.
 KVER=$(uname -r)
 if [ -f "$T/modules/lib/modules/$KVER/modules.dep" ]; then
   mkdir -p "/lib/modules/$KVER"
@@ -105,15 +94,52 @@ if command -v tapeos_profiles_run >/dev/null 2>&1; then
   tapeos_profiles_run load
 fi
 
+_hw_wait=8
+[ "${MODE:-ask}" = "install" ] && _hw_wait=0
 if [ -f "$T/hwdetect.sh" ]; then
   . "$T/hwdetect.sh"
-  tapeos_hwdetect 8
+  tapeos_hwdetect "$_hw_wait"
 else
   find /sys/devices -name modalias 2>/dev/null | xargs cat 2>/dev/null | sort -u | xargs modprobe -a -q 2>/dev/null || true
   mdev -s 2>/dev/null || true
 fi
 
 command -v tapeos_profiles_run >/dev/null 2>&1 && tapeos_profiles_run post
+
+# MODE semantics (from tapeos.cfg or kernel cmdline mode=):
+#   boot | live | ask  -> arrancar Android desde el volumen TapeOS (el menu de eleccion es GRUB)
+#   install            -> ejecutar el instalador a disco interno ($T/install.sh) y apagar
+case "${MODE:-ask}" in
+  install)
+    if [ -f "$T/install.sh" ]; then
+      log "MODE=install: ejecutando el instalador a disco de TapeOS"
+      mkdir -p /tapeos_efi
+      EFIDEV=$(findfs LABEL=TAPEOS_EFI 2>/dev/null || findfs LABEL=EFI 2>/dev/null || true)
+      [ -n "$EFIDEV" ] && mount -o ro "$EFIDEV" /tapeos_efi 2>/dev/null || true
+      if T="$T" sh "$T/install.sh"; then
+        dmesg > "$L/stage0-dmesg.txt" 2>/dev/null || true
+        umount /tapeos_efi 2>/dev/null || true
+        sync
+        grep -q 'tapeos_install_confirm=' /proc/cmdline 2>/dev/null || sleep 3
+        poweroff -f 2>/dev/null || halt -f 2>/dev/null || exit 0
+      else
+        dmesg > "$L/stage0-dmesg.txt" 2>/dev/null || true
+        umount /tapeos_efi 2>/dev/null || true
+        sync
+        grep -q 'tapeos_install_confirm=' /proc/cmdline 2>/dev/null || sleep 5
+        poweroff -f 2>/dev/null || fail "install.sh termino con error"
+      fi
+    else
+      fail "MODE=install pero $T/install.sh no existe en el volumen TapeOS"
+    fi
+    ;;
+  boot|live|ask|"")
+    ;;
+  *)
+    log "MODE='$MODE' desconocido; arrancando Android (modos validos: boot, live, ask, install)"
+    ;;
+esac
+
 modprobe -q zram 2>/dev/null || true
 
 # Mount rootfs: Free (Bliss OS 16/Zenith system.efs EROFS, system.sfs SquashFS, or system.img)
@@ -178,6 +204,8 @@ META_PART=$(findfs LABEL=TAPEOS_META 2>/dev/null || true)
 mkdir -p /new/data /new/metadata
 if [ -n "$META_PART" ]; then
   mount -t ext4 -o noatime,nosuid,nodev "$META_PART" /new/metadata 2>/dev/null || mount -t tmpfs tmpfs /new/metadata
+elif [ -f "$T/metadata.img" ]; then
+  mount -t ext4 -o loop,noatime,nosuid,nodev "$T/metadata.img" /new/metadata 2>/dev/null || mount -t tmpfs tmpfs /new/metadata
 else
   mount -t tmpfs tmpfs /new/metadata 2>/dev/null || true
 fi

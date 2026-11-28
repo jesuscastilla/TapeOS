@@ -5,6 +5,7 @@ de hardware, con los faltantes por edicion para poder integrarlos en los kernels
 
 Uso:  python tools/gen_module_report.py [SALIDA.md]   (por defecto docs/MODULOS.md)
 """
+import json
 import pathlib
 import re
 import sys
@@ -13,13 +14,26 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 EDITIONS = ["free", "igpu", "dgpu"]
 PROFILE_DIR = ROOT / "framework" / "profiles"
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs" / "MODULOS.md"
+VALID_MOD_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_-]*$")
 
 
 def load_modules(ed):
     f = ROOT / "framework" / "editions" / ed / "MODULES.txt"
     if not f.is_file():
         return set()
-    return {line.strip() for line in f.read_text(errors="ignore").splitlines() if line.strip()}
+    return {line.strip() for line in f.read_text(encoding="utf-8", errors="ignore").splitlines() if line.strip()}
+
+
+def load_builtins(ed):
+    mod_root = ROOT / "framework" / "editions" / ed / "modules" / "lib" / "modules"
+    out = set()
+    if mod_root.is_dir():
+        for bf in mod_root.glob("*/modules.builtin"):
+            for line in bf.read_text(encoding="utf-8", errors="ignore").splitlines():
+                line = line.strip()
+                if line:
+                    out.add(norm(base_name(line)))
+    return out
 
 
 def norm(name):
@@ -27,28 +41,62 @@ def norm(name):
 
 
 def base_name(rel):
-    return rel.split("/")[-1].removesuffix(".ko")
+    name = rel.split("/")[-1]
+    for suf in (".ko.zst", ".ko.xz", ".ko.gz", ".ko"):
+        if name.endswith(suf):
+            return name[: -len(suf)]
+    return name
+
+
+def clean_shell_statements(raw_text):
+    no_comments = []
+    for line in raw_text.splitlines():
+        stripped = line.lstrip()
+        if stripped.startswith("#"):
+            continue
+        no_comments.append(line)
+    joined = re.sub(r"\\\r?\n\s*", " ", "\n".join(no_comments))
+    return [s.strip() for s in re.split(r"(?:;;|[;\n|&])+", joined) if s.strip()]
+
+
+def extract_profile_modules(raw_text):
+    mods = set()
+    for stmt in clean_shell_statements(raw_text):
+        stmt = re.sub(r"\d*>\s*\S+", "", stmt).strip()
+        tokens = [t.strip("\"'") for t in stmt.split() if t.strip("\"'")]
+        if not tokens:
+            continue
+        # Strip leading case pattern like `load)` or `early)`
+        while tokens and tokens[0].endswith(")") and "(" not in tokens[0]:
+            tokens = tokens[1:]
+        if not tokens:
+            continue
+        cmd = tokens[0]
+        if cmd == "prof_load":
+            for tok in tokens[1:]:
+                if VALID_MOD_RE.match(tok):
+                    mods.add(norm(tok))
+        elif cmd == "modprobe":
+            args = [t for t in tokens[1:] if not t.startswith("-")]
+            for tok in args:
+                if "=" in tok:
+                    continue
+                if VALID_MOD_RE.match(tok):
+                    mods.add(norm(tok))
+    return sorted(mods)
 
 
 MODS = {ed: load_modules(ed) for ed in EDITIONS}
-BY_BASE = {ed: {base_name(r): r for r in MODS[ed]} for ed in EDITIONS}
+BY_BASE = {ed: {norm(base_name(r)): r for r in MODS[ed]} for ed in EDITIONS}
+BUILTINS = {ed: load_builtins(ed) for ed in EDITIONS}
 
 # Modulos requeridos por cada perfil (prof_load / modprobe en cada script)
 profile_reqs = {}
 for script in sorted(PROFILE_DIR.glob("*/*.sh")):
-    text = script.read_text(errors="ignore")
-    mods = set()
-    for m in re.findall(r"prof_load\s+(.*)", text):
-        for tok in m.split():
-            tok = tok.strip("\"'")
-            if tok and not tok.startswith("$") and not tok.endswith("@"):
-                mods.add(norm(tok))
-    for m in re.findall(r"modprobe\s+(?:-[A-Za-z]+\s+)*(\S+)", text):
-        tok = m.strip("\"'")
-        if tok and not tok.startswith("$") and tok not in ("-q",):
-            mods.add(norm(tok))
+    text = script.read_text(encoding="utf-8", errors="ignore")
+    mods = extract_profile_modules(text)
     if mods:
-        profile_reqs[f"{script.parent.name}/{script.stem}"] = sorted(mods)
+        profile_reqs[f"{script.parent.name}/{script.stem}"] = mods
 
 # Modulos por subsistema (kernel/drivers/<subsistema>)
 subsystems = {}
@@ -56,34 +104,33 @@ for ed in EDITIONS:
     for rel in MODS[ed]:
         parts = rel.split("/")
         subs = parts[2] if len(parts) >= 4 and parts[0] == "kernel" and parts[1] == "drivers" else "nucleo"
-        subsystems.setdefault(subs, set()).add(base_name(rel))
+        subsystems.setdefault(subs, set()).add(norm(base_name(rel)))
 
 lines = []
 lines.append("# Modulos del Kernel por Edicion — TapeOS (docs/MODULOS.md)")
 lines.append("")
 lines.append("> Generado automaticamente por `tools/gen_module_report.py` a partir de")
-lines.append("> `framework/editions/{free,igpu,dgpu}/MODULES.txt` y de los 67 perfiles de")
+lines.append("> `framework/editions/{free,igpu,dgpu}/MODULES.txt`, `modules.builtin` y de los 67 perfiles de")
 lines.append("> `framework/profiles/`. Sirve para saber que modulos faltan en cada edicion e")
 lines.append("> irlos integrando en los kernels (`framework/kernel/configure_editions.py`).")
 lines.append("")
 lines.append("## Resumen de ediciones")
 lines.append("")
-lines.append("| Edicion | Kernel | Modulos compilados |")
-lines.append("|---|---|---|")
+lines.append("| Edicion | Kernel | Modulos compilados (`.ko`) | Integrados (`=y`) |")
+lines.append("|---|---|---|---|")
 for ed in EDITIONS:
     meta = ROOT / "framework" / "editions" / ed / "EDITION.json"
     krel = "?"
     if meta.is_file():
-        import json
         try:
-            krel = json.loads(meta.read_text())["kernel_release"]
+            krel = json.loads(meta.read_text(encoding="utf-8"))["kernel_release"]
         except Exception:
             pass
-    lines.append(f"| `{ed}` | `{krel}` | {len(MODS[ed])} |")
+    lines.append(f"| `{ed}` | `{krel}` | {len(MODS[ed])} | {len(BUILTINS[ed])} |")
 lines.append("")
 lines.append("## Modulos requeridos por cada perfil y su estado por edicion")
 lines.append("")
-lines.append("Leyenda: `SI` = el modulo existe en esa edicion; `--` = falta (pendiente de integrar).")
+lines.append("Leyenda: `SI` = modulo `.ko` presente; `SI (=y)` = integrado en `vmlinux`; `--` = no incluido en esa edicion.")
 lines.append("")
 for prof in sorted(profile_reqs):
     lines.append(f"### `{prof}`")
@@ -93,7 +140,12 @@ for prof in sorted(profile_reqs):
     for mod in profile_reqs[prof]:
         row = [f"`{mod}`"]
         for ed in EDITIONS:
-            row.append("SI" if mod in BY_BASE[ed] else "--")
+            if mod in BY_BASE[ed]:
+                row.append("SI")
+            elif mod in BUILTINS[ed]:
+                row.append("SI (=y)")
+            else:
+                row.append("--")
         lines.append("| " + " | ".join(row) + " |")
     lines.append("")
 

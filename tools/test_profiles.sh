@@ -18,7 +18,13 @@ bad() { checks=$((checks+1)); fails=$((fails+1)); echo "FAIL $*" >&2; }
 
 sh -n "$LOADER" && ok "sh -n load_profiles.sh" || bad "sh -n load_profiles.sh"
 sh -n "$ROOT/framework/runtime/stage0_init.sh" && ok "sh -n stage0_init.sh" || bad "sh -n stage0_init.sh"
+sh -n "$ROOT/framework/runtime/hwdetect.sh" && ok "sh -n hwdetect.sh" || bad "sh -n hwdetect.sh"
+sh -n "$ROOT/framework/runtime/install.sh" && ok "sh -n install.sh" || bad "sh -n install.sh"
 sh -n "$ROOT/framework/kernel/build_editions.sh" && ok "sh -n build_editions.sh" || bad "sh -n build_editions.sh"
+sh -n "$ROOT/tools/make_tapeos_image.sh" && ok "sh -n make_tapeos_image.sh" || bad "sh -n make_tapeos_image.sh"
+sh -n "$ROOT/tools/detect_hardware.sh" && ok "sh -n detect_hardware.sh" || bad "sh -n detect_hardware.sh"
+sh -n "$ROOT/installer/linux/tapeos-installer.sh" && ok "sh -n linux/tapeos-installer.sh" || bad "sh -n linux/tapeos-installer.sh"
+sh -n "$ROOT/installer/macos/tapeos-installer.sh" && ok "sh -n macos/tapeos-installer.sh" || bad "sh -n macos/tapeos-installer.sh"
 
 script_count=0
 for f in "$PDIR"/*/*.sh; do

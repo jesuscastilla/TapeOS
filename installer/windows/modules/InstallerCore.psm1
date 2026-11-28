@@ -7,12 +7,22 @@
     y UsbFlasher. Sin dependencias externas; compatible con Windows PowerShell 5.1.
 #>
 
-$Script:ModuleDir = $PSScriptRoot
+$Script:ModuleDir = if ($PSScriptRoot) { $PSScriptRoot } elseif ($MyInvocation.MyCommand.Path) { Split-Path -Parent $MyInvocation.MyCommand.Path } else { "" }
 
 function Get-TapeOSModule {
-    foreach ($m in @("HardwareDetector", "BaseDownloader", "ImagePatcher", "BootManager", "UsbFlasher")) {
-        $p = Join-Path $Script:ModuleDir "$m.psm1"
-        if (Test-Path -LiteralPath $p) { Import-Module $p -Force }
+    $map = @(
+        @{ Name = "HardwareDetector"; Probe = "Get-TapeOSHardwareReport" },
+        @{ Name = "BaseDownloader";   Probe = "Start-TapeOSDownload" },
+        @{ Name = "ImagePatcher";     Probe = "Find-TapeOSLocalImage" },
+        @{ Name = "BootManager";      Probe = "New-TapeOSGrubConfig" },
+        @{ Name = "UsbFlasher";       Probe = "Start-TapeOSUsbFlash" }
+    )
+    foreach ($entry in $map) {
+        if (Get-Command $entry.Probe -ErrorAction SilentlyContinue) { continue }
+        if ($Script:ModuleDir) {
+            $p = Join-Path $Script:ModuleDir "$($entry.Name).psm1"
+            if (Test-Path -LiteralPath $p) { Import-Module $p -DisableNameChecking }
+        }
     }
 }
 
@@ -45,10 +55,19 @@ function Resolve-TapeOSImagePath {
         [Parameter(Mandatory = $true)][ValidateSet("free", "igpu", "dgpu")][string]$Edition,
         [string]$RepoRoot = "",
         [string]$BaseUrl = "",
+        [string]$CustomImagePath = "",
         [scriptblock]$ProgressCallback = $null
     )
 
     Get-TapeOSModule
+
+    # 0) Imagen manual elegida por el usuario
+    if ($CustomImagePath) {
+        if (-not (Test-Path -LiteralPath $CustomImagePath)) {
+            throw "El archivo de imagen seleccionado no existe: $CustomImagePath"
+        }
+        return (Resolve-Path -LiteralPath $CustomImagePath).Path
+    }
 
     # 1) Imagen local (patron exacto de la edicion, sin fallbacks silenciosos)
     $local = Find-TapeOSLocalImage -Edition $Edition -RepoRoot $RepoRoot

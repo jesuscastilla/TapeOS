@@ -30,13 +30,23 @@ function Get-TapeOSRecoveryInfo {
     $rec = $Script:DefaultRecoveries | Where-Object { $_.Codename -eq $code } | Select-Object -First 1
     if (-not $rec) { $rec = $Script:DefaultRecoveries[0] }
 
-    # Intentar refrescar URL/MD5 desde el feed oficial en vivo
+    # Intentar refrescar URL/MD5 desde el feed oficial en vivo (timeout 15s, UTF-8)
     try {
-        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
         $feedUrl = "https://dl.google.com/dl/edgedl/device/recovery/production_recovery.json"
-        $wc = New-Object System.Net.WebClient
-        $wc.Headers.Add("User-Agent", "Mozilla/5.0")
-        $json = $wc.DownloadString($feedUrl) | ConvertFrom-Json
+        $req = [System.Net.HttpWebRequest]::Create($feedUrl)
+        $req.UserAgent = "Mozilla/5.0"
+        $req.Timeout = 15000
+        $req.ReadWriteTimeout = 15000
+        $resp = $req.GetResponse()
+        try {
+            $sr = New-Object System.IO.StreamReader($resp.GetResponseStream(), [System.Text.Encoding]::UTF8)
+            $rawJson = $sr.ReadToEnd().TrimStart([char]0xFEFF)
+            $sr.Close()
+        } finally {
+            $resp.Close()
+        }
+        $json = $rawJson | ConvertFrom-Json
         $live = $json | Where-Object { $_.device -eq $rec.Codename } | Select-Object -First 1
         if ($live -and $live.url) {
             return [PSCustomObject]@{
@@ -76,9 +86,30 @@ function Start-TapeOSDownload {
         [scriptblock]$ProgressCallback = $null
     )
 
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls11
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    } catch { }
     $dir = Split-Path -Parent $DestinationFile
-    if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    if ($dir -and -not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+
+    # Reutilizar descarga previa si ya coincide el hash esperado
+    if (Test-Path -LiteralPath $DestinationFile) {
+        if ($ExpectedSha256) {
+            $existingHash = (Get-FileHash -LiteralPath $DestinationFile -Algorithm SHA256).Hash.ToLower()
+            if ($existingHash -eq $ExpectedSha256.ToLower()) {
+                $existingLen = (New-Object System.IO.FileInfo($DestinationFile)).Length
+                if ($ProgressCallback) { & $ProgressCallback 100 $existingLen $existingLen }
+                return $DestinationFile
+            }
+        } elseif ($ExpectedMd5) {
+            $existingHash = (Get-FileHash -LiteralPath $DestinationFile -Algorithm MD5).Hash.ToLower()
+            if ($existingHash -eq $ExpectedMd5.ToLower()) {
+                $existingLen = (New-Object System.IO.FileInfo($DestinationFile)).Length
+                if ($ProgressCallback) { & $ProgressCallback 100 $existingLen $existingLen }
+                return $DestinationFile
+            }
+        }
+    }
 
     # Descarga con reanudacion (HTTP Range) si existe un parcial valido
     $startOffset = 0L
@@ -98,7 +129,9 @@ function Start-TapeOSDownload {
         # 416 = el parcial ya estaba completo; en otro caso se reinicia la descarga
         $partialOk = $false
         try {
-            if ($_.Exception.InnerException.Response.StatusCode -eq 416) { $partialOk = $true }
+            $httpResp = $_.Exception.Response
+            if (-not $httpResp -and $_.Exception.InnerException) { $httpResp = $_.Exception.InnerException.Response }
+            if ($httpResp -and [int]$httpResp.StatusCode -eq 416) { $partialOk = $true }
         } catch { }
         if (-not $partialOk) {
             Remove-Item -LiteralPath $DestinationFile -Force -ErrorAction SilentlyContinue
@@ -111,10 +144,20 @@ function Start-TapeOSDownload {
     }
 
     if ($resp) {
+        $isPartial = $false
+        try {
+            if ($resp -is [System.Net.HttpWebResponse] -and $resp.StatusCode -eq [System.Net.HttpStatusCode]::PartialContent) {
+                $isPartial = $true
+            }
+        } catch { }
+        if (-not $isPartial) { $startOffset = 0L }
+
         $total = 0L
-        try { $total = [long]$resp.ContentLength + $startOffset } catch { }
+        try {
+            if ($resp.ContentLength -gt 0) { $total = [long]$resp.ContentLength + $startOffset }
+        } catch { }
         $inStream = $resp.GetResponseStream()
-        $outStream = if ($startOffset -gt 0) {
+        $outStream = if ($startOffset -gt 0 -and $isPartial) {
             New-Object System.IO.FileStream($DestinationFile, [System.IO.FileMode]::Append, [System.IO.FileAccess]::Write)
         } else {
             [System.IO.File]::Create($DestinationFile)
