@@ -134,6 +134,50 @@ echo "console=tty0 nomodeset" > "$W/cmdline_safe"
 ) && ok "nomodeset -> gpu-vesa-safe blocks i915/xe/amdgpu/radeon/nouveau cleanly" \
   || bad "nomodeset failed to block KMS drivers"
 
+# Dual-Wi-Fi arbitration test: Intel AX201 (8086:43f0, Wi-Fi 6) + Qualcomm FastConnect 7800 (17cb:1107, Wi-Fi 7)
+mkdir -p "$W/sys_dual/bus/pci/devices/0000:00:14.3" "$W/sys_dual/bus/pci/devices/0000:02:00.0" \
+         "$W/sys_dual/class/dmi/id" "$W/sys_dual/class/rfkill/rfkill0"
+echo "0x028000" > "$W/sys_dual/bus/pci/devices/0000:00:14.3/class"
+echo "0x8086"   > "$W/sys_dual/bus/pci/devices/0000:00:14.3/vendor"
+echo "0x43f0"   > "$W/sys_dual/bus/pci/devices/0000:00:14.3/device"
+: > "$W/sys_dual/bus/pci/devices/0000:00:14.3/driver_override"
+echo "0x028000" > "$W/sys_dual/bus/pci/devices/0000:02:00.0/class"
+echo "0x17cb"   > "$W/sys_dual/bus/pci/devices/0000:02:00.0/vendor"
+echo "0x1107"   > "$W/sys_dual/bus/pci/devices/0000:02:00.0/device"
+: > "$W/sys_dual/bus/pci/devices/0000:02:00.0/driver_override"
+echo "1"        > "$W/sys_dual/class/rfkill/rfkill0/soft"
+echo "console=tty0" > "$W/cmdline_dual"
+: > "$W/proc_modules_dual"
+: > "$W/loaded_dual.log"
+(
+  TAPEOS_PROFILES_DIR="$PDIR"
+  TAPEOS_SYSFS_ROOT="$W/sys_dual"
+  TAPEOS_PROC_CPUINFO="$W/cpuinfo"
+  TAPEOS_PROC_CMDLINE="$W/cmdline_dual"
+  TAPEOS_PROC_MODULES="$W/proc_modules_dual"
+  PROFILES="wifi-intel-ax-be bt-intel wifi-qualcomm-ath12k bt-qualcomm"
+  PROFILES_AUTO=1
+  . "$LOADER"
+  TAPEOS_MODPROBE_PROF="$W/modprobe_dual.conf"
+  TAPEOS_MODPROBE_DEST="$W/tapeos_dual.conf"
+  TAPEOS_MODPROBE_LEGACY="$W/legacy_dual.conf"
+  modprobe() {
+    shift
+    echo "$1" >> "$W/loaded_dual.log"
+    echo "$(echo "$1" | tr '-' '_') 0 0 - Live 0x0" >> "$W/proc_modules_dual"
+  }
+  tapeos_profiles_run modopts
+  tapeos_profiles_run load
+  tapeos_profiles_run post
+
+  grep -qx 'ath12k' "$W/loaded_dual.log" || exit 21
+  ! grep -Eq '^(iwlwifi|iwlmvm|iwlmld|btintel_pcie)$' "$W/loaded_dual.log" || exit 22
+  grep -Fq 'blacklist iwlwifi' "$W/modprobe_dual.conf" || exit 23
+  [ "$(cat "$W/sys_dual/bus/pci/devices/0000:00:14.3/driver_override")" = "tapeos-blocked" ] || exit 24
+  [ -z "$(cat "$W/sys_dual/bus/pci/devices/0000:02:00.0/driver_override")" ] || exit 25
+) && ok "dual-Wi-Fi arbitration selects Qualcomm ath12k (Wi-Fi 7) and blocks Intel AX201 (iwlwifi + driver_override)" \
+  || bad "dual-Wi-Fi arbitration failed (rc=$?)"
+
 echo ""
 echo "$checks checks, $fails failed"
 [ "$fails" -eq 0 ] && echo "TAPEOS_PROFILES_TEST_PASS"

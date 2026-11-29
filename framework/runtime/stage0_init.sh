@@ -100,7 +100,7 @@ if [ -f "$T/hwdetect.sh" ]; then
   . "$T/hwdetect.sh"
   tapeos_hwdetect "$_hw_wait"
 else
-  find /sys/devices -name modalias 2>/dev/null | xargs cat 2>/dev/null | sort -u | xargs modprobe -a -q 2>/dev/null || true
+  find /sys/devices -name modalias 2>/dev/null | xargs cat 2>/dev/null | sort -u | xargs modprobe -a -b -q 2>/dev/null || true
   mdev -s 2>/dev/null || true
 fi
 

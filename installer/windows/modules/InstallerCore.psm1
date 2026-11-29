@@ -90,6 +90,7 @@ function Invoke-TapeOSFlashAndConfigure {
         [ValidateSet("free", "igpu", "dgpu")][string]$Edition,
         [string]$OptionsCsv = "",
         [string[]]$Profiles = @(),
+        [string[]]$BlockedModules = @(),
         [scriptblock]$ProgressCallback = $null,
         [switch]$SkipBootConfig
     )
@@ -101,7 +102,7 @@ function Invoke-TapeOSFlashAndConfigure {
     if (-not $SkipBootConfig) {
         $diskNumber = [int]([regex]::Match($PhysicalDriveId, '\d+$').Value)
         try {
-            $config = Write-TapeOSBootConfig -DiskNumber $diskNumber -Edition $Edition -OptionsCsv $OptionsCsv -Profiles $Profiles
+            $config = Write-TapeOSBootConfig -DiskNumber $diskNumber -Edition $Edition -OptionsCsv $OptionsCsv -Profiles $Profiles -BlockedModules $BlockedModules
         } catch {
             Write-Warning "La imagen se grabo, pero no se pudo ajustar la configuracion de arranque: $_"
         }
@@ -152,8 +153,9 @@ function Invoke-TapeOSFullSetup {
             }
         }
         if (-not $PhysicalDriveId) { throw "Indica un pendrive USB de destino para grabar $resolvedImg" }
+        $blockedMods = if ($Hardware.PSObject.Properties["BlockedModules"] -and $Hardware.BlockedModules) { @($Hardware.BlockedModules) } else { @() }
         $flashRes = Invoke-TapeOSFlashAndConfigure -ImagePath $resolvedImg -PhysicalDriveId $PhysicalDriveId `
-            -Edition $Edition -OptionsCsv $Hardware.OptionsCsv -Profiles $Hardware.Profiles `
+            -Edition $Edition -OptionsCsv $Hardware.OptionsCsv -Profiles $Hardware.Profiles -BlockedModules $blockedMods `
             -ProgressCallback {
                 param($pct, $speed, $recv, $tot)
                 if ($StageProgress) { & $StageProgress ([int](10 + $pct * 0.9)) "Grabando imagen .img: $pct % ($speed MB/s)" }
@@ -175,10 +177,12 @@ function Invoke-TapeOSFullSetup {
     if ($StageProgress) { & $StageProgress 1 "Consultando servidor oficial de imagenes ($Provider) ..." }
     $baseInfo = Resolve-TapeOSUpstreamBase -Provider $Provider -Target $Target -Edition $Edition -Hardware $Hardware
 
+    $blockedMods = if ($Hardware.PSObject.Properties["BlockedModules"] -and $Hardware.BlockedModules) { @($Hardware.BlockedModules) } else { @() }
+
     if ($BuildImageOnly) {
         $builtImg = New-TapeOSImageFromUpstream -Edition $Edition -BaseInfo $baseInfo `
             -OutputDir $OutputDir -RepoRoot $RepoRoot -LocalArchiveOverride $CustomBaseArchivePath `
-            -OptionsCsv $Hardware.OptionsCsv -Profiles $Hardware.Profiles -StageProgress $StageProgress
+            -OptionsCsv $Hardware.OptionsCsv -Profiles $Hardware.Profiles -BlockedModules $blockedMods -StageProgress $StageProgress
         return [PSCustomObject]@{
             Mode      = "image-built"
             ImagePath = $builtImg
@@ -196,7 +200,7 @@ function Invoke-TapeOSFullSetup {
 
     $usbRes = Invoke-TapeOSBuildUsbFromUpstream -PhysicalDriveId $PhysicalDriveId -Edition $Edition -BaseInfo $baseInfo `
         -RepoRoot $RepoRoot -LocalArchiveOverride $CustomBaseArchivePath `
-        -OptionsCsv $Hardware.OptionsCsv -Profiles $Hardware.Profiles -StageProgress $StageProgress
+        -OptionsCsv $Hardware.OptionsCsv -Profiles $Hardware.Profiles -BlockedModules $blockedMods -StageProgress $StageProgress
     return [PSCustomObject]@{
         Mode     = "usb-built"
         Target   = $PhysicalDriveId

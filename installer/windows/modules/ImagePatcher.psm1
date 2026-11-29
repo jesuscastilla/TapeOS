@@ -159,7 +159,8 @@ function Write-TapeOSBootConfig {
         [Parameter(Mandatory = $true)][int]$DiskNumber,
         [ValidateSet("free", "igpu", "dgpu")][string]$Edition = "dgpu",
         [string]$OptionsCsv = "",
-        [string[]]$Profiles = @()
+        [string[]]$Profiles = @(),
+        [string[]]$BlockedModules = @()
     )
 
     Update-TapeOSDiskCache -DiskNumber $DiskNumber
@@ -171,8 +172,8 @@ function Write-TapeOSBootConfig {
     $esp = $assigned | Where-Object { $_.IsEsp } | Select-Object -First 1
     $sys = $assigned | Where-Object { -not $_.IsEsp } | Select-Object -First 1
 
-    $grubContent = New-TapeOSGrubConfig -Edition $Edition -OptionsCsv $OptionsCsv
-    $cfgContent  = New-TapeOSRuntimeConfig -Edition $Edition -Profiles $Profiles
+    $grubContent = New-TapeOSGrubConfig -Edition $Edition -OptionsCsv $OptionsCsv -BlockedModules $BlockedModules
+    $cfgContent  = New-TapeOSRuntimeConfig -Edition $Edition -Profiles $Profiles -BlockedModules $BlockedModules
 
     try {
         if ($esp) {

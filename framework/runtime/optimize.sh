@@ -33,7 +33,10 @@ if [ "$(getprop ro.tapeos.no_battery)" = 1 ]; then
             *battery*) ;;
             *) settings put --user "$_u" secure icon_blacklist "${_cur_bl},battery" 2>/dev/null ;;
         esac
+        settings put --user "$_u" system status_bar_show_battery_percent 0 2>/dev/null || true
     done
+    cmd overlay enable --user 0 es.diplotech.tapeos.overlay.nobattery.framework 2>/dev/null || true
+    cmd overlay enable --user 10 es.diplotech.tapeos.overlay.nobattery.framework 2>/dev/null || true
     cmd overlay enable --user 0 es.diplotech.tapeos.overlay.nobattery.settings 2>/dev/null || true
     cmd overlay enable --user 10 es.diplotech.tapeos.overlay.nobattery.settings 2>/dev/null || true
     cmd overlay enable --user 0 es.diplotech.tapeos.overlay.nobattery.systemui 2>/dev/null || true

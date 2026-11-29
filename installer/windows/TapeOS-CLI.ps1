@@ -71,6 +71,12 @@ Write-Host "  CPU:         $($Hw.CPU.Name)"
 Write-Host "  AVX2:        $($Hw.CPU.HasAVX2)   SSE4.2: $($Hw.CPU.HasSSE42)"
 Write-Host "  Firmware:    $($Hw.Firmware.Type)   SecureBoot: $($Hw.Firmware.SecureBoot)"
 Write-Host "  GPUs:        $(($Hw.GPU | ForEach-Object { "$($_.Name) [$($_.VendorId):$($_.DeviceId)]" }) -join ', ')"
+if ($Hw.Network.PrimaryWiFi) {
+    Write-Host "  WiFi activa: $($Hw.Network.PrimaryWiFi.Name) [$($Hw.Network.PrimaryWiFi.Generation)]"
+}
+foreach ($bw in @($Hw.Network.BlockedWiFi)) {
+    if ($bw) { Write-Host "  WiFi bloq.:  $($bw.Name) (bloqueada para evitar incompatibilidades)" -ForegroundColor DarkYellow }
+}
 Write-Host "  Sobremesa:   $($Hw.DMI.IsDesktop)"
 Write-Host "  Recomendacion: $($Hw.Recommendations.Edition) (recovery: $($Hw.Recommendations.RecoveryCodename))"
 Write-Host ""

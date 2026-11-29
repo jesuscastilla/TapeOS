@@ -5,4 +5,9 @@
     <bool name="config_battery_defender_warning_enabled">false</bool>
     <bool name="config_extra_battery_saver_confirmation">false</bool>
     <bool name="config_show_extreme_battery_saver_reminder">false</bool>
+    <dimen name="status_bar_composable_battery_icon_height">0dp</dimen>
+    <dimen name="status_bar_battery_icon_height">0dp</dimen>
+    <dimen name="status_bar_battery_icon_width">0dp</dimen>
+    <dimen name="signal_cluster_battery_padding">0dp</dimen>
+    <dimen name="signal_cluster_battery_padding_new">0dp</dimen>
 </resources>

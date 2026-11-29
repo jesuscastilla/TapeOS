@@ -9,12 +9,19 @@ function New-TapeOSGrubConfig {
     param(
         [ValidateSet("free", "igpu", "dgpu")]
         [string]$Edition = "dgpu",
-        [string]$OptionsCsv = "storage-nvme-vmd,storage-sata-ahci"
+        [string]$OptionsCsv = "storage-nvme-vmd,storage-sata-ahci",
+        [string[]]$BlockedModules = @()
     )
 
-    $extraKargs = "usbcore.autosuspend=-1"
+    $blArg = ""
+    $cleanBlocked = @($BlockedModules | Where-Object { $_ -and $_.Trim() } | Select-Object -Unique)
+    if ($cleanBlocked.Count -gt 0) {
+        $blArg = " modprobe.blacklist=" + ($cleanBlocked -join ",")
+    }
+
+    $extraKargs = "usbcore.autosuspend=-1$blArg"
     if ($Edition -eq "dgpu") {
-        $extraKargs = "nouveau.modeset=1 nouveau.atomic=1 usbcore.autosuspend=-1"
+        $extraKargs = "nouveau.modeset=1 nouveau.atomic=1 usbcore.autosuspend=-1$blArg"
     }
     $title = if ($Edition -eq "free") { "TapeOS Free" } else { "TapeOS" }
 
@@ -30,14 +37,14 @@ function New-TapeOSGrubConfig {
         $lines += @(
             "",
             "menuentry `"$title (Alta resolucion 4K sin limite de reloj)`" {",
-            "    linux /EFI/BOOT/BOOTX64.EFI options=$OptionsCsv nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 usbcore.autosuspend=-1",
+            "    linux /EFI/BOOT/BOOTX64.EFI options=$OptionsCsv nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 usbcore.autosuspend=-1$blArg",
             "}"
         )
     }
     $lines += @(
         "",
         "menuentry `"$title (Modo seguro / sin aceleracion grafica)`" {",
-        "    linux /EFI/BOOT/BOOTX64.EFI nomodeset options=gpu-vesa-safe,$OptionsCsv loglevel=7 usbcore.autosuspend=-1",
+        "    linux /EFI/BOOT/BOOTX64.EFI nomodeset options=gpu-vesa-safe,$OptionsCsv loglevel=7 usbcore.autosuspend=-1$blArg",
         "}",
         "",
         "menuentry `"$title (Diagnostico detallado)`" {",
@@ -60,7 +67,8 @@ function New-TapeOSRuntimeConfig {
     param(
         [ValidateSet("free", "igpu", "dgpu")]
         [string]$Edition = "dgpu",
-        [string[]]$Profiles = @()
+        [string[]]$Profiles = @(),
+        [string[]]$BlockedModules = @()
     )
 
     $reqAvx = if ($Edition -eq "free") { "0" } else { "1" }
@@ -69,6 +77,11 @@ function New-TapeOSRuntimeConfig {
         "nouveau.modeset=1 nouveau.atomic=1 btusb.enable_autosuspend=0 mt7921_common.disable_clc=1"
     } else {
         "btusb.enable_autosuspend=0 mt7921_common.disable_clc=1"
+    }
+    $cleanBlocked = @($BlockedModules | Where-Object { $_ -and $_.Trim() } | Select-Object -Unique)
+    if ($cleanBlocked.Count -gt 0) {
+        $blTokens = ($cleanBlocked | ForEach-Object { "blacklist=$_" }) -join " "
+        $modOpts = "$modOpts $blTokens"
     }
 
     $lines = @(

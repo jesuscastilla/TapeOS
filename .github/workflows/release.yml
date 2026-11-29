@@ -3,6 +3,7 @@ name: TapeOS Release Continua
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   workflow_dispatch:
 
 permissions:
@@ -12,18 +13,41 @@ jobs:
   windows-installer:
     name: Compilar instalador Windows (EXE + ZIP)
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Compilar EXE y ZIP
+      - name: Resolver version y compilar EXE y ZIP
+        id: meta
         shell: powershell
         run: |
-          $ver = "2.0.0-alpha.3"
-          $cl = Get-Content -LiteralPath .\CHANGELOG.md -Encoding UTF8
-          foreach ($line in $cl) {
-            if ($line -match '^##\s+\[([^\]]+)\]') { $ver = $Matches[1]; break }
+          $ver = ""
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -match '^v?(\d+\.\d+\.\d+.*)$') {
+            $ver = $Matches[1]
           }
+          if (-not $ver) {
+            $bestTuple = $null
+            $cl = Get-Content -LiteralPath .\CHANGELOG.md -Encoding UTF8
+            foreach ($line in $cl) {
+              if ($line -match '^##\s+\[v?([^\]]+)\]') {
+                $cand = $Matches[1].Trim()
+                if ($cand -match '^(\d+)\.(\d+)\.(\d+)(?:-[A-Za-z]+\.?(\d+))?$') {
+                  $maj = [int]$Matches[1]; $min = [int]$Matches[2]; $pat = [int]$Matches[3]
+                  $isStable = if ($Matches[4]) { 0 } else { 1 }
+                  $pre = if ($Matches[4]) { [int]$Matches[4] } else { 0 }
+                  $score = (($maj * 1000000L + $min * 10000L + $pat * 100L) * 10000L) + ($isStable * 5000L) + $pre
+                  if ($null -eq $bestTuple -or $score -gt $bestTuple.Score) {
+                    $bestTuple = @{ Ver = $cand; Score = $score }
+                  }
+                }
+              }
+            }
+            if ($bestTuple) { $ver = $bestTuple.Ver } else { $ver = "2.0.0-alpha.4" }
+          }
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          Write-Host "[TapeOS] Compilando version: $ver"
           .\tools\build-exe.ps1 -Version $ver
 
       - name: Subir artefactos Windows
@@ -42,8 +66,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Validar perfiles y sintaxis POSIX
-        run: sh tools/test_profiles.sh
+      - name: Validar perfiles, overlays RRO y sintaxis POSIX
+        run: |
+          sh tools/test_profiles.sh
+          if python3 -c "import cryptography" >/dev/null 2>&1; then
+            sh tools/build_nobattery_overlays.sh --check
+          fi
 
       - name: Empaquetar (tar.gz)
         run: |
@@ -51,6 +79,7 @@ jobs:
           COMMON_ITEMS="installer/assets/images.json tapeos-config.json \
             tools/detect_hardware.sh tools/fetch_base.py tools/fetch_google_parts.py \
             tools/lp_extract.py tools/make_super.py tools/iso_extract.py tools/make_tapeos_image.sh \
+            tools/build_static_rro.py tools/build_nobattery_overlays.sh tools/nobattery-overlays \
             framework/profiles framework/bases framework/editions framework/runtime \
             README.es.md CHANGELOG.md LICENSE"
           tar -czf dist/TapeOS-Linux-Installer.tar.gz installer/linux $COMMON_ITEMS
@@ -67,6 +96,9 @@ jobs:
     name: Publicar ejecutables y changelog en GitHub Releases
     needs: [windows-installer, package-unix]
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REL_VER: ${{ needs.windows-installer.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -77,13 +109,62 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Publicar / actualizar release continua
+      - name: Extraer notas de la version y limpiar instaladores antiguos en latest-build
+        run: |
+          python3 - "$REL_VER" <<'PY'
+          import pathlib, re, sys
+          ver = sys.argv[1]
+          lines = pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8").splitlines()
+          out, capture = [], False
+          for line in lines:
+              m = re.match(r"^##\s+\[v?([^\]]+)\]", line)
+              if m:
+                  if capture:
+                      break
+                  if m.group(1).strip() == ver:
+                      capture = True
+                      out.append(line)
+                      continue
+              elif capture:
+                  out.append(line)
+          body = "\n".join(out).strip() if out else pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8")
+          pathlib.Path("dist/RELEASE_NOTES.md").write_text(body + "\n", encoding="utf-8")
+          PY
+          # Limpiar ejecutables/zips de versiones previas en latest-build sin tocar TapeOS-Framework-*.zip ni TapeOS-Runtime.zip
+          if gh release view latest-build --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            for old_asset in $(gh release view latest-build --repo "${GITHUB_REPOSITORY}" --json assets -q '.assets[].name' 2>/dev/null || true); do
+              case "$old_asset" in
+                TapeOS-Installer-*.exe|TapeOS-Windows-Installer-*.zip)
+                  gh release delete-asset latest-build "$old_asset" --repo "${GITHUB_REPOSITORY}" --yes || true
+                  ;;
+              esac
+            done
+          fi
+
+      - name: Actualizar canal continuo (latest-build)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-build
-          name: "TapeOS v2 - Construccion continua"
+          name: "TapeOS v2 - Construccion continua (v${{ needs.windows-installer.outputs.version }})"
           body_path: CHANGELOG.md
+          draft: false
           prerelease: true
+          make_latest: false
+          files: |
+            dist/*.exe
+            dist/*.zip
+            dist/*.tar.gz
+            CHANGELOG.md
+
+      - name: Publicar release de version (v${{ needs.windows-installer.outputs.version }})
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.windows-installer.outputs.version }}
+          name: "TapeOS v${{ needs.windows-installer.outputs.version }}"
+          body_path: dist/RELEASE_NOTES.md
+          draft: false
+          prerelease: false
+          make_latest: true
           files: |
             dist/*.exe
             dist/*.zip

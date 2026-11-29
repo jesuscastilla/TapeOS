@@ -237,8 +237,80 @@ tapeos_drm_setup() {
 
 tapeos_drm_setup
 
-# Skip Standard-edition vendor hooks if booting TapeOS Free (AOSP / Android-x86)
+tapeos_detect_no_battery() {
+  case "${HIDE_BATTERY:-auto}" in
+    0) echo 0; return 0 ;;
+    1) echo 1; return 0 ;;
+  esac
+  _dmi_ch_nb=$(cat "${SYSFS:-/sys}/class/dmi/id/chassis_type" 2>/dev/null | tr -d '\r\n ')
+  case "$_dmi_ch_nb" in
+    3|4|5|6|7|13|15|16|24)
+      echo 1
+      return 0
+      ;;
+  esac
+  for _ps in ${SYSFS:-/sys}/class/power_supply/*; do
+    [ -f "$_ps/type" ] || continue
+    [ "$(cat "$_ps/type" 2>/dev/null)" = "Battery" ] || continue
+    [ "$(cat "$_ps/present" 2>/dev/null)" = "0" ] && continue
+    [ "$(cat "$_ps/scope" 2>/dev/null)" = "Device" ] && continue
+    _ps_name=${_ps##*/}
+    _ps_real=$(readlink -f "$_ps" 2>/dev/null || echo "$_ps")
+    case "$_ps_name" in
+      hid-*|ucsi-*|*controller*|*mouse*|*keyboard*|*headset*|*buds*) continue ;;
+    esac
+    case "$_ps_real" in
+      */usb*|*/hid*|*/bluetooth*|*/input*) continue ;;
+    esac
+    echo 0
+    return 0
+  done
+  echo 1
+}
+
+tapeos_stage_nobattery_rro() {
+  _ov_dir=""
+  for _cand_ov in /new/product/overlay /new/system/product/overlay /new/system_ext/overlay; do
+    if [ -d "$_cand_ov" ]; then _ov_dir="$_cand_ov"; break; fi
+  done
+  [ -n "$_ov_dir" ] && [ -s "$T/display/tapeos-nobattery-systemui.apk" ] || return 1
+  mkdir -p /tmp/poverlay && mount --bind "$_ov_dir" /tmp/poverlay && \
+    mount -t tmpfs -o mode=0755 tmpfs "$_ov_dir" && \
+    { for _po in /tmp/poverlay/*; do
+        [ -e "$_po" ] || continue
+        _pn=${_po##*/}
+        { [ -d "$_po" ] && mkdir -p "$_ov_dir/$_pn" || : > "$_ov_dir/$_pn"; } && \
+          mount --bind "$_po" "$_ov_dir/$_pn"
+      done; } && \
+    { _nb_cnt=0
+      for _nb_apk in tapeos-nobattery-settings.apk tapeos-nobattery-systemui.apk tapeos-nobattery-framework.apk; do
+        if [ -s "$T/display/$_nb_apk" ] && cp "$T/display/$_nb_apk" "$_ov_dir/$_nb_apk" && \
+           chmod 0644 "$_ov_dir/$_nb_apk"; then
+          _nb_cnt=$((_nb_cnt + 1))
+        fi
+      done
+      log "hook: desktop PC (no system battery): staged $_nb_cnt no-battery RRO overlays into $_ov_dir"; }
+}
+
+# Skip Standard-edition vendor hooks if booting TapeOS Free (AOSP / Android-x86),
+# but still apply desktop no-battery RRO & icon_blacklist when running on a desktop PC.
 if [ ! -f /new/vendor/build.prop ] || [ ! -d /new/system/etc/init ]; then
+  if [ "$(tapeos_detect_no_battery)" = "1" ]; then
+    tapeos_stage_nobattery_rro || true
+    if [ -d /new/system/etc/init ]; then
+      mkdir -p /tmp/free_sysinit && cp -a /new/system/etc/init/. /tmp/free_sysinit/ && \
+      cat > /tmp/free_sysinit/tapeos-nobattery.rc <<'FREERC'
+on early-init
+    restorecon_recursive /product/overlay
+    restorecon_recursive /system/product/overlay
+    setprop ro.tapeos.no_battery 1
+
+on property:sys.boot_completed=1
+    exec u:r:shell:s0 root root -- /system/bin/sh -c "settings put secure icon_blacklist battery; settings put --user 0 secure icon_blacklist battery; settings put system status_bar_show_battery_percent 0"
+FREERC
+      mount -t tmpfs -o mode=0755 tmpfs /new/system/etc/init && cp -a /tmp/free_sysinit/. /new/system/etc/init/ || true
+    fi
+  fi
   log "hook: TapeOS Free rootfs detected; skipping desktop vendor HAL overrides"
   return 0 2>/dev/null || exit 0
 fi
@@ -359,44 +431,16 @@ if mount --bind /tapeos /new/postinstall; then
     fi
   fi
 
-  # Desktop PC No-Battery RRO overlays (ignores wireless HID peripherals with scope=Device)
-  TAPEOS_NO_BATTERY=0
-  case "${HIDE_BATTERY:-auto}" in
-    0) TAPEOS_NO_BATTERY=0 ;;
-    1) TAPEOS_NO_BATTERY=1 ;;
-    *)
-      _has_sys_bat=0
-      for _ps in ${SYSFS:-/sys}/class/power_supply/*; do
-        [ -f "$_ps/type" ] || continue
-        [ "$(cat "$_ps/type" 2>/dev/null)" = "Battery" ] || continue
-        [ "$(cat "$_ps/scope" 2>/dev/null)" = "Device" ] && continue
-        _has_sys_bat=1
-        break
-      done
-      [ "$_has_sys_bat" = 0 ] && TAPEOS_NO_BATTERY=1
-      ;;
-  esac
+  # Desktop PC No-Battery RRO overlays (desktop DMI chassis + ignores peripheral/unpopulated batteries)
+  TAPEOS_NO_BATTERY=$(tapeos_detect_no_battery)
   TAPEOS_NOBATTERY_PROP=""
+  TAPEOS_NOBATTERY_RESTORECON=""
+  TAPEOS_NOBATTERY_BOOT_CMD=""
   if [ "$TAPEOS_NO_BATTERY" = 1 ]; then
     TAPEOS_NOBATTERY_PROP="    setprop ro.tapeos.no_battery 1"
-    if [ -d /new/product/overlay ] && [ -s "$T/display/tapeos-nobattery-settings.apk" ]; then
-      mkdir -p /tmp/poverlay && mount --bind /new/product/overlay /tmp/poverlay && \
-        mount -t tmpfs -o mode=0755 tmpfs /new/product/overlay && \
-        { for _po in /tmp/poverlay/*; do
-            [ -e "$_po" ] || continue
-            _pn=${_po##*/}
-            { [ -d "$_po" ] && mkdir -p "/new/product/overlay/$_pn" || : > "/new/product/overlay/$_pn"; } && \
-              mount --bind "$_po" "/new/product/overlay/$_pn"
-          done; } && \
-        { _nb_cnt=0
-          for _nb_apk in tapeos-nobattery-settings.apk tapeos-nobattery-systemui.apk tapeos-nobattery-framework.apk; do
-            if [ -s "$T/display/$_nb_apk" ] && cp "$T/display/$_nb_apk" "/new/product/overlay/$_nb_apk" && \
-               chmod 0644 "/new/product/overlay/$_nb_apk"; then
-              _nb_cnt=$((_nb_cnt + 1))
-            fi
-          done
-          log "hook: desktop PC (no system battery): staged $_nb_cnt no-battery RRO overlays"; } || true
-    fi
+    TAPEOS_NOBATTERY_RESTORECON="    restorecon_recursive /product/overlay"
+    TAPEOS_NOBATTERY_BOOT_CMD="settings put --user 0 secure icon_blacklist battery; settings put --user 10 secure icon_blacklist battery; settings put secure icon_blacklist battery; settings put --user 0 system status_bar_show_battery_percent 0; settings put --user 10 system status_bar_show_battery_percent 0; "
+    tapeos_stage_nobattery_rro || true
     if [ -f /new/system_ext/etc/init/lowbatteryalert.rc ]; then
       : > /tmp/empty_lowbat.rc && mount --bind /tmp/empty_lowbat.rc /new/system_ext/etc/init/lowbatteryalert.rc 2>/dev/null || true
     fi
@@ -413,7 +457,7 @@ service tapeos_sync /system/bin/sh -c "while true; do sleep 5; sync; done"
     group root
     seclabel u:r:shell:s0
 
-service tapeos_skip_setup /system/bin/sh -c "sleep 1; settings put --user 0 secure user_setup_complete 1; settings put --user 10 secure user_setup_complete 1; settings put secure user_setup_complete 1; settings put global device_provisioned 1; settings put global setup_wizard_has_run 1; settings put global force_resizable_activities 1; settings put global enable_freeform_support 1; settings put global ota_disable_automatic_update 1; settings put global auto_system_update 0; setprop ro.setupwizard.mode DISABLED; am start --user 10 -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null; am start -n com.google.android.apps.nexuslauncher/.NexusLauncherActivity -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null"
+service tapeos_skip_setup /system/bin/sh -c "sleep 1; ${TAPEOS_NOBATTERY_BOOT_CMD}settings put --user 0 secure user_setup_complete 1; settings put --user 10 secure user_setup_complete 1; settings put secure user_setup_complete 1; settings put global device_provisioned 1; settings put global setup_wizard_has_run 1; settings put global force_resizable_activities 1; settings put global enable_freeform_support 1; settings put global ota_disable_automatic_update 1; settings put global auto_system_update 0; setprop ro.setupwizard.mode DISABLED; am start --user 10 -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null; am start -n com.google.android.apps.nexuslauncher/.NexusLauncherActivity -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null"
     user root
     group root
     seclabel u:r:shell:s0
@@ -459,6 +503,7 @@ on early-init
     restorecon_recursive /dev/input
     restorecon_recursive /dev/dri
     restorecon_recursive /dev/snd
+$TAPEOS_NOBATTERY_RESTORECON
     setprop ro.boot.hypervisor.vm.supported 1
     setprop sys.use_memfd true
     setprop sys.tapeos_dri_fixed 1

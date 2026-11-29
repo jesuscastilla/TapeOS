@@ -5,12 +5,13 @@
 TAPEOS_FWPATH=/sys/module/firmware_class/parameters/path
 
 tapeos_load_opmodes() {
+  _cmd_bl=$(cat /proc/cmdline 2>/dev/null)
   for _m in $(dmesg 2>/dev/null | sed -n 's/.*op_mode \(iwl[a-z]*\).*/\1/p' | sort -u); do
-    case " ${TAPEOS_PROFILE_BLACKLIST:-} ${MODOPTS:-} " in
-      *" $_m "*|*" blacklist=$_m "*|*" blacklist=iwlwifi "*) continue ;;
+    case " ${TAPEOS_PROFILE_BLACKLIST:-} ${MODOPTS:-} $_cmd_bl " in
+      *" $_m "*|*" blacklist=$_m "*|*" blacklist=iwlwifi "*|*modprobe.blacklist=*iwlwifi*|*modprobe.blacklist=*$_m*) continue ;;
     esac
     grep -q "^$_m " /proc/modules 2>/dev/null && continue
-    modprobe -q "$_m" 2>/dev/null && log "hwdetect: loaded $_m (op_mode announced by iwlwifi)"
+    modprobe -b -q "$_m" 2>/dev/null && log "hwdetect: loaded $_m (op_mode announced by iwlwifi)"
   done
 }
 
@@ -23,12 +24,22 @@ tapeos_load_ipu6_isys() {
 tapeos_modopts() {
   mkdir -p /etc/modprobe.d 2>/dev/null || true
   : > /etc/modprobe.d/tapeos-user.conf
-  if [ -n "${MODOPTS:-}" ]; then
-    echo "$MODOPTS" | tr ' ' '\n' | awk '
+  _all_opts="${MODOPTS:-} $(cat /proc/cmdline 2>/dev/null)"
+  if [ -n "$_all_opts" ]; then
+    echo "$_all_opts" | tr ' ' '\n' | awk '
+      /^modprobe\.blacklist=/ {
+        n = split(substr($0, 20), bl, ",")
+        for (k = 1; k <= n; k++) if (bl[k] != "") b[bl[k]] = 1
+        next
+      }
+      /^options=/ || /^tapeos\./ || /^mode=/ || /^loglevel=/ || /^console=/ || /^root=/ { next }
       index($0,".")>1 && index($0,"=")>index($0,".") {
         i=index($0,"."); m=substr($0,1,i-1); o[m]=o[m] " " substr($0,i+1)
       }
-      /^blacklist=/ { split($0, a, "="); b[a[2]]=1 }
+      /^blacklist=/ {
+        n = split(substr($0, 11), bl, ",")
+        for (k = 1; k <= n; k++) if (bl[k] != "") b[bl[k]] = 1
+      }
       END {
         for(m in o) print "options " m o[m]
         for(m in b) print "blacklist " m
@@ -54,7 +65,7 @@ tapeos_settle_devices() {
 
 tapeos_coldplug_pass() {
   find /sys/devices -name modalias 2>/dev/null | xargs cat 2>/dev/null | sort -u \
-    | xargs modprobe -a -q 2>/dev/null || true
+    | xargs modprobe -a -b -q 2>/dev/null || true
   tapeos_load_ipu6_isys
 }
 

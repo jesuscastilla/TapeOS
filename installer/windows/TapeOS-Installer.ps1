@@ -16,7 +16,7 @@ if ((-not (Test-Path -LiteralPath $Assets)) -and $Global:TapeOSEmbeddedAssetsDir
 }
 $RepoRoot = try { [System.IO.Path]::GetFullPath((Join-Path $Here "..\..")) } catch { $Here }
 $ModuleDir = Join-Path $Here "modules"
-$Script:Version = "2.0.0-alpha.3"
+$Script:Version = "2.0.0-alpha.4"
 
 $moduleProbes = @(
     @{ Name = "HardwareDetector"; Probe = "Get-TapeOSHardwareReport" },
@@ -423,6 +423,14 @@ function Invoke-TapeOSDetection {
     ) -join "`r`n"
     foreach ($g in $h.GPU) { $DetectText.Text += "`r`n  - $($g.Name)  [$($g.VendorId):$($g.DeviceId)]" }
     $DetectText.Text += "`r`n`r`nRed WiFi: $($h.Network.WiFi.Count) adaptador(es)   Bluetooth: $($h.Network.Bluetooth.Count) dispositivo(s)"
+    if ($h.Network.PrimaryWiFi) {
+        $DetectText.Text += "`r`n  - Activa (mas moderna): $($h.Network.PrimaryWiFi.Name) [$($h.Network.PrimaryWiFi.Generation)]"
+    }
+    foreach ($bw in @($h.Network.BlockedWiFi)) {
+        if ($bw) {
+            $DetectText.Text += "`r`n  - Bloqueada (evitar conflicto): $($bw.Name) [$($bw.Generation)]"
+        }
+    }
     $DetectText.Text += "`r`n`r`nPerfiles de hardware detectados ($($h.Profiles.Count)):"
     foreach ($pr in $h.Profiles) { $DetectText.Text += "`r`n  - $pr" }
     $DetectText.Text += "`r`n`r`nEdicion recomendada: $($h.Recommendations.Edition) (recovery: $($h.Recommendations.RecoveryCodename))"
@@ -477,15 +485,15 @@ function Invoke-TapeOSPipeline {
         Write-TapeOSLog "Framework: $($Script:Edition) | Servidor: $($Script:Provider) | Variante: $($Script:TargetId)"
 
         $physId = if ($Script:DownloadOnly) { "" } else { [string]$Script:TargetDrive.DeviceID }
-        $lastLoggedMsg = ""
+        $Script:LastLoggedMsg = ""
         $res = Invoke-TapeOSFullSetup -Edition $Script:Edition -Provider $Script:Provider -Target $Script:TargetId `
             -Hardware $Script:Hw -PhysicalDriveId $physId -BuildImageOnly:$Script:DownloadOnly `
             -CustomImagePath $Script:CustomImagePath -CustomBaseArchivePath $Script:CustomBaseArchivePath `
             -RepoRoot $RepoRoot -StageProgress {
                 param($pct, $msg)
-                Set-TapeOSProgress $pct $msg
-                if ($msg -and $msg -ne $lastLoggedMsg -and ($pct -le 5 -or $pct -eq 45 -or $pct -eq 68 -or $pct -ge 97)) {
-                    $script:lastLoggedMsg = $msg
+                Set-TapeOSProgress ([int]$pct) ([string]$msg)
+                if ($msg -and $msg -ne $Script:LastLoggedMsg -and ($pct -le 5 -or $pct -eq 45 -or $pct -eq 68 -or $pct -ge 97)) {
+                    $Script:LastLoggedMsg = $msg
                     Write-TapeOSLog $msg
                 }
             }

@@ -12,7 +12,7 @@
 [![Free: Bliss OS FOSS (AOSP 13/14)](https://img.shields.io/badge/Free-Bliss%20OS%20FOSS%20(AOSP%2013%2F14)-brightgreen.svg)]()
 [![iGPU: Multi-Recovery](https://img.shields.io/badge/iGPU-Intel%20%2F%20AMD%20Integrada-informational.svg)]()
 [![dGPU: Dedicada](https://img.shields.io/badge/dGPU-NVIDIA%20NVK%20%2F%20AMD%20RADV%20%2F%20Arc-blueviolet.svg)]()
-[![Estado: v2.0.0-alpha.3](https://img.shields.io/badge/Estado-v2.0.0--alpha.3-orange.svg)]()
+[![Estado: v2.0.0-alpha.4](https://img.shields.io/badge/Estado-v2.0.0--alpha.4-orange.svg)]()
 
 [Êttao](#êttao-der-proyêtto) •
 [Biçión Henerâh](#biçión-henerâh) •
@@ -33,7 +33,7 @@
 
 ## Êttao der proyêtto
 
-> **TapeOS v2.0.0-alpha.3 (28-11-2026).** Er Framework de arranque con **Linux 6.18.21**, lô **67 perfilê modularê de hardware** (`framework/profiles/`) y lô trêh paquetê compiláô (**Free**, **Gráficô Integráô** y **Gráficô Dedicáô** con Vulkan natibo NVK/RADV) ya êttán côttruíô e integráô en el repoçitorio. El îttaladôh de Windows v2 (GUI/CLI/EXE) ya êttá conêttao ar catálogo de hardware y a lâ trêh ediçionê; çe publica en cá commit en GitHub Releaçê.
+> **TapeOS v2.0.0-alpha.4 (28-11-2026).** Er Framework de arranque con **Linux 6.18.21**, lô **67 perfilê modularê de hardware** (`framework/profiles/`) y lô trêh paquetê compiláô (**Free**, **Gráficô Integráô** y **Gráficô Dedicáô** con Vulkan natibo NVK/RADV) ya êttán côttruíô e integráô en el repoçitorio. El îttaladôh de Windows v2 (GUI/CLI/EXE) ya êttá conêttao ar catálogo de hardware y a lâ trêh ediçionê; çe publica en cá commit en GitHub Releaçê.
 
 ---
 
@@ -79,9 +79,9 @@ La bariante **`dgpu`** incorpora un trabaho profundo de inheniería en kernel, *
 - **Intel Arc Dedicá (`xe` / `i915`)**:
   - Çoporte pa tarhetâ dedicâh Alchemist (çerie A) y Battlemage (çerie B), incluyendo módulô `mei_gsc`, `mei_pxp`, `mei_hdcp` y telemetría Intel PMT.
 - **Êpperiençia reâh de PC de çobremeça**:
-  - **Çin interfâh de batería en torrê y mini-PCs**: `hook.sh` detêtta çi el equipo careçe de batería de çîttema (înnorando bateríâ de ratonê o mandô inalámbricô `scope=Device`) e inyêtta trêh overlays êttáticô RRO firmáô (`tapeos-nobattery-*.apk`) que ocurtan er menú Batería en Ahûttê, el icono de la barra de êttao y lô abiçô de batería baha.
+  - **Çin interfâh de batería en torrê y mini-PCs**: `hook.sh` detêtta çi el equipo tiene xaçî DMI de çobremeça o careçe de batería de çîttema (înnorando bateríâ no preçentê `present=0` y periféricô USB/HID/Bluetooth) e inyêtta trêh overlays êttáticô RRO firmáô (`tapeos-nobattery-*.apk`, incluyendo `status_bar_composable_battery_icon_height=0dp` çobre `UnifiedBattery`) que ocurtan el icono en `DesktopStatusBar` y Quick Settings, er menú Batería en Ahûttê y lô abiçô de batería baha.
   - **Audio de çobremeça dêbbloqueao**: er demonio lihero `tapeos_lid_open` êppone un interrûttôh birtuâh de tapa abierta (`SW_LID=0`) en placâ baçe de êccritorio pa impedîh que er hêttôh de êccritorio çilençie lâ çalidâ analóhicâ, USB o Bluetooth, mientrâ `audio/gen_config.sh` çelêççiona automáticamente er códê de la placa baçe frente a lô nodô HDMI de la gráfica dedicá.
-  - **Wi-Fi 7, LAN 2.5G/10G y periféricô gaming**: çoporte completo pa Qualcomm FastConnect 7800 (`ath12k` + Bluetooth USB `0489:e10a`), Intel BE200 (`iwlmld`), Realtek `rtw89` / `r8169` 2.5G-5G, mandô con bibraçión Force-Feedback y çençorê térmicô `hwmon` de placâ baçe y refriheraçionê líquidâ.
+  - **Wi-Fi 7 con arbitrahe intelihente murti-tarheta, LAN 2.5G/10G y periféricô gaming**: çoporte completo pa Qualcomm FastConnect 7800 (`ath12k` + Bluetooth USB `0489:e10a`), Intel BE200 (`iwlmld`), Realtek `rtw89` / `r8169` 2.5G-5G, mandô con bibraçión Force-Feedback y çençorê térmicô `hwmon` de placâ baçe y refriheraçionê líquidâ; çi el equipo preçenta dôh tarhetâ Wi-Fi (p. eh. CNVi integrá + módulo Wi-Fi 7 M.2/PCIe), TapeOS âttiba automáticamente la mâh modênna y bloquea la çecundaria pa ebitâh conflîttô en `wlan0`.
 
 ---
 

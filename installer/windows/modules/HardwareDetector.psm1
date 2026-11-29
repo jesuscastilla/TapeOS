@@ -28,6 +28,133 @@ public static class TapeOSCpuNative {
     }
 }
 
+function Get-TapeOSWiFiAdapterInfo {
+    param(
+        [string]$FriendlyName,
+        [string]$InstanceId,
+        [string]$Status = "OK"
+    )
+    $nm = [string]$FriendlyName
+    $id = [string]$InstanceId
+    $vid = ""
+    $did = ""
+    if ($id -match 'VEN_([0-9A-Fa-f]{4})') { $vid = $Matches[1].ToUpper() }
+    elseif ($id -match 'VID_([0-9A-Fa-f]{4})') { $vid = $Matches[1].ToUpper() }
+    if ($id -match 'DEV_([0-9A-Fa-f]{4})') { $did = $Matches[1].ToUpper() }
+    elseif ($id -match 'PID_([0-9A-Fa-f]{4})') { $did = $Matches[1].ToUpper() }
+
+    $prof = ""
+    $btProf = ""
+    $drvFamily = "generic"
+    $drvMods = @()
+    $gen = "Wi-Fi"
+    $score = 40
+
+    if ($id -match 'VEN_17CB&DEV_1107' -or $id -match 'VID_0489&PID_E10A' -or $nm -match 'FastConnect 7800|WCN785|QCNCM865') {
+        $prof = 'wifi-qualcomm-ath12k'; $btProf = 'bt-qualcomm'
+        $drvFamily = 'ath12k'; $drvMods = @('ath12k')
+        $gen = 'Wi-Fi 7'; $score = 75
+    } elseif ($vid -eq '8086' -and ($did -match '^(272B|A840|7740|7F70|E340|E440)' -or $nm -match 'BE20|Wi-Fi 7')) {
+        $prof = 'wifi-intel-ax-be'; $btProf = 'bt-intel'
+        $drvFamily = 'iwlwifi'; $drvMods = @('iwlwifi', 'iwlmvm', 'iwlmld', 'iwldvm', 'btintel_pcie')
+        $gen = 'Wi-Fi 7'; $score = 74
+    } elseif (($vid -eq '14C3' -and $did -match '^(7925|0717)') -or $nm -match 'MT7925|RZ717|Filogic 380') {
+        $prof = 'wifi-mediatek-mt792x'; $btProf = 'bt-mediatek'
+        $drvFamily = 'mt792x'; $drvMods = @('mt7925e', 'mt7925u', 'mt7925_common', 'mt7921e', 'mt7921u', 'mt7921s', 'mt7921_common', 'mt792x_lib', 'mt792x_usb')
+        $gen = 'Wi-Fi 7'; $score = 73
+    } elseif (($vid -eq '10EC' -and $did -match '^8922') -or $nm -match '8922') {
+        $prof = 'wifi-realtek-rtw89'; $btProf = 'bt-realtek'
+        $drvFamily = 'rtw89'; $drvMods = @('rtw89_8922ae', 'rtw89_8922a', 'rtw89_pci', 'rtw89_usb', 'rtw89_core')
+        $gen = 'Wi-Fi 7'; $score = 72
+    } elseif ($vid -eq '17CB' -and ($did -eq '1103' -or $nm -match 'WCN685|FastConnect 6900|FastConnect 6700')) {
+        $prof = 'wifi-qualcomm-ath11k'; $btProf = 'bt-qualcomm'
+        $drvFamily = 'ath11k'; $drvMods = @('ath11k_pci', 'ath11k')
+        $gen = 'Wi-Fi 6E'; $score = 66
+    } elseif ($vid -eq '8086' -and ($did -match '^(2725|51F0|51F1|54F0|7A70|7AF0)' -or $nm -match 'AX210|AX211|AX411|Wi-Fi 6E')) {
+        $prof = 'wifi-intel-ax-be'; $btProf = 'bt-intel'
+        $drvFamily = 'iwlwifi'; $drvMods = @('iwlwifi', 'iwlmvm', 'iwlmld', 'iwldvm', 'btintel_pcie')
+        $gen = 'Wi-Fi 6E'; $score = 65
+    } elseif (($vid -eq '14C3' -and $did -match '^(7922|0616)') -or $nm -match 'MT7922|RZ616') {
+        $prof = 'wifi-mediatek-mt792x'; $btProf = 'bt-mediatek'
+        $drvFamily = 'mt792x'; $drvMods = @('mt7921e', 'mt7921u', 'mt7921s', 'mt7921_common', 'mt7925e', 'mt7925u', 'mt7925_common', 'mt792x_lib', 'mt792x_usb')
+        $gen = 'Wi-Fi 6E'; $score = 64
+    } elseif (($vid -eq '10EC' -and $did -match '^C852') -or $nm -match '8852CE') {
+        $prof = 'wifi-realtek-rtw89'; $btProf = 'bt-realtek'
+        $drvFamily = 'rtw89'; $drvMods = @('rtw89_8852ce', 'rtw89_8852c', 'rtw89_pci', 'rtw89_usb', 'rtw89_core')
+        $gen = 'Wi-Fi 6E'; $score = 63
+    } elseif ($vid -eq '17CB' -or $nm -match 'QCA639|FastConnect 6') {
+        $prof = 'wifi-qualcomm-ath11k'; $btProf = 'bt-qualcomm'
+        $drvFamily = 'ath11k'; $drvMods = @('ath11k_pci', 'ath11k')
+        $gen = 'Wi-Fi 6'; $score = 62
+    } elseif ($vid -eq '8086' -and ($did -match '^(2723|02F0|06F0|34F0|3DF0|43F0|4DF0|A0F0)' -or $nm -match 'AX20|AX10|Wi-Fi 6')) {
+        $prof = 'wifi-intel-ax-be'; $btProf = 'bt-intel'
+        $drvFamily = 'iwlwifi'; $drvMods = @('iwlwifi', 'iwlmvm', 'iwlmld', 'iwldvm', 'btintel_pcie')
+        $gen = 'Wi-Fi 6'; $score = 60
+    } elseif ($vid -eq '14C3' -or $nm -match 'MT79|RZ6') {
+        $prof = 'wifi-mediatek-mt792x'; $btProf = 'bt-mediatek'
+        $drvFamily = 'mt792x'; $drvMods = @('mt7921e', 'mt7921u', 'mt7921s', 'mt7921_common', 'mt792x_lib', 'mt792x_usb')
+        $gen = 'Wi-Fi 6'; $score = 59
+    } elseif ($vid -eq '10EC' -and ($did -match '^(885|B85)' -or $nm -match '8851|8852')) {
+        $prof = 'wifi-realtek-rtw89'; $btProf = 'bt-realtek'
+        $drvFamily = 'rtw89'; $drvMods = @('rtw89_pci', 'rtw89_usb', 'rtw89_core')
+        $gen = 'Wi-Fi 6'; $score = 58
+    } elseif ($vid -eq '168C' -and ($did -match '^(003E|004|005)' -or $nm -match 'QCA9377|QCA6174|QCA988')) {
+        $prof = 'wifi-qualcomm-ath10k'; $btProf = 'bt-qualcomm'
+        $drvFamily = 'ath10k'; $drvMods = @('ath10k_pci', 'ath10k_usb', 'ath10k_sdio', 'ath10k_core')
+        $gen = 'Wi-Fi 5'; $score = 52
+    } elseif ($vid -eq '8086' -and $nm -match 'AC |Dual Band|726|826|926|956|316') {
+        $prof = 'wifi-intel-ac-n'; $btProf = 'bt-intel'
+        $drvFamily = 'iwlwifi'; $drvMods = @('iwlwifi', 'iwlmvm', 'iwldvm')
+        $gen = 'Wi-Fi 5'; $score = 50
+    } elseif ($vid -eq '10EC' -and $nm -match '8821C|8822|8723D|8812A|8814A') {
+        $prof = 'wifi-realtek-rtw88'; $btProf = 'bt-realtek'
+        $drvFamily = 'rtw88'; $drvMods = @('rtw88_pci', 'rtw88_usb', 'rtw88_sdio', 'rtw88_core')
+        $gen = 'Wi-Fi 5'; $score = 48
+    } elseif ($vid -eq '14E4') {
+        $prof = 'wifi-broadcom'; $btProf = 'bt-broadcom-apple'
+        $drvFamily = 'brcm'; $drvMods = @('brcmfmac', 'brcmsmac', 'b43', 'b43legacy')
+        $gen = 'Wi-Fi 5'; $score = 46
+    } elseif ($vid -match '^(11AB|1B4B)$') {
+        $prof = 'wifi-marvell-other'; $btProf = ''
+        $drvFamily = 'mwifiex'; $drvMods = @('mwifiex_pcie', 'mwifiex_usb', 'mwifiex_sdio', 'mwifiex', 'mwl8k')
+        $gen = 'Wi-Fi 5'; $score = 45
+    } elseif ($vid -eq '168C') {
+        $prof = 'wifi-atheros-legacy'; $btProf = 'bt-qualcomm'
+        $drvFamily = 'ath9k'; $drvMods = @('ath9k', 'ath9k_htc', 'ath5k', 'carl9170', 'ath6kl_usb', 'ath6kl_sdio')
+        $gen = 'Wi-Fi 4'; $score = 35
+    } elseif ($vid -eq '8086') {
+        $prof = 'wifi-intel-legacy'; $btProf = 'bt-intel'
+        $drvFamily = 'iwllegacy'; $drvMods = @('iwl4965', 'iwl3945', 'iwllegacy', 'iwldvm', 'iwlwifi')
+        $gen = 'Wi-Fi 4'; $score = 32
+    } elseif ($vid -eq '1814') {
+        $prof = 'wifi-mediatek-ralink-legacy'; $btProf = ''
+        $drvFamily = 'rt2x00'; $drvMods = @('rt2800pci', 'rt2800usb', 'rt2x00pci', 'rt2x00usb', 'mt7601u', 'mt76x2e', 'mt76x2u')
+        $gen = 'Wi-Fi 4'; $score = 30
+    } elseif ($vid -eq '10EC') {
+        $prof = 'wifi-realtek-legacy'; $btProf = 'bt-realtek'
+        $drvFamily = 'rtlwifi'; $drvMods = @('rtl8192ce', 'rtl8192ee', 'rtl8723be', 'rtl8188ee', 'rtl8xxxu', 'rtlwifi')
+        $gen = 'Wi-Fi 4'; $score = 28
+    }
+
+    if ($Status -and $Status -ne 'OK') {
+        $score -= 20
+    }
+
+    return [PSCustomObject]@{
+        Name          = $nm
+        InstanceId    = $id
+        Status        = $Status
+        VendorId      = $vid
+        DeviceId      = $did
+        Profile       = $prof
+        BtProfile     = $btProf
+        DriverFamily  = $drvFamily
+        DriverModules = $drvMods
+        Generation    = $gen
+        Score         = $score
+    }
+}
+
 function Get-TapeOSHardwareReport {
     [CmdletBinding()]
     param()
@@ -178,45 +305,49 @@ function Get-TapeOSHardwareReport {
     if ((-not $isUefi) -or $storText -match 'IDE|PATA|atapi') { $profiles.Add('storage-legacy-ide-pata') }
     $profiles.Add('storage-filesystems')
 
-    # 6. Red (WiFi, Ethernet y Bluetooth)
-    $wifiList = @()
-    $btList   = @()
-    $netDevs  = @(Get-PnpDevice -Class Net -PresentOnly -ErrorAction SilentlyContinue)
+    # 6. Red (WiFi con seleccion automatica de la mas moderna y bloqueo de secundarias, Ethernet y Bluetooth)
+    $wifiList       = @()
+    $blockedWifi    = @()
+    $primaryWifi    = $null
+    $blockedModules = New-Object System.Collections.Generic.List[string]
+    $btList         = @()
+    $netDevs        = @(Get-PnpDevice -Class Net -PresentOnly -ErrorAction SilentlyContinue)
     foreach ($nd in $netDevs) {
         $nm = [string]$nd.FriendlyName
         $id = [string]$nd.InstanceId
-        if ($nm -match 'Wi-Fi|Wireless|802\.11|WLAN|Centrino|FastConnect|RZ6|MT79|Killer\(R\) Wi-Fi') {
-            $wifiList += [PSCustomObject]@{ Name = $nm; InstanceId = $id }
-            if ($id -match 'VEN_17CB&DEV_1107' -or $id -match 'VEN_0489&DEV_E10A' -or $nm -match 'FastConnect 7800|WCN785|QCNCM865|Wi-Fi 7') {
-                $profiles.Add('wifi-qualcomm-ath12k'); $profiles.Add('bt-qualcomm')
-            } elseif ($id -match 'VEN_17CB' -or $nm -match 'WCN685|QCA639|FastConnect 6') {
-                $profiles.Add('wifi-qualcomm-ath11k'); $profiles.Add('bt-qualcomm')
-            } elseif ($id -match 'VEN_168C') {
-                if ($nm -match 'QCA9377|QCA6174') { $profiles.Add('wifi-qualcomm-ath10k') } else { $profiles.Add('wifi-atheros-legacy') }
-                $profiles.Add('bt-qualcomm')
-            } elseif ($id -match 'VEN_8086') {
-                if ($nm -match 'BE20|AX2|AX1|Wi-Fi 6|Wi-Fi 7') { $profiles.Add('wifi-intel-ax-be') }
-                elseif ($nm -match 'AC |Dual Band|726|826|926|956|316') { $profiles.Add('wifi-intel-ac-n') }
-                else { $profiles.Add('wifi-intel-legacy') }
-                $profiles.Add('bt-intel')
-            } elseif ($id -match 'VEN_14C3' -or $nm -match 'MT79|RZ6') {
-                $profiles.Add('wifi-mediatek-mt792x'); $profiles.Add('bt-mediatek')
-            } elseif ($id -match 'VEN_10EC') {
-                if ($nm -match '885|892') { $profiles.Add('wifi-realtek-rtw89') }
-                elseif ($nm -match '8821C|8822|8723D') { $profiles.Add('wifi-realtek-rtw88') }
-                else { $profiles.Add('wifi-realtek-legacy') }
-                $profiles.Add('bt-realtek')
-            } elseif ($id -match 'VEN_14E4') {
-                $profiles.Add('wifi-broadcom'); $profiles.Add('bt-broadcom-apple')
-            }
+        $st = [string]$nd.Status
+        if ($nm -match 'Wi-Fi|Wireless|802\.11|WLAN|Centrino|FastConnect|RZ6|RZ7|MT79|Filogic|Killer\(R\) Wi-Fi') {
+            $wifiList += (Get-TapeOSWiFiAdapterInfo -FriendlyName $nm -InstanceId $id -Status $st)
         } elseif ($id -match 'VEN_10EC') {
             $profiles.Add('net-realtek')
         } elseif ($id -match 'VEN_8086') {
             $profiles.Add('net-intel')
+        } elseif ($id -match 'VEN_(1969|168C|11AB|14E4|1D6A|15B3)') {
+            $profiles.Add('net-qualcomm-marvell-broadcom')
         }
     }
 
-    $btPnp = @(Get-PnpDevice -Class Bluetooth -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.FriendlyName -notmatch 'Enumerator|Service|Protocol|RFCOMM|Transport' })
+    if ($wifiList.Count -gt 0) {
+        $sortedWifi  = @($wifiList | Sort-Object -Property Score -Descending)
+        $primaryWifi = $sortedWifi[0]
+        if ($primaryWifi.Profile)   { $profiles.Add($primaryWifi.Profile) }
+        if ($primaryWifi.BtProfile) { $profiles.Add($primaryWifi.BtProfile) }
+
+        if ($sortedWifi.Count -gt 1) {
+            $blockedWifi = @($sortedWifi | Select-Object -Skip 1)
+            foreach ($bw in $blockedWifi) {
+                if ($bw.DriverFamily -ne $primaryWifi.DriverFamily) {
+                    foreach ($bm in @($bw.DriverModules)) {
+                        if ($bm -and -not $blockedModules.Contains($bm)) {
+                            $blockedModules.Add($bm)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    $btPnp = @(Get-PnpDevice -Class Bluetooth -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.FriendlyName -notmatch 'Enumerator|Enumerador|Service|Servicio|Protocol|RFCOMM|Transport|Perfil|Profile' })
     foreach ($bd in $btPnp) {
         $btList += [PSCustomObject]@{ Name = [string]$bd.FriendlyName; InstanceId = [string]$bd.InstanceId }
     }
@@ -295,12 +426,18 @@ function Get-TapeOSHardwareReport {
         Security = [PSCustomObject]@{
             BitLockerActive = $bitLockerActive
         }
-        GPU         = $gpus
-        Network     = [PSCustomObject]@{ WiFi = $wifiList; Bluetooth = $btList }
-        Audio       = $audioList
-        Touchscreen = $touchList
-        Profiles    = $uniqueProfiles
-        OptionsCsv  = ($uniqueProfiles -join ",")
+        GPU            = $gpus
+        Network        = [PSCustomObject]@{
+            WiFi        = $wifiList
+            PrimaryWiFi = $primaryWifi
+            BlockedWiFi = $blockedWifi
+            Bluetooth   = $btList
+        }
+        Audio          = $audioList
+        Touchscreen    = $touchList
+        Profiles       = $uniqueProfiles
+        OptionsCsv     = ($uniqueProfiles -join ",")
+        BlockedModules = @($blockedModules)
         Recommendations = [PSCustomObject]@{
             Edition          = $recEdition
             RecoveryCodename = $recRecovery

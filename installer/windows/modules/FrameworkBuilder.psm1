@@ -1014,7 +1014,7 @@ function Copy-TapeOSFileWithProgress {
     param(
         [Parameter(Mandatory = $true)][string]$SourceFile,
         [Parameter(Mandatory = $true)][string]$DestFile,
-        [scriptblock]$ProgressCallback = $null
+        [scriptblock]$OnFileProgress = $null
     )
     $parent = Split-Path -Parent $DestFile
     if ($parent -and -not (Test-Path -LiteralPath $parent)) {
@@ -1029,12 +1029,12 @@ function Copy-TapeOSFileWithProgress {
         $lastPct = -1
         while (($r = $inFs.Read($buf, 0, $buf.Length)) -gt 0) {
             $outFs.Write($buf, 0, $r)
-            $done += $r
-            if ($ProgressCallback -and $total -gt 0) {
+            $done += [int64]$r
+            if ($OnFileProgress -and $total -gt 0) {
                 $pct = [int](($done * 100L) / $total)
                 if ($pct -ne $lastPct) {
                     $lastPct = $pct
-                    & $ProgressCallback $pct $done $total
+                    & $OnFileProgress $pct ([int64]$done) ([int64]$total)
                 }
             }
         }
@@ -1055,7 +1055,8 @@ function Install-TapeOSFrameworkAndPayloadToVolumes {
         [Parameter(Mandatory = $true)][string]$PayloadDir,
         [string]$OptionsCsv = "",
         [string[]]$Profiles = @(),
-        [scriptblock]$ProgressCallback = $null
+        [string[]]$BlockedModules = @(),
+        [scriptblock]$VolumeProgress = $null
     )
 
     $efiRoot = $EfiLetter.TrimEnd('\') + "\"
@@ -1064,12 +1065,12 @@ function Install-TapeOSFrameworkAndPayloadToVolumes {
     $rtDir   = $FrameworkTree.RuntimeDir
     $prDir   = $FrameworkTree.ProfilesDir
 
-    $grubCfg = New-TapeOSGrubConfig -Edition $Edition -OptionsCsv $OptionsCsv
-    $runCfg  = New-TapeOSRuntimeConfig -Edition $Edition -Profiles $Profiles
+    $grubCfg = New-TapeOSGrubConfig -Edition $Edition -OptionsCsv $OptionsCsv -BlockedModules $BlockedModules
+    $runCfg  = New-TapeOSRuntimeConfig -Edition $Edition -Profiles $Profiles -BlockedModules $BlockedModules
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
     # 1) Volumen EFI (TAPEOS_EFI)
-    if ($ProgressCallback) { & $ProgressCallback 5 "Instalando cargador EFI/GRUB y kernel $Edition ..." }
+    if ($VolumeProgress) { & $VolumeProgress 5 "Instalando cargador EFI/GRUB y kernel $Edition ..." }
     New-Item -ItemType Directory -Path (Join-Path $efiRoot "EFI\BOOT") -Force | Out-Null
     New-Item -ItemType Directory -Path (Join-Path $efiRoot "boot\grub") -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $edDir "BOOTX64.EFI") -Destination (Join-Path $efiRoot "EFI\BOOT\BOOTX64.EFI") -Force
@@ -1091,7 +1092,7 @@ function Install-TapeOSFrameworkAndPayloadToVolumes {
     }
     [System.IO.File]::WriteAllText((Join-Path $tRoot "tapeos.cfg"), $runCfg, $utf8NoBom)
 
-    if ($ProgressCallback) { & $ProgressCallback 15 "Copiando arbol de modulos 6.18.21-tapeos-$Edition y 67 perfiles ..." }
+    if ($VolumeProgress) { & $VolumeProgress 15 "Copiando arbol de modulos 6.18.21-tapeos-$Edition y 67 perfiles ..." }
     Copy-TapeOSDirectoryFast -SourceDir (Join-Path $edDir "modules") -DestDir (Join-Path $tRoot "modules")
     Copy-TapeOSDirectoryFast -SourceDir (Join-Path $edDir "kmod")    -DestDir (Join-Path $tRoot "kmod")
     Copy-TapeOSDirectoryFast -SourceDir $prDir                       -DestDir (Join-Path $tRoot "profiles")
@@ -1115,7 +1116,7 @@ function Install-TapeOSFrameworkAndPayloadToVolumes {
         }
     }
 
-    if ($ProgressCallback) { & $ProgressCallback 35 "Copiando firmware, drivers Vulkan y utilidades del runtime ..." }
+    if ($VolumeProgress) { & $VolumeProgress 35 "Copiando firmware, drivers Vulkan y utilidades del runtime ..." }
     $rtDirs = @("audio", "display", "vulkan", "patched", "firmware", "ksu", "installer", "surface", "thermal", "a11y")
     $dIdx = 0
     foreach ($rd in $rtDirs) {
@@ -1124,31 +1125,32 @@ function Install-TapeOSFrameworkAndPayloadToVolumes {
         if (Test-Path -LiteralPath $dsrc) {
             Copy-TapeOSDirectoryFast -SourceDir $dsrc -DestDir (Join-Path $tRoot $rd)
         }
-        if ($ProgressCallback) {
-            & $ProgressCallback ([int](35 + ($dIdx * 20 / $rtDirs.Count))) "Copiando runtime/$rd ..."
+        if ($VolumeProgress) {
+            & $VolumeProgress ([int](35 + ($dIdx * 20 / $rtDirs.Count))) "Copiando runtime/$rd ..."
         }
     }
 
     # 3) Copiar el payload de la imagen base descargada
     $payloadFiles = @(Get-ChildItem -LiteralPath $PayloadDir -File)
-    $totPayload = 0L
-    foreach ($pf in $payloadFiles) { $totPayload += $pf.Length }
-    $copiedBase = 0L
+    [int64]$totPayload = 0L
+    foreach ($pf in $payloadFiles) { $totPayload += [int64]$pf.Length }
+    [int64]$copiedBase = 0L
     foreach ($pf in $payloadFiles) {
-        $fileStart = $copiedBase
-        Copy-TapeOSFileWithProgress -SourceFile $pf.FullName -DestFile (Join-Path $tRoot $pf.Name) -ProgressCallback {
-            param($pct, $done, $tot)
-            if ($ProgressCallback -and $totPayload -gt 0) {
-                $overall = [int](55 + ((($fileStart + $done) * 42L) / $totPayload))
-                $mbDone = [math]::Round(($fileStart + $done) / 1MB, 0)
+        [int64]$fileStart = $copiedBase
+        $pfName = [string]$pf.Name
+        Copy-TapeOSFileWithProgress -SourceFile $pf.FullName -DestFile (Join-Path $tRoot $pfName) -OnFileProgress {
+            param([int]$pct, [int64]$bytesDone, [int64]$bytesTot)
+            if ($VolumeProgress -and $totPayload -gt 0) {
+                $overall = [int](55 + ((($fileStart + $bytesDone) * 42L) / $totPayload))
+                $mbDone = [math]::Round(($fileStart + $bytesDone) / 1MB, 0)
                 $mbTot  = [math]::Round($totPayload / 1MB, 0)
-                & $ProgressCallback $overall "Inyectando imagen base ($($pf.Name)): $mbDone / $mbTot MB"
+                & $VolumeProgress $overall "Inyectando imagen base ($pfName): $mbDone / $mbTot MB"
             }
         }
-        $copiedBase += $pf.Length
+        $copiedBase += [int64]$pf.Length
     }
 
-    if ($ProgressCallback) { & $ProgressCallback 98 "Sincronizando volumenes ..." }
+    if ($VolumeProgress) { & $VolumeProgress 98 "Sincronizando volumenes ..." }
 }
 
 function Find-TapeOSTwoFreeDriveLetters {
@@ -1172,6 +1174,7 @@ function Invoke-TapeOSBuildUsbFromUpstream {
         [string]$LocalArchiveOverride = "",
         [string]$OptionsCsv = "",
         [string[]]$Profiles = @(),
+        [string[]]$BlockedModules = @(),
         [scriptblock]$StageProgress = $null
     )
 
@@ -1262,7 +1265,7 @@ function Invoke-TapeOSBuildUsbFromUpstream {
     try {
         Install-TapeOSFrameworkAndPayloadToVolumes -EfiLetter "${lEfi}:" -SysLetter "${lSys}:" `
             -Edition $Edition -FrameworkTree $fw -PayloadDir $payloadDir `
-            -OptionsCsv $OptionsCsv -Profiles $Profiles -ProgressCallback {
+            -OptionsCsv $OptionsCsv -Profiles $Profiles -BlockedModules $BlockedModules -VolumeProgress {
                 param($p, $msg)
                 if ($StageProgress) { & $StageProgress ([int](70 + $p * 0.26)) $msg }
             }
@@ -1316,6 +1319,7 @@ function New-TapeOSImageFromUpstream {
         [string]$LocalArchiveOverride = "",
         [string]$OptionsCsv = "",
         [string[]]$Profiles = @(),
+        [string[]]$BlockedModules = @(),
         [scriptblock]$StageProgress = $null
     )
 
@@ -1390,7 +1394,7 @@ function New-TapeOSImageFromUpstream {
 
         Install-TapeOSFrameworkAndPayloadToVolumes -EfiLetter "${lEfi}:" -SysLetter "${lSys}:" `
             -Edition $Edition -FrameworkTree $fw -PayloadDir $payloadDir `
-            -OptionsCsv $OptionsCsv -Profiles $Profiles -ProgressCallback {
+            -OptionsCsv $OptionsCsv -Profiles $Profiles -BlockedModules $BlockedModules -VolumeProgress {
                 param($p, $msg)
                 if ($StageProgress) { & $StageProgress ([int](70 + $p * 0.25)) $msg }
             }

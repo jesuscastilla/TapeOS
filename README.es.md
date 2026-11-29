@@ -14,7 +14,7 @@
 [![Free: Bliss OS FOSS (AOSP 13/14)](https://img.shields.io/badge/Free-Bliss%20OS%20FOSS%20(AOSP%2013%2F14)-brightgreen.svg)]()
 [![iGPU: Multi-Recovery](https://img.shields.io/badge/iGPU-Intel%20%2F%20AMD%20Integrada-informational.svg)]()
 [![dGPU: Dedicada](https://img.shields.io/badge/dGPU-NVIDIA%20NVK%20%2F%20AMD%20RADV%20%2F%20Arc-blueviolet.svg)]()
-[![Estado: v2.0.0-alpha.3](https://img.shields.io/badge/Estado-v2.0.0--alpha.3-orange.svg)]()
+[![Estado: v2.0.0-alpha.4](https://img.shields.io/badge/Estado-v2.0.0--alpha.4-orange.svg)]()
 
 [Estado](#estado-del-proyecto) •
 [Visión General](#visión-general) •
@@ -35,7 +35,7 @@
 
 ## Estado del proyecto
 
-> **TapeOS v2.0.0-alpha.3 (28-11-2026).** El Framework de arranque con **Linux 6.18.21**, los **67 perfiles modulares de hardware** (`framework/profiles/`) y los tres paquetes compilados (**Free**, **Gráficos Integrados** y **Gráficos Dedicados** con Vulkan nativo NVK/RADV) ya están construidos e integrados en el repositorio. El instalador de Windows v2 (GUI/CLI/EXE) ya esta conectado al catalogo de hardware y a las tres ediciones; se publica en cada commit en GitHub Releases.
+> **TapeOS v2.0.0-alpha.4 (28-11-2026).** El Framework de arranque con **Linux 6.18.21**, los **67 perfiles modulares de hardware** (`framework/profiles/`) y los tres paquetes compilados (**Free**, **Gráficos Integrados** y **Gráficos Dedicados** con Vulkan nativo NVK/RADV) ya están construidos e integrados en el repositorio. El instalador de Windows v2 (GUI/CLI/EXE) ya esta conectado al catalogo de hardware y a las tres ediciones; se publica en cada commit en GitHub Releases.
 
 ---
 
@@ -81,9 +81,9 @@ La variante **`dgpu`** incorpora un trabajo profundo de ingeniería en kernel, *
 - **Intel Arc Dedicada (`xe` / `i915`)**:
   - Soporte para tarjetas dedicadas Alchemist (serie A) y Battlemage (serie B), incluyendo módulos `mei_gsc`, `mei_pxp`, `mei_hdcp` y telemetría Intel PMT.
 - **Experiencia real de PC de sobremesa**:
-  - **Sin interfaz de batería en torres y mini-PCs**: `hook.sh` detecta si el equipo carece de batería de sistema (ignorando baterías de ratones o mandos inalámbricos `scope=Device`) e inyecta tres overlays estáticos RRO firmados (`tapeos-nobattery-*.apk`) que ocultan el menú Batería en Ajustes, el icono de la barra de estado y los avisos de batería baja.
+  - **Sin interfaz de batería en torres y mini-PCs**: `hook.sh` detecta si el equipo tiene chasis DMI de sobremesa o carece de batería de sistema (ignorando baterías no presentes `present=0` y periféricos USB/HID/Bluetooth) e inyecta tres overlays estáticos RRO firmados (`tapeos-nobattery-*.apk`, incluyendo `status_bar_composable_battery_icon_height=0dp` sobre `UnifiedBattery`) que ocultan el icono en `DesktopStatusBar` y Quick Settings, el menú Batería en Ajustes y los avisos de batería baja.
   - **Audio de sobremesa desbloqueado**: el demonio ligero `tapeos_lid_open` expone un interruptor virtual de tapa abierta (`SW_LID=0`) en placas base de escritorio para impedir que el gestor de escritorio silencie las salidas analógicas, USB o Bluetooth, mientras `audio/gen_config.sh` selecciona automáticamente el códec de la placa base frente a los nodos HDMI de la gráfica dedicada.
-  - **Wi-Fi 7, LAN 2.5G/10G y periféricos gaming**: soporte completo para Qualcomm FastConnect 7800 (`ath12k` + Bluetooth USB `0489:e10a`), Intel BE200 (`iwlmld`), Realtek `rtw89` / `r8169` 2.5G-5G, mandos con vibración Force-Feedback y sensores térmicos `hwmon` de placas base y refrigeraciones líquidas.
+  - **Wi-Fi 7 con arbitraje inteligente multi-tarjeta, LAN 2.5G/10G y periféricos gaming**: soporte completo para Qualcomm FastConnect 7800 (`ath12k` + Bluetooth USB `0489:e10a`), Intel BE200 (`iwlmld`), Realtek `rtw89` / `r8169` 2.5G-5G, mandos con vibración Force-Feedback y sensores térmicos `hwmon` de placas base y refrigeraciones líquidas; si el equipo presenta dos tarjetas Wi-Fi (p. ej. CNVi integrada + módulo Wi-Fi 7 M.2/PCIe), TapeOS activa automáticamente la más moderna y bloquea la secundaria para evitar conflictos en `wlan0`.
 
 ---
 

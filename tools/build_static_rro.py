@@ -9,8 +9,8 @@ The unsigned aapt2 output used for the rotation overlay was never listed by `cmd
   build_static_rro.py verify APK [--package PKG --priority N --values VALUES.xml [--target android]]
   build_static_rro.py dump   APK
 
-VALUES.xml is an Android res/values file with <bool> and <integer> items (the only kinds a value-only overlay
-of framework config needs here). The manifest and resources.arsc are laid out exactly as aapt2 2.19 does
+VALUES.xml is an Android res/values file with <bool>, <dimen> and <integer> items (the kinds a value-only overlay
+of framework/SystemUI config needs here). The manifest and resources.arsc are laid out exactly as aapt2 2.19 does
 (verified byte for byte against aapt2's build of sensors/trogdor/display-policy). Entries are stored, with
 resources.arsc 4-byte aligned. Without --key a throwaway RSA-2048 key signs the APK and is discarded: no key
 is ever written. `verify` checks the v2 signature (signature, certificate/public-key match, content digest),
@@ -28,8 +28,9 @@ ATTR_ID = {
     'targetSdkVersion': 0x01010270, 'isStatic': 0x0101055a, 'compileSdkVersion': 0x01010572,
     'compileSdkVersionCodename': 0x01010573,
 }
-T_STRING, T_INT_DEC, T_INT_BOOLEAN = 0x03, 0x10, 0x12
-TYPE_ORDER = ['bool', 'integer']          # aapt2 assigns type ids in its ResourceType order
+T_STRING, T_DIMENSION, T_INT_DEC, T_INT_BOOLEAN = 0x03, 0x05, 0x10, 0x12
+TYPE_ORDER = ['bool', 'dimen', 'integer']  # aapt2 assigns type ids in its ResourceType order
+DIMEN_UNITS = {'px': 0, 'dp': 1, 'dip': 1, 'sp': 2, 'pt': 3, 'in': 4, 'mm': 5}
 V2_BLOCK_ID = 0x7109871a
 SIG_RSA_PKCS1_SHA256 = 0x0103
 MAGIC = b'APK Sig Block 42'
@@ -46,6 +47,17 @@ def parse_int(text):
     return int(text, 16) if text.lower().startswith(('0x', '-0x')) else int(text)
 
 
+def parse_dimen(text):
+    raw = text.strip().lower()
+    for suffix in ('dip', 'dp', 'sp', 'px', 'pt', 'in', 'mm'):
+        if raw.endswith(suffix):
+            num = int(raw[:-len(suffix)].strip())
+            if not (-0x800000 <= num <= 0x7fffff):
+                raise SystemExit('dimen out of 23p0 integer range: %r' % text)
+            return ((num & 0xffffff) << 8) | DIMEN_UNITS[suffix]
+    raise SystemExit('unsupported dimen %r (expected integer + px/dp/dip/sp/pt/in/mm)' % text)
+
+
 def load_values(path):
     root = ET.parse(path).getroot()
     if root.tag != 'resources':
@@ -60,6 +72,8 @@ def load_values(path):
             if text not in ('true', 'false'):
                 raise SystemExit('%s: bool %s must be true or false' % (path, name))
             val = (T_INT_BOOLEAN, 0xffffffff if text == 'true' else 0)
+        elif el.tag == 'dimen':
+            val = (T_DIMENSION, parse_dimen(text))
         else:
             val = (T_INT_DEC, parse_int(text) & 0xffffffff)
         if name in values.setdefault(el.tag, {}):
