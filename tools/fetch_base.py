@@ -6,7 +6,7 @@ all 4 upstream server ecosystems:
   1. google     -> dl.google.com (GoogleBook OS: moonstone [R6 default], ruby, lapis, mica, quartz -> super parts)
   2. crostech   -> cros.tech/googlebook/ (indice en vivo de GoogleBook OS: moonstone, ruby, lapis, mica, quartz -> super parts)
   3. fydeos     -> fydeos.io / download.fydeos.io / openFyde GitHub (fydeos-iris, fydeos-apu, fydeos-slim, fydeos-hd, openfyde -> rootfs.img)
-  4. androidx86 -> SourceForge / OSDN (androidx86-9.0-r2, cm-x86-14.1-r5, blissos-16-foss -> system.efs/.sfs + ramdisk.img)
+  4. androidx86 -> SourceForge / OSDN (androidx86-9.0-r2, androidx86-8.1-r6, blissos-16-foss -> system.efs/.sfs + ramdisk.img)
 
 Usage:
   python tools/fetch_base.py --list [--live]

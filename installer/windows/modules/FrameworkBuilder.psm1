@@ -815,6 +815,61 @@ function Get-TapeOSFrameworkBaseUrl {
     return "https://github.com/jesuscastilla/TapeOS/releases/download/latest-build/"
 }
 
+function Expand-TapeOSZipOverwrite {
+    param(
+        [Parameter(Mandatory = $true)][string]$ZipPath,
+        [Parameter(Mandatory = $true)][string]$DestinationDir
+    )
+    Add-Type -AssemblyName System.IO.Compression
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    New-Item -ItemType Directory -Path $DestinationDir -Force | Out-Null
+    $destFull = [System.IO.Path]::GetFullPath($DestinationDir).TrimEnd('\') + "\"
+    $za = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
+    try {
+        foreach ($entry in $za.Entries) {
+            $rel = $entry.FullName.Replace('/', '\').TrimStart('\')
+            if (-not $rel) { continue }
+            $targetPath = [System.IO.Path]::GetFullPath((Join-Path $DestinationDir $rel))
+            if (-not $targetPath.StartsWith($destFull, [System.StringComparison]::OrdinalIgnoreCase)) {
+                throw "Ruta insegura dentro de archivo ZIP: $($entry.FullName)"
+            }
+            if ([string]::IsNullOrEmpty($entry.Name)) {
+                New-Item -ItemType Directory -Path $targetPath -Force | Out-Null
+                continue
+            }
+            $parentDir = Split-Path -Parent $targetPath
+            if ($parentDir -and -not (Test-Path -LiteralPath $parentDir)) {
+                New-Item -ItemType Directory -Path $parentDir -Force | Out-Null
+            }
+            [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $targetPath, $true)
+        }
+    } finally {
+        $za.Dispose()
+    }
+}
+
+function Resolve-TapeOSReleaseAssetFallbackUrl {
+    param([Parameter(Mandatory = $true)][string]$AssetName)
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $req = [System.Net.HttpWebRequest]::Create("https://api.github.com/repos/jesuscastilla/TapeOS/releases?per_page=10")
+        $req.UserAgent = "TapeOS-Installer/2.0"
+        $req.Timeout = 12000
+        $resp = $req.GetResponse()
+        try {
+            $sr = New-Object System.IO.StreamReader($resp.GetResponseStream(), [System.Text.Encoding]::UTF8)
+            $raw = $sr.ReadToEnd()
+            $sr.Close()
+            $pattern = '"browser_download_url"\s*:\s*"(https://github\.com/[^"]+/' + [regex]::Escape($AssetName) + ')"'
+            $m = [regex]::Match($raw, $pattern)
+            if ($m.Success) { return $m.Groups[1].Value }
+        } finally {
+            $resp.Close()
+        }
+    } catch { }
+    return ""
+}
+
 function Resolve-TapeOSFrameworkTree {
     [CmdletBinding()]
     param(
@@ -825,16 +880,29 @@ function Resolve-TapeOSFrameworkTree {
     )
 
     $roots = New-Object System.Collections.Generic.List[string]
-    if ($RepoRoot) { $roots.Add((Join-Path $RepoRoot "framework")) }
-    if ($PSScriptRoot) {
-        try { $roots.Add([System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot "..\..\..\framework"))) } catch { }
-    }
+    $seedDirs = New-Object System.Collections.Generic.List[string]
+    if ($RepoRoot) { $seedDirs.Add($RepoRoot) }
+    if ($PSScriptRoot) { $seedDirs.Add($PSScriptRoot) }
     $appBase = [System.AppDomain]::CurrentDomain.BaseDirectory.TrimEnd('\')
-    if ($appBase) { $roots.Add((Join-Path $appBase "framework")) }
-    $roots.Add($CacheRoot)
+    if ($appBase) { $seedDirs.Add($appBase) }
+    try { $seedDirs.Add((Get-Location).Path) } catch { }
+
+    # Recorrer directorios padre (0..4 niveles) para localizar framework\ tanto desde installer\windows como desde dist\*.exe
+    foreach ($sd in $seedDirs) {
+        if (-not $sd) { continue }
+        $cur = $sd
+        for ($depth = 0; $depth -le 4 -and $cur; $depth++) {
+            $candFw = Join-Path $cur "framework"
+            if (-not $roots.Contains($candFw)) { $roots.Add($candFw) }
+            $parent = Split-Path -Parent $cur
+            if (-not $parent -or $parent -eq $cur) { break }
+            $cur = $parent
+        }
+    }
+    if (-not $roots.Contains($CacheRoot)) { $roots.Add($CacheRoot) }
 
     foreach ($r in $roots) {
-        if (-not $r) { continue }
+        if (-not $r -or -not (Test-Path -LiteralPath $r)) { continue }
         $edDir = Join-Path $r "editions\$Edition"
         $rtDir = Join-Path $r "runtime"
         $prDir = Join-Path $r "profiles"
@@ -851,28 +919,44 @@ function Resolve-TapeOSFrameworkTree {
         }
     }
 
-    # Si no esta localmente (ej. EXE descargado suelto), descargar los paquetes ligeros del Framework desde Releases
+    # Si no esta localmente (ej. EXE ejecutado en otro PC), descargar los paquetes ligeros del Framework desde Releases
     $fwUrlBase = Get-TapeOSFrameworkBaseUrl -RepoRoot $RepoRoot
     New-Item -ItemType Directory -Path $CacheRoot -Force | Out-Null
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
 
     $edCacheDir = Join-Path $CacheRoot "editions\$Edition"
     if (-not (Test-Path -LiteralPath (Join-Path $edCacheDir "BOOTX64.EFI"))) {
-        $edZip = Join-Path $CacheRoot "TapeOS-Framework-$Edition.zip"
-        Start-TapeOSDownload -Url ($fwUrlBase + "TapeOS-Framework-$Edition.zip") -DestinationFile $edZip -ProgressCallback $ProgressCallback | Out-Null
-        [System.IO.Compression.ZipFile]::ExtractToDirectory($edZip, $CacheRoot)
-        Remove-Item -LiteralPath $edZip -Force -ErrorAction SilentlyContinue
+        $edAsset = "TapeOS-Framework-$Edition.zip"
+        $edZip   = Join-Path $CacheRoot $edAsset
+        $edFall  = Resolve-TapeOSReleaseAssetFallbackUrl -AssetName $edAsset
+        try {
+            Start-TapeOSDownload -Url ($fwUrlBase + $edAsset) -FallbackUrl $edFall -DestinationFile $edZip -ProgressCallback $ProgressCallback | Out-Null
+            Expand-TapeOSZipOverwrite -ZipPath $edZip -DestinationDir $CacheRoot
+        } catch {
+            Remove-Item -LiteralPath $edZip -Force -ErrorAction SilentlyContinue
+            throw "No se pudo obtener el paquete del Framework '$edAsset' desde GitHub Releases ($($fwUrlBase + $edAsset)).`nPublica los paquetes con '.\tools\pack-framework.ps1 -Upload' o ejecuta el instalador dentro de la carpeta del proyecto.`nDetalle: $($_.Exception.Message)"
+        } finally {
+            Remove-Item -LiteralPath $edZip -Force -ErrorAction SilentlyContinue
+        }
     }
+
     $rtCacheDir = Join-Path $CacheRoot "runtime"
     if (-not (Test-Path -LiteralPath (Join-Path $rtCacheDir "stage0_init.sh"))) {
-        $rtZip = Join-Path $CacheRoot "TapeOS-Runtime.zip"
-        Start-TapeOSDownload -Url ($fwUrlBase + "TapeOS-Runtime.zip") -DestinationFile $rtZip -ProgressCallback $ProgressCallback | Out-Null
-        [System.IO.Compression.ZipFile]::ExtractToDirectory($rtZip, $CacheRoot)
-        Remove-Item -LiteralPath $rtZip -Force -ErrorAction SilentlyContinue
+        $rtAsset = "TapeOS-Runtime.zip"
+        $rtZip   = Join-Path $CacheRoot $rtAsset
+        $rtFall  = Resolve-TapeOSReleaseAssetFallbackUrl -AssetName $rtAsset
+        try {
+            Start-TapeOSDownload -Url ($fwUrlBase + $rtAsset) -FallbackUrl $rtFall -DestinationFile $rtZip -ProgressCallback $ProgressCallback | Out-Null
+            Expand-TapeOSZipOverwrite -ZipPath $rtZip -DestinationDir $CacheRoot
+        } catch {
+            Remove-Item -LiteralPath $rtZip -Force -ErrorAction SilentlyContinue
+            throw "No se pudo obtener el paquete de runtime '$rtAsset' desde GitHub Releases ($($fwUrlBase + $rtAsset)).`nPublica los paquetes con '.\tools\pack-framework.ps1 -Upload' o ejecuta el instalador dentro de la carpeta del proyecto.`nDetalle: $($_.Exception.Message)"
+        } finally {
+            Remove-Item -LiteralPath $rtZip -Force -ErrorAction SilentlyContinue
+        }
     }
 
     if (-not (Test-Path -LiteralPath (Join-Path $edCacheDir "BOOTX64.EFI"))) {
-        throw "No se encontraron los binarios compilados del Framework ($Edition). Ejecuta desde el repositorio compilado o publica TapeOS-Framework-$Edition.zip + TapeOS-Runtime.zip con tools/pack-framework.ps1."
+        throw "No se encontraron los binarios compilados del Framework ($Edition) tras extraer los paquetes en $CacheRoot."
     }
 
     return [PSCustomObject]@{
@@ -1440,5 +1524,6 @@ function New-TapeOSImageFromUpstream {
 }
 
 Export-ModuleMember -Function Get-TapeOSFrameworkBaseUrl, Resolve-TapeOSFrameworkTree,
+    Expand-TapeOSZipOverwrite, Resolve-TapeOSReleaseAssetFallbackUrl,
     Get-TapeOSExtractedBasePayload, Install-TapeOSFrameworkAndPayloadToVolumes,
     Invoke-TapeOSBuildUsbFromUpstream, New-TapeOSImageFromUpstream

@@ -38,7 +38,7 @@ while [ $# -gt 0 ]; do
     --persist) shift; PERSIST_GB="$1" ;;
     free|igpu|dgpu) EDITION="$1" ;;
     google|crostech|fydeos|androidx86) PROVIDER="$1" ;;
-    ruby|lapis|moonstone|mica|quartz|fydeos-iris|fydeos-apu|fydeos-slim|fydeos-hd|openfyde|androidx86-9.0-r2|blissos-16-foss|cm-x86-14.1-r5) RECOVERY="$1" ;;
+    ruby|lapis|moonstone|mica|quartz|fydeos-iris|fydeos-apu|fydeos-slim|fydeos-hd|openfyde|androidx86-9.0-r2|androidx86-8.1-r6|blissos-16-foss) RECOVERY="$1" ;;
     *) [ ! -e "$1" ] || [ -d "$1" ] && OUT="$1" ;;
   esac
   shift

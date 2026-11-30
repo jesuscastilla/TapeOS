@@ -14,7 +14,7 @@
 [![Free: Bliss OS FOSS (AOSP 13/14)](https://img.shields.io/badge/Free-Bliss%20OS%20FOSS%20(AOSP%2013%2F14)-brightgreen.svg)]()
 [![iGPU: Multi-Recovery](https://img.shields.io/badge/iGPU-Intel%20%2F%20AMD%20Integrada-informational.svg)]()
 [![dGPU: Dedicada](https://img.shields.io/badge/dGPU-NVIDIA%20NVK%20%2F%20AMD%20RADV%20%2F%20Arc-blueviolet.svg)]()
-[![Estado: v2.0.0-alpha.4](https://img.shields.io/badge/Estado-v2.0.0--alpha.4-orange.svg)]()
+[![Estado: v2.0.0-alpha.5](https://img.shields.io/badge/Estado-v2.0.0--alpha.5-orange.svg)]()
 
 [Estado](#estado-del-proyecto) •
 [Visión General](#visión-general) •
@@ -35,7 +35,7 @@
 
 ## Estado del proyecto
 
-> **TapeOS v2.0.0-alpha.4 (28-11-2026).** El Framework de arranque con **Linux 6.18.21**, los **67 perfiles modulares de hardware** (`framework/profiles/`) y los tres paquetes compilados (**Free**, **Gráficos Integrados** y **Gráficos Dedicados** con Vulkan nativo NVK/RADV) ya están construidos e integrados en el repositorio. El instalador de Windows v2 (GUI/CLI/EXE) ya esta conectado al catalogo de hardware y a las tres ediciones; se publica en cada commit en GitHub Releases.
+> **TapeOS v2.0.0-alpha.5 (30-11-2026).** El Framework de arranque con **Linux 6.18.21**, los **67 perfiles modulares de hardware** (`framework/profiles/`) y los tres paquetes compilados (**Free**, **Gráficos Integrados** y **Gráficos Dedicados** con Vulkan nativo NVK/RADV) ya están construidos, publicados en GitHub Releases e integrados en el repositorio. El instalador de Windows v2 (GUI/CLI/EXE) ya esta conectado al catalogo de hardware y a las tres ediciones; se publica en cada commit en GitHub Releases.
 
 ---
 

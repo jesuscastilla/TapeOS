@@ -130,7 +130,7 @@ jobs:
           body = "\n".join(out).strip() if out else pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8")
           pathlib.Path("dist/RELEASE_NOTES.md").write_text(body + "\n", encoding="utf-8")
           PY
-          # Limpiar ejecutables/zips de versiones previas en latest-build sin tocar TapeOS-Framework-*.zip ni TapeOS-Runtime.zip
+          # Limpiar ejecutables/zips de versiones previas en latest-build sin tocar TapeOS-Framework-*.zip, TapeOS-Runtime.zip ni framework-manifest.json
           if gh release view latest-build --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
             for old_asset in $(gh release view latest-build --repo "${GITHUB_REPOSITORY}" --json assets -q '.assets[].name' 2>/dev/null || true); do
               case "$old_asset" in

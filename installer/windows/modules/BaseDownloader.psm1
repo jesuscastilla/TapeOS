@@ -38,7 +38,7 @@ $Script:FydeBases = @(
 $Script:FreeBases = @(
     [PSCustomObject]@{ Id = "androidx86-9.0-r2"; Provider = "androidx86"; PayloadKind = "iso-aosp"; Label = "Android-x86 9.0-r2 Oficial (android-x86.org / SF)"; RequiresSSE42 = $false; FileName = "android-x86_64-9.0-r2.iso"; Md5 = "e9ba997cede7bf3514d2ba3e624ff767"; Sha256 = ""; Url = "https://sourceforge.net/projects/android-x86/files/Release%209.0/android-x86_64-9.0-r2.iso/download"; MirrorUrl = "https://osdn.net/dl/android-x86/android-x86_64-9.0-r2.iso" },
     [PSCustomObject]@{ Id = "blissos-16-foss";   Provider = "androidx86"; PayloadKind = "iso-aosp"; Label = "Bliss OS 16 FOSS (Android 13 AOSP Desktop)";       RequiresSSE42 = $true;  FileName = "Bliss-v16.9.7-x86_64-OFFICIAL-foss-20241011.iso"; Md5 = ""; Sha256 = ""; Url = "https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS16/FOSS/Generic/Bliss-v16.9.7-x86_64-OFFICIAL-foss-20241011.iso/download"; MirrorUrl = "" },
-    [PSCustomObject]@{ Id = "cm-x86-14.1-r5";    Provider = "androidx86"; PayloadKind = "iso-aosp"; Label = "Android-x86 CM 14.1-r5 Oficial (Ligera)";          RequiresSSE42 = $false; FileName = "cm-x86_64-14.1-r5.iso"; Md5 = ""; Sha256 = ""; Url = "https://sourceforge.net/projects/android-x86/files/LineageOS%2014.1/cm-x86_64-14.1-r5.iso/download"; MirrorUrl = "" }
+    [PSCustomObject]@{ Id = "androidx86-8.1-r6"; Provider = "androidx86"; PayloadKind = "iso-aosp"; Label = "Android-x86 8.1-r6 Oficial (64-bit Ligera)";       RequiresSSE42 = $false; FileName = "android-x86_64-8.1-r6.iso"; Md5 = ""; Sha256 = ""; Url = "https://sourceforge.net/projects/android-x86/files/Release%208.1/android-x86_64-8.1-r6.iso/download"; MirrorUrl = "" }
 )
 
 function Invoke-TapeOSHttpGetText {
@@ -284,6 +284,7 @@ function Get-TapeOSAndroidX86Info {
     param([string]$TargetId = "androidx86-9.0-r2")
     $tid = $TargetId.ToLower()
     if ($tid -eq "free-legacy" -or $tid -eq "android-x86-legacy-foss") { $tid = "androidx86-9.0-r2" }
+    if ($tid -eq "cm-x86-14.1-r5") { $tid = "androidx86-8.1-r6" }
     if ($tid -eq "free-modern") { $tid = "blissos-16-foss" }
 
     $entry = $Script:FreeBases | Where-Object { $_.Id -eq $tid } | Select-Object -First 1
@@ -431,34 +432,79 @@ function Start-TapeOSDownload {
         $startOffset = (New-Object System.IO.FileInfo($DestinationFile)).Length
     }
 
-    $req = [System.Net.HttpWebRequest]::Create($Url)
-    $req.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
-    $req.AllowAutoRedirect = $true
-    if ($startOffset -gt 0) { $req.AddRange([long]$startOffset) }
+    function New-TapeOSBinaryWebRequest {
+        param([string]$TargetUrl, [long]$RangeStart)
+        $r = [System.Net.HttpWebRequest]::Create($TargetUrl)
+        # SourceForge devuelve una pagina HTML con User-Agent de navegador; Wget fuerza redireccion 302 al binario real
+        $r.UserAgent = if ($TargetUrl -match 'sourceforge\.net/') { "Wget/1.21.4" } else { "Mozilla/5.0 (Windows NT 10.0; Win64; x64) TapeOS/2.0" }
+        $r.AllowAutoRedirect = $true
+        $r.Timeout = 30000
+        $r.ReadWriteTimeout = 60000
+        if ($RangeStart -gt 0) { $r.AddRange([long]$RangeStart) }
+        return $r
+    }
 
+    $activeUrl = $Url
+    $req = New-TapeOSBinaryWebRequest -TargetUrl $activeUrl -RangeStart $startOffset
     $resp = $null
     try {
         $resp = $req.GetResponse()
     } catch {
-        # 416 = el parcial ya estaba completo; en otro caso se reinicia la descarga
+        # 416 = el parcial ya estaba completo; en otro caso se reinicia desde 0 (o con FallbackUrl)
         $partialOk = $false
+        $firstStatus = 0
         try {
             $httpResp = $_.Exception.Response
             if (-not $httpResp -and $_.Exception.InnerException) { $httpResp = $_.Exception.InnerException.Response }
-            if ($httpResp -and [int]$httpResp.StatusCode -eq 416) { $partialOk = $true }
+            if ($httpResp) {
+                $firstStatus = [int]$httpResp.StatusCode
+                if ($firstStatus -eq 416) { $partialOk = $true }
+            }
         } catch { }
+
         if (-not $partialOk) {
             Remove-Item -LiteralPath $DestinationFile -Force -ErrorAction SilentlyContinue
             $startOffset = 0L
-            $tryUrl = if ($FallbackUrl -and $_.Exception.Message -match '404|NameResolution|ConnectFailure') { $FallbackUrl } else { $Url }
-            $req = [System.Net.HttpWebRequest]::Create($tryUrl)
-            $req.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
-            $req.AllowAutoRedirect = $true
-            $resp = $req.GetResponse()
+            $urlsToTry = @($Url)
+            if ($FallbackUrl -and $FallbackUrl -ne $Url) {
+                if ($firstStatus -eq 404 -or $firstStatus -ge 500 -or $firstStatus -eq 0) {
+                    $urlsToTry = @($FallbackUrl, $Url)
+                } else {
+                    $urlsToTry = @($Url, $FallbackUrl)
+                }
+            }
+            $lastErr = $_
+            foreach ($candUrl in $urlsToTry) {
+                try {
+                    $activeUrl = $candUrl
+                    $req2 = New-TapeOSBinaryWebRequest -TargetUrl $candUrl -RangeStart 0L
+                    $resp = $req2.GetResponse()
+                    break
+                } catch {
+                    $lastErr = $_
+                }
+            }
+            if (-not $resp) {
+                $codeStr = ""
+                try {
+                    $hr = $lastErr.Exception.Response
+                    if (-not $hr -and $lastErr.Exception.InnerException) { $hr = $lastErr.Exception.InnerException.Response }
+                    if ($hr) { $codeStr = " (HTTP $([int]$hr.StatusCode))" }
+                } catch { }
+                throw "No se pudo descargar el recurso remoto${codeStr}: $activeUrl`nDetalle: $($lastErr.Exception.Message)"
+            }
         }
     }
 
     if ($resp) {
+        $ct = ""
+        try { $ct = [string]$resp.ContentType } catch { }
+        if ($ct -match '^text/html' -and $DestinationFile -match '\.(zip|xz|gz|iso|img|bin)$') {
+            $finalUri = try { [string]$resp.ResponseUri } catch { $activeUrl }
+            $resp.Close()
+            Remove-Item -LiteralPath $DestinationFile -Force -ErrorAction SilentlyContinue
+            throw "El servidor devolvio una pagina HTML en lugar de un archivo binario para: $activeUrl (destino final: $finalUri)"
+        }
         $isPartial = $false
         try {
             if ($resp -is [System.Net.HttpWebResponse] -and $resp.StatusCode -eq [System.Net.HttpStatusCode]::PartialContent) {

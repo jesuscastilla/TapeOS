@@ -90,10 +90,10 @@
       "notes": "Reserva exclusiva para procesadores x86_64 muy antiguos anteriores a 2008 que carecen de SSE4.2."
     },
     {
-      "id": "cm-x86-14.1-r5",
+      "id": "androidx86-8.1-r6",
       "provider": "androidx86",
-      "name": "Android-x86 CM 14.1-r5 Oficial (64-bit)",
-      "android_version": "7.1",
+      "name": "Android-x86 8.1-r6 Oficial (64-bit Ligera)",
+      "android_version": "8.1",
       "upstream_project": "Android-x86",
       "license": "Apache-2.0 (100% FOSS)",
       "default": false,
@@ -102,9 +102,9 @@
       "firmware_modes": ["bios-mbr", "uefi-x64"],
       "rootfs_format": "system.sfs (SquashFS)",
       "payload_kind": "iso-aosp",
-      "filename": "cm-x86_64-14.1-r5.iso",
-      "download_url": "https://sourceforge.net/projects/android-x86/files/LineageOS%2014.1/cm-x86_64-14.1-r5.iso/download",
-      "notes": "Variante ligera oficial del proyecto Android-x86 para equipos muy antiguos con poca RAM."
+      "filename": "android-x86_64-8.1-r6.iso",
+      "download_url": "https://sourceforge.net/projects/android-x86/files/Release%208.1/android-x86_64-8.1-r6.iso/download",
+      "notes": "Variante ligera oficial del proyecto Android-x86 para equipos antiguos con poca RAM."
     }
   ],
   "fydeos_bases": [

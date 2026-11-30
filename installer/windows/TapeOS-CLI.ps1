@@ -18,7 +18,22 @@ $Here = if ($PSScriptRoot) {
 } else {
     [System.AppDomain]::CurrentDomain.BaseDirectory.TrimEnd('\')
 }
-$Root = try { [System.IO.Path]::GetFullPath((Join-Path $Here "..\..")) } catch { $Here }
+function Find-TapeOSProjectRoot {
+    param([string]$StartDir)
+    $cur = $StartDir
+    for ($d = 0; $d -le 4 -and $cur; $d++) {
+        if ((Test-Path -LiteralPath (Join-Path $cur "framework\profiles\catalog.json")) -or
+            (Test-Path -LiteralPath (Join-Path $cur "tapeos-config.json"))) {
+            return $cur
+        }
+        $parent = Split-Path -Parent $cur
+        if (-not $parent -or $parent -eq $cur) { break }
+        $cur = $parent
+    }
+    return (try { [System.IO.Path]::GetFullPath((Join-Path $StartDir "..\..")) } catch { $StartDir })
+}
+
+$Root = Find-TapeOSProjectRoot -StartDir $Here
 $ModuleDir = Join-Path $Here "modules"
 
 function Write-TapeOSHeader {

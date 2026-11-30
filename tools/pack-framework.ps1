@@ -10,7 +10,10 @@
       - framework-manifest.json (tamanos y SHA-256)
 #>
 param(
-    [string]$OutputDir = ""
+    [string]$OutputDir = "",
+    [switch]$Upload,
+    [string]$ReleaseTag = "latest-build",
+    [string]$Repo = "jesuscastilla/TapeOS"
 )
 
 $ErrorActionPreference = "Stop"
@@ -78,3 +81,18 @@ $manifest.packages += @{ name = $rtFi.Name; bytes = $rtFi.Length; sha256 = $rtSh
 $manPath = Join-Path $OutputDir "framework-manifest.json"
 [System.IO.File]::WriteAllText($manPath, ($manifest | ConvertTo-Json -Depth 5), (New-Object System.Text.UTF8Encoding($false)))
 Write-Host "[TapeOS] Manifiesto escrito en $manPath"
+
+if ($Upload) {
+    $gh = Get-Command gh.exe -ErrorAction SilentlyContinue
+    if (-not $gh) { throw "Se requiere GitHub CLI (gh) autenticado para subir paquetes con -Upload." }
+    $uploadFiles = @($manPath)
+    foreach ($pkg in $manifest.packages) {
+        $uploadFiles += (Join-Path $OutputDir $pkg.name)
+    }
+    Write-Host "[TapeOS] Subiendo $($uploadFiles.Count) artefactos del Framework al release '$ReleaseTag' ($Repo) ..."
+    & $gh.Source release upload $ReleaseTag @uploadFiles --repo $Repo --clobber
+    if ($LASTEXITCODE -ne 0) {
+        throw "Fallo al subir los paquetes del Framework a GitHub Releases (gh exit $LASTEXITCODE)."
+    }
+    Write-Host "[TapeOS] Paquetes del Framework publicados en https://github.com/$Repo/releases/tag/$ReleaseTag"
+}

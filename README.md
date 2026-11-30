@@ -12,7 +12,7 @@
 [![Free: Bliss OS FOSS (AOSP 13/14)](https://img.shields.io/badge/Free-Bliss%20OS%20FOSS%20(AOSP%2013%2F14)-brightgreen.svg)]()
 [![iGPU: Multi-Recovery](https://img.shields.io/badge/iGPU-Intel%20%2F%20AMD%20Integrada-informational.svg)]()
 [![dGPU: Dedicada](https://img.shields.io/badge/dGPU-NVIDIA%20NVK%20%2F%20AMD%20RADV%20%2F%20Arc-blueviolet.svg)]()
-[![Estado: v2.0.0-alpha.4](https://img.shields.io/badge/Estado-v2.0.0--alpha.4-orange.svg)]()
+[![Estado: v2.0.0-alpha.5](https://img.shields.io/badge/Estado-v2.0.0--alpha.5-orange.svg)]()
 
 [Êttao](#êttao-der-proyêtto) •
 [Biçión Henerâh](#biçión-henerâh) •
@@ -33,7 +33,7 @@
 
 ## Êttao der proyêtto
 
-> **TapeOS v2.0.0-alpha.4 (28-11-2026).** Er Framework de arranque con **Linux 6.18.21**, lô **67 perfilê modularê de hardware** (`framework/profiles/`) y lô trêh paquetê compiláô (**Free**, **Gráficô Integráô** y **Gráficô Dedicáô** con Vulkan natibo NVK/RADV) ya êttán côttruíô e integráô en el repoçitorio. El îttaladôh de Windows v2 (GUI/CLI/EXE) ya êttá conêttao ar catálogo de hardware y a lâ trêh ediçionê; çe publica en cá commit en GitHub Releaçê.
+> **TapeOS v2.0.0-alpha.5 (30-11-2026).** Er Framework de arranque con **Linux 6.18.21**, lô **67 perfilê modularê de hardware** (`framework/profiles/`) y lô trêh paquetê compiláô (**Free**, **Gráficô Integráô** y **Gráficô Dedicáô** con Vulkan natibo NVK/RADV) ya êttán côttruíô, publicáô en GitHub Releaçê e integráô en el repoçitorio. El îttaladôh de Windows v2 (GUI/CLI/EXE) ya êttá conêttao ar catálogo de hardware y a lâ trêh ediçionê; çe publica en cá commit en GitHub Releaçê.
 
 ---
 

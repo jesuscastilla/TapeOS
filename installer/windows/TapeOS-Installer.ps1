@@ -14,9 +14,24 @@ $Assets = Join-Path (Split-Path -Parent $Here) "assets"
 if ((-not (Test-Path -LiteralPath $Assets)) -and $Global:TapeOSEmbeddedAssetsDir -and (Test-Path -LiteralPath $Global:TapeOSEmbeddedAssetsDir)) {
     $Assets = $Global:TapeOSEmbeddedAssetsDir
 }
-$RepoRoot = try { [System.IO.Path]::GetFullPath((Join-Path $Here "..\..")) } catch { $Here }
+function Find-TapeOSProjectRoot {
+    param([string]$StartDir)
+    $cur = $StartDir
+    for ($d = 0; $d -le 4 -and $cur; $d++) {
+        if ((Test-Path -LiteralPath (Join-Path $cur "framework\profiles\catalog.json")) -or
+            (Test-Path -LiteralPath (Join-Path $cur "tapeos-config.json"))) {
+            return $cur
+        }
+        $parent = Split-Path -Parent $cur
+        if (-not $parent -or $parent -eq $cur) { break }
+        $cur = $parent
+    }
+    return (try { [System.IO.Path]::GetFullPath((Join-Path $StartDir "..\..")) } catch { $StartDir })
+}
+
+$RepoRoot = Find-TapeOSProjectRoot -StartDir $Here
 $ModuleDir = Join-Path $Here "modules"
-$Script:Version = "2.0.0-alpha.4"
+$Script:Version = "2.0.0-alpha.5"
 
 $moduleProbes = @(
     @{ Name = "HardwareDetector"; Probe = "Get-TapeOSHardwareReport" },

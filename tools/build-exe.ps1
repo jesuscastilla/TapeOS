@@ -8,7 +8,7 @@
     releases (en cada commit a main se publica el ejecutable en GitHub Releases).
 #>
 param(
-    [string]$Version = "2.0.0-alpha.4",
+    [string]$Version = "2.0.0-alpha.5",
     [string]$OutputDir = "",
     [string]$IconPath = ""
 )

@@ -4,6 +4,18 @@ Todas las modificaciones notables de este proyecto se documentarán en este arch
 El historial completo de la v1 (ChromeOS/Brunch/openFyde, hasta v1.0.0-alpha.56) permanece
 en Git bajo los tags `v1.0.0-alpha.*`.
 
+## [2.0.0-alpha.5] — 30-11-2026
+
+### Solución del error HTTP 404 en el instalador autónomo, publicación de paquetes del Framework y descargas SourceForge
+
+- **Publicación y resolución de paquetes del Framework (`FrameworkBuilder.psm1`, `tools/pack-framework.ps1`, `TapeOS-Installer.ps1`, `TapeOS-CLI.ps1`)**:
+  - Empaquetados y publicados en GitHub Releases (`latest-build`) los cuatro paquetes ligeros (`TapeOS-Framework-free.zip`, `TapeOS-Framework-igpu.zip`, `TapeOS-Framework-dgpu.zip` y `TapeOS-Runtime.zip` + `framework-manifest.json`), añadiendo el parámetro `-Upload` a `tools/pack-framework.ps1` y búsqueda automática de respaldo vía API de GitHub Releases cuando el `.exe` se ejecuta fuera del repositorio.
+  - Corregida la búsqueda de raíz del proyecto (`Find-TapeOSProjectRoot` recorriendo hasta 4 niveles padre) para que al ejecutar `dist\TapeOS-Installer-*.exe` localice inmediatamente `framework\` en local sin descargar nada.
+  - Sustituida `ZipFile.ExtractToDirectory` por `Expand-TapeOSZipOverwrite` en `.NET 4.x` / PowerShell 5.1 para permitir sobrescritura limpia al instalar múltiples ediciones en `C:\TapeOS\framework`.
+- **Endurecimiento de descargas HTTP y réplicas SourceForge (`BaseDownloader.psm1`, `framework/bases/catalog.json`, `tools/fetch_base.py`)**:
+  - `Start-TapeOSDownload` emplea `User-Agent: Wget/1.21.4` en enlaces `sourceforge.net` (forzando redirección `302`/`206` al binario `.iso` real en vez de la página HTML de cuenta atrás), bloquea respuestas `text/html` accidentales e incluye siempre la URL exacta y el código HTTP en cualquier excepción de red.
+  - Actualizada la variante ligera de Android-x86 a `androidx86-8.1-r6` (`android-x86_64-8.1-r6.iso`), sustituyendo el enlace retirado `cm-x86-14.1-r5`.
+
 ## [2.0.0-alpha.4] — 28-11-2026
 
 ### Corrección de inyección en Windows, arbitraje dual de tarjetas Wi-Fi, ocultación de batería en sobremesa y publicación automática de Releases
