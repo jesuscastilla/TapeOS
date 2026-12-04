@@ -4,6 +4,27 @@ Todas las modificaciones notables de este proyecto se documentarán en este arch
 El historial completo de la v1 (ChromeOS/Brunch/openFyde, hasta v1.0.0-alpha.56) permanece
 en Git bajo los tags `v1.0.0-alpha.*`.
 
+## [2.0.0-alpha.6] — 04-12-2026
+
+### Depuración integral del arranque real (dGPU, iGPU y Free), cargador GRUB UEFI y rediseño del instalador
+
+- **Solución definitiva del bloqueo de arranque en `stage0` y `linkerconfig` (`framework/runtime/stage0_init.sh`, `framework/runtime/hook.sh`, `framework/kernel/build_editions.sh`)**:
+  - **Montaje real de `devtmpfs` + `devpts` (`/dev/pts`) + `/dev/ptmx` (`0666`) + `/new/apex` + `/new/linkerconfig`**: al saltar `first_stage_init` hacia `init selinux_setup`, la ausencia de `/dev/ptmx` y `devpts` hacía fallar `logwrapper` (`Cannot create parent ptty`) e impedía ejecutar `linkerconfig`, provocando el cierre repetido de `keystore2` (`libandroidicu.so not found`) y un `InitFatalReboot` / *kernel panic* a los 38 segundos.
+  - **Eliminación del apagado prematuro de `printk` (`1 1 1 1`) y mensajes de estado en vivo (`[TapeOS] ...` en `tty0`)**: `stage0` silenciaba la consola en `t = 0.50s`, dejando congelado en pantalla el último mensaje temprano del kernel (`hdaudioC0D2: Unable to configure, disabling`) cuando `nouveau`/`amdgpu`/`i915` tomaba el framebuffer KMS.
+  - **Restauración obligatoria de permisos `0666` tras `mdev -s`**: BusyBox `mdev -s` sin `mdev.conf` reescribía `/dev/null` y `/dev/fb0` como `0660 root:root`, haciendo abortar a `adbd` y `system_server` (`failed to open /dev/null: Permission denied`) y bloqueando a `hwcomposer`. Ahora se fuerzan permisos `0666` y `0:1003` (`graphics`) justo antes de `mount --move /dev /new/dev`, y se bloquea `sermouse` para evitar el *panic* en `psmouse_reset` al reiniciar.
+  - **Encadenado en vivo a `$T/stage0_init.sh` e invocación de `early_patch.sh` + `tapeos_bind_patches`**: el `stage0` embebido en el kernel delega automáticamente en `/tapeos/tapeos/stage0_init.sh` tras montar el volumen (permitiendo actualizar la lógica de arranque sin recompilar el kernel) y aplica los parches binarios SHA-256 antes de `dmctl` y en `hook.sh`.
+- **Soporte completo de `TapeOS Free` (Bliss OS 16 / Android-x86) sobre Linux `6.18.21` (`stage0_init.sh`, `hook.sh`, `build_editions.sh`)**:
+  - Eliminados `androidboot.hardware=android-desktop` y `androidboot.slot_suffix=_a` del `CONFIG_CMDLINE` de `free` (y saneado `/new/proc/cmdline` con `mount --bind`), permitiendo que Android `init` cargue `init.bliss_x86_64.rc` / `init.x86.rc` y ejecute ` ANDROID_ROOT=/system switch_root /new /init`.
+  - Filtradas las órdenes `rm /dev/dri/card1` y `rm /dev/dri/renderD129` de `init.bliss_x86_64.rc` que dejaban sin GPU dedicada a equipos donde `simpledrm` ocupa `card0`, añadido `fakeboot.xml` para VINTF sin slots A/B, poblado `/apex/com.android.runtime` + `device.prop` DMI y adaptado `/system/etc/init.sh` para detectar tarjetas DRM modernas en `/sys/class/drm/card*` (`GPU_OVERRIDE`) y evitar `NullPointerException` de `KeyButtonDrawable` en modo software (`HWACCEL=0`), además de limitar los overlays RRO `SDK=37` a bases `SDK >= 36`.
+- **Cargador GRUB UEFI autónomo (`framework/runtime/efi/grubx64.efi`, `BootManager.psm1`, `FrameworkBuilder.psm1`, `make_tapeos_image.sh`, `install.sh`)**:
+  - Incorporado `grubx64.efi` como `\EFI\BOOT\BOOTX64.EFI` cargando el kernel `\EFI\BOOT\KERNELX64.EFI`, de modo que los equipos UEFI muestran ahora el menú completo de TapeOS (Normal, 4K, Modo Seguro, Diagnóstico e Instalar en disco interno, respetando `loglevel=7`) y aplican siempre `options=` y `modprobe.blacklist=` igual que en BIOS MBR.
+  - Invalidación automática de la caché `C:\TapeOS\framework` mediante comparación SHA-256 contra `framework-manifest.json`.
+- **Permisos POSIX en volúmenes `ext4`, Modo Seguro `nomodeset` y máquinas virtuales sin VirGL (`stage0_init.sh`, `hook.sh`, `early_patch.sh`, `install.sh`, `make_tapeos_image.sh`)**:
+  - Corregido el fallo `cannot execv('/postinstall/tapeos/soft_gk'): Permission denied` y el reinicio de `zygote` cuando el volumen `TAPEOS` está en `ext4` (instalaciones a SSD/NVMe o imágenes `>= 4 GiB`), normalizando permisos `0755`/`0644` (`0:0`), preparando los binarios y librerías parcheadas/Vulkan en `tmpfs` (`/tmp/tapeos_rt`, `0755`) antes de `mount --bind` y habilitando `ext4` automático en `install.sh` si algún payload supera 4 GiB.
+  - Activación inmediata de `GPU_SW=1` (SwiftShader + `minigbm` lineal) bajo `nomodeset` o framebuffer puro (`simpledrm`), y detección automática de `virtio_gpu` sin aceleración 3D (`-virgl`) en `TapeOS Free`.
+- **Rediseño y simplificación del instalador de Windows (`TapeOS-Installer.ps1`, `TapeOS-CLI.ps1`, `BaseDownloader.psm1`)**:
+  - Reestructurada la interfaz gráfica en un asistente claro de **3 pasos** con tarjetas visuales de hardware, modo automático recomendado de 1 clic, filtrado estricto de servidores oficiales compatibles por edición (impidiendo combinaciones inválidas como mezclar `dgpu` con una ISO de Android-x86), selector único inteligente de archivo local (`.zip`/`.xz`/`.iso`/`.img`), tarjeta de resumen previa e indicador de 4 etapas en vivo.
+
 ## [2.0.0-alpha.5] — 30-11-2026
 
 ### Solución del error HTTP 404 en el instalador autónomo, publicación de paquetes del Framework y descargas SourceForge

@@ -41,15 +41,24 @@ fi
 tapeos_bind_patches() {
   tp_ok=0; tp_bad=0
   [ -f "$T/patched/MANIFEST" ] || return 0
+  mkdir -p -m 0755 /tmp/tapeos_rt/patched
   while read -r tp_kind tp_target tp_want tp_file tp_rest; do
     case "$tp_kind" in early|bind) ;; *) continue ;; esac
     if grep -q " $tp_target " /proc/mounts; then
       tp_ok=$((tp_ok+1))
     elif [ -f "$T/$tp_file" ] && [ -f "$tp_target" ]; then
       tp_have=$(sha256sum "$tp_target" | cut -d' ' -f1)
-      if [ "$tp_have" = "$tp_want" ] && mount --bind "$T/$tp_file" "$tp_target"; then
-        log "hook: patched $tp_target ($tp_file) active"
-        tp_ok=$((tp_ok+1))
+      if [ "$tp_have" = "$tp_want" ]; then
+        _tp_src="$T/$tp_file"
+        if cp -f "$_tp_src" "/tmp/tapeos_rt/$tp_file" 2>/dev/null && chmod 0755 "/tmp/tapeos_rt/$tp_file" 2>/dev/null; then
+          _tp_src="/tmp/tapeos_rt/$tp_file"
+        fi
+        if mount --bind "$_tp_src" "$tp_target"; then
+          log "hook: patched $tp_target ($tp_file) active"
+          tp_ok=$((tp_ok+1))
+        else
+          tp_bad=$((tp_bad+1))
+        fi
       else
         tp_bad=$((tp_bad+1))
       fi
@@ -104,6 +113,11 @@ tapeos_gpu_decide() {
     0) log "hook: non-Intel GPU replacement off (GPU_SOFTWARE=0)"; return 0 ;;
     1) GPU_SW=1; log "hook: non-Intel GPU replacement forced (GPU_SOFTWARE=1)"; return 0 ;;
   esac
+  if grep -qw nomodeset /proc/cmdline 2>/dev/null; then
+    GPU_SW=1
+    log "hook: nomodeset active; enabling linear gralloc + SwiftShader Vulkan fallback"
+    return 0
+  fi
   w=0; real=""; intel=""
   while :; do
     real=""; intel=""
@@ -143,6 +157,9 @@ tapeos_gpu_decide() {
   if [ -n "$real" ]; then
     GPU_SW=1
     log "hook: dedicated/non-Intel DRM GPU active ($real after ${w}s)"
+  elif [ -e /sys/class/drm/card0 ]; then
+    GPU_SW=1
+    log "hook: framebuffer DRM only (no Intel/KMS GPU after ${w}s); enabling SwiftShader fallback"
   fi
 }
 
@@ -164,6 +181,10 @@ tapeos_gpu_bind() {
   if [ "${GPU_STRICT_SHA:-0}" = 1 ] && [ -n "${4:-}" ] && [ "$(sha256sum "$3" | cut -d' ' -f1)" != "$4" ]; then
     log "hook: $1 NOT replaced (strict SHA mismatch on $3)"
     return 1
+  fi
+  mkdir -p -m 0755 /tmp/tapeos_rt/vulkan
+  if cp -f "$_src" "/tmp/tapeos_rt/vulkan/$2" 2>/dev/null && chmod 0755 "/tmp/tapeos_rt/vulkan/$2" 2>/dev/null; then
+    _src="/tmp/tapeos_rt/vulkan/$2"
   fi
   mount --bind "$_src" "$3" && log "hook: $1 bound ($_src)" || return 1
 }
@@ -269,6 +290,11 @@ tapeos_detect_no_battery() {
 }
 
 tapeos_stage_nobattery_rro() {
+  _sdk_ver=$(grep -m1 '^ro.build.version.sdk=' /new/system/build.prop /new/build.prop 2>/dev/null | cut -d= -f2 | tr -d '\r\n ')
+  if [ -n "$_sdk_ver" ] && [ "$_sdk_ver" -lt 36 ] 2>/dev/null; then
+    log "hook: Android SDK $_sdk_ver (< 36): using settings icon_blacklist + AC battery state instead of SDK 37 RRO"
+    return 1
+  fi
   _ov_dir=""
   for _cand_ov in /new/product/overlay /new/system/product/overlay /new/system_ext/overlay; do
     if [ -d "$_cand_ov" ]; then _ov_dir="$_cand_ov"; break; fi
@@ -293,7 +319,7 @@ tapeos_stage_nobattery_rro() {
 }
 
 # Skip Standard-edition vendor hooks if booting TapeOS Free (AOSP / Android-x86),
-# but still apply desktop no-battery RRO & icon_blacklist when running on a desktop PC.
+# but still apply desktop no-battery settings & virtual AC state when running on a desktop PC.
 if [ ! -f /new/vendor/build.prop ] || [ ! -d /new/system/etc/init ]; then
   if [ "$(tapeos_detect_no_battery)" = "1" ]; then
     tapeos_stage_nobattery_rro || true
@@ -306,7 +332,7 @@ on early-init
     setprop ro.tapeos.no_battery 1
 
 on property:sys.boot_completed=1
-    exec u:r:shell:s0 root root -- /system/bin/sh -c "settings put secure icon_blacklist battery; settings put --user 0 secure icon_blacklist battery; settings put system status_bar_show_battery_percent 0"
+    exec u:r:shell:s0 root root -- /system/bin/sh -c "dumpsys battery set ac 1 2>/dev/null; dumpsys battery set level 100 2>/dev/null; settings put secure icon_blacklist battery; settings put --user 0 secure icon_blacklist battery; settings put system status_bar_show_battery_percent 0"
 FREERC
       mount -t tmpfs -o mode=0755 tmpfs /new/system/etc/init && cp -a /tmp/free_sysinit/. /new/system/etc/init/ || true
     fi
@@ -315,6 +341,7 @@ FREERC
   return 0 2>/dev/null || exit 0
 fi
 
+tapeos_bind_patches
 tapeos_gpu_decide "${GPU_WAIT:-20}"
 [ "$GPU_SW" = 1 ] && tapeos_gpu_enable
 
@@ -344,7 +371,14 @@ mkdir -p /tmp/empty_suw
 for suw_dir in /new/product/priv-app/*SetupWizard* /new/system_ext/priv-app/*SetupWizard* /new/product/priv-app/*setupwizard* /new/system_ext/priv-app/*setupwizard*; do
   [ -d "$suw_dir" ] && mount --bind /tmp/empty_suw "$suw_dir" 2>/dev/null
 done
-[ -f "$T/crossystem" ] && [ -f /new/vendor/bin/crossystem ] && mount --bind "$T/crossystem" /new/vendor/bin/crossystem
+[ -f "$T/crossystem" ] && [ -f /new/vendor/bin/crossystem ] && {
+  mkdir -p -m 0755 /tmp/tapeos_rt
+  if cp -f "$T/crossystem" /tmp/tapeos_rt/crossystem 2>/dev/null && chmod 0755 /tmp/tapeos_rt/crossystem 2>/dev/null; then
+    mount --bind /tmp/tapeos_rt/crossystem /new/vendor/bin/crossystem
+  else
+    mount --bind "$T/crossystem" /new/vendor/bin/crossystem
+  fi
+}
 
 # IIO sensor permissions
 if [ -d /new/vendor/etc/ueventd ] && [ -f /new/vendor/etc/ueventd.rc ]; then
@@ -373,6 +407,20 @@ tapeos_touchpads() {
 PI_SUB=""
 [ "$T" = "/tapeos/tapeos" ] && PI_SUB="/tapeos"
 if mount --bind /tapeos /new/postinstall; then
+  # Stage runtime daemons & APEX patches in tmpfs (0755, 0:0) so ext4/read-only volumes
+  # with restrictive modes or unlabeled xattrs never fail execv/dlopen after switch_root.
+  mkdir -p -m 0755 /tmp/tapeos_rt /tmp/tapeos_rt/patched
+  for _rtb in soft_gk tapeos_lid_open tapeos_fp apex_patch.sh native_zygote.sh optimize.sh; do
+    if [ -f "$T/$_rtb" ] && cp -f "$T/$_rtb" "/tmp/tapeos_rt/$_rtb" 2>/dev/null && chmod 0755 "/tmp/tapeos_rt/$_rtb" 2>/dev/null; then
+      mount --bind "/tmp/tapeos_rt/$_rtb" "/new/postinstall${PI_SUB}/$_rtb" 2>/dev/null || true
+    fi
+  done
+  if [ -d "$T/patched" ]; then
+    cp -a "$T/patched/." /tmp/tapeos_rt/patched/ 2>/dev/null || true
+    chmod 0755 /tmp/tapeos_rt/patched /tmp/tapeos_rt/patched/*.so 2>/dev/null || true
+    chmod 0644 /tmp/tapeos_rt/patched/MANIFEST 2>/dev/null || true
+    mount --bind /tmp/tapeos_rt/patched "/new/postinstall${PI_SUB}/patched" 2>/dev/null || true
+  fi
   if [ "${POSTINSTALL_RW:-0}" != 1 ]; then
     mount -o remount,bind,ro,nosuid,nodev /new/postinstall 2>/dev/null || true
     if [ -d "/new/postinstall${PI_SUB}/logs" ] && mount -t tmpfs -o mode=0700,size=64k,nosuid,nodev,noexec tapeos-logs "/new/postinstall${PI_SUB}/logs" 2>/dev/null; then
@@ -417,7 +465,7 @@ if mount --bind /tapeos /new/postinstall; then
   # Desktop PC virtual open Lid Switch (prevents DesktopAudioVolumeService from muting audio on PCs without SW_LID)
   TAPEOS_LID_SERVICE=""
   TAPEOS_LID_START=""
-  if [ "${DESKTOP_LID_OPEN:-1}" != 0 ] && [ -x "$T/tapeos_lid_open" ] && \
+  if [ "${DESKTOP_LID_OPEN:-1}" != 0 ] && [ -s "$T/tapeos_lid_open" ] && \
      ! grep -qi 'Lid Switch' /proc/bus/input/devices 2>/dev/null; then
     modprobe -q uinput 2>/dev/null || true
     if [ -c /dev/uinput ] || [ -c /dev/misc/uinput ]; then

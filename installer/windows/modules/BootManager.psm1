@@ -29,30 +29,37 @@ function New-TapeOSGrubConfig {
         "set timeout=4",
         "set default=0",
         "",
+        "if [ -e /EFI/BOOT/KERNELX64.EFI ]; then",
+        "    set kimg=/EFI/BOOT/KERNELX64.EFI",
+        "else",
+        "    set kimg=/EFI/BOOT/BOOTX64.EFI",
+        "fi",
+        "",
         "menuentry `"$title`" {",
-        "    linux /EFI/BOOT/BOOTX64.EFI options=$OptionsCsv $extraKargs",
+        "    linux `$kimg options=$OptionsCsv $extraKargs",
         "}"
     )
     if ($Edition -eq "dgpu") {
         $lines += @(
             "",
             "menuentry `"$title (Alta resolucion 4K sin limite de reloj)`" {",
-            "    linux /EFI/BOOT/BOOTX64.EFI options=$OptionsCsv nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 usbcore.autosuspend=-1$blArg",
+            "    linux `$kimg options=$OptionsCsv nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 usbcore.autosuspend=-1$blArg",
             "}"
         )
     }
+    $safeExtra = if ($Edition -eq "free") { "HWACCEL=0 " } else { "" }
     $lines += @(
         "",
         "menuentry `"$title (Modo seguro / sin aceleracion grafica)`" {",
-        "    linux /EFI/BOOT/BOOTX64.EFI nomodeset options=gpu-vesa-safe,$OptionsCsv loglevel=7 usbcore.autosuspend=-1$blArg",
+        "    linux `$kimg nomodeset ${safeExtra}options=gpu-vesa-safe,$OptionsCsv loglevel=7 usbcore.autosuspend=-1$blArg",
         "}",
         "",
         "menuentry `"$title (Diagnostico detallado)`" {",
-        "    linux /EFI/BOOT/BOOTX64.EFI options=$OptionsCsv loglevel=7 $extraKargs",
+        "    linux `$kimg options=$OptionsCsv loglevel=7 $extraKargs",
         "}",
         "",
         "menuentry `"Instalar $title en disco interno`" {",
-        "    linux /EFI/BOOT/BOOTX64.EFI mode=install options=$OptionsCsv $extraKargs",
+        "    linux `$kimg mode=install options=$OptionsCsv $extraKargs",
         "}",
         "",
         "menuentry `"Apagar el equipo`" {",

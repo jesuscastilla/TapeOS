@@ -147,10 +147,27 @@ copy_and_verify_payloads() {
     _dst_sz=$(stat -c %s "$_dst_t/$_rel" 2>/dev/null || echo -1)
     [ "$_src_sz" = "$_dst_sz" ] || die "verify failed for $_rel ($_src_sz vs $_dst_sz)"
   done
+
+  chmod 0755 "$(dirname "$_dst_t")" "$_dst_t" 2>/dev/null || true
+  chmod 0755 "$_dst_t"/*.sh "$_dst_t"/soft_gk "$_dst_t"/tapeos_lid_open "$_dst_t"/tapeos_fp \
+    "$_dst_t"/crossystem "$_dst_t"/patched/*.so "$_dst_t"/vulkan/*.so "$_dst_t"/ksu/*.sh \
+    "$_dst_t"/ksu/ksud "$_dst_t"/installer/bin/* 2>/dev/null || true
+}
+
+format_sys_part() {
+  _sp=$1
+  _max_sz=$(find "$T" -type f -exec stat -c %s {} + 2>/dev/null | sort -nr | head -n1)
+  [ -n "$_max_sz" ] || _max_sz=0
+  if [ "$_max_sz" -ge 4294967295 ]; then
+    log "payload >= 4 GiB ($_max_sz B): formateando $_sp en ext4 (TAPEOS_SYS)"
+    mke2fs -F -q -t ext4 -E nodiscard -m 0 -L TAPEOS_SYS "$_sp" || die "mke2fs en $_sp fallo"
+  else
+    mkfs.fat -F 32 -n TAPEOS_SYS "$_sp" >/dev/null || die "mkfs.fat en $_sp fallo"
+  fi
 }
 
 find_kernel_src() {
-  for _k in /tapeos_efi/EFI/BOOT/BOOTX64.EFI /tapeos/EFI/BOOT/BOOTX64.EFI "$T/BOOTX64.EFI"; do
+  for _k in /tapeos_efi/EFI/BOOT/KERNELX64.EFI /tapeos/EFI/BOOT/BOOTX64.EFI /tapeos_efi/EFI/BOOT/BOOTX64.EFI "$T/BOOTX64.EFI"; do
     [ -f "$_k" ] && { echo "$_k"; return 0; }
   done
   return 1
@@ -180,7 +197,11 @@ if [ "$ACTION" = "update" ]; then
     done)
     if [ -n "$UPD_ESP" ] && mount -t vfat "$UPD_ESP" /mnt/efi 2>/dev/null; then
       mkdir -p /mnt/efi/EFI/BOOT
-      cp "$KSRC" /mnt/efi/EFI/BOOT/BOOTX64.EFI || die "no se pudo actualizar BOOTX64.EFI"
+      if [ -f /mnt/efi/EFI/BOOT/KERNELX64.EFI ]; then
+        cp "$KSRC" /mnt/efi/EFI/BOOT/KERNELX64.EFI || die "no se pudo actualizar KERNELX64.EFI"
+      else
+        cp "$KSRC" /mnt/efi/EFI/BOOT/BOOTX64.EFI || die "no se pudo actualizar BOOTX64.EFI"
+      fi
       umount /mnt/efi
     else
       # Dual-boot: buscar la ESP existente por GUID y actualizar SOLO EFI/tapeos/BOOTX64.EFI
@@ -420,7 +441,7 @@ SF
   ensure_bdev "$DATA_PART"
 
   log "creando sistemas de archivos (dual-boot, ESP existente intacta)"
-  mkfs.fat -F 32 -n TAPEOS_SYS "$SYS_PART" >/dev/null || die "mkfs.fat en $SYS_PART fallo"
+  format_sys_part "$SYS_PART"
   mke2fs -F -q -t ext4 -E lazy_itable_init=1,lazy_journal_init=1,nodiscard -m 0 -L TAPEOS_DATA "$DATA_PART" || die "mke2fs en $DATA_PART fallo"
 elif [ "$USE_MBR" = "1" ]; then
   printf 'label: dos\nstart=2048, size=%d, type=c, bootable\nsize=%d, type=c\nsize=+, type=83\n' \
@@ -438,7 +459,7 @@ elif [ "$USE_MBR" = "1" ]; then
 
   log "creando sistemas de archivos (MBR Legacy)"
   mkfs.fat -F 32 -n TAPEOS_EFI "$ESP_PART" >/dev/null || die "mkfs.fat en $ESP_PART fallo"
-  mkfs.fat -F 32 -n TAPEOS_SYS "$SYS_PART" >/dev/null || die "mkfs.fat en $SYS_PART fallo"
+  format_sys_part "$SYS_PART"
   mke2fs -F -q -t ext4 -E lazy_itable_init=1,lazy_journal_init=1,nodiscard -m 0 -L TAPEOS_DATA "$DATA_PART" || die "mke2fs en $DATA_PART fallo"
 else
   printf 'label: gpt\nstart=2048, size=%d, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, name="TAPEOS_EFI"\nsize=%d, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7, name="TAPEOS_SYS"\nsize=%d, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name="TAPEOS_META"\nsize=+, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name="TAPEOS_DATA"\n' \
@@ -456,14 +477,14 @@ else
 
   log "creando sistemas de archivos (GPT)"
   mkfs.fat -F 32 -n TAPEOS_EFI "$ESP_PART" >/dev/null || die "mkfs.fat en $ESP_PART fallo"
-  mkfs.fat -F 32 -n TAPEOS_SYS "$SYS_PART" >/dev/null || die "mkfs.fat en $SYS_PART fallo"
+  format_sys_part "$SYS_PART"
   mke2fs -F -q -t ext4 -E nodiscard -m 0 -L TAPEOS_META "$META_PART" || die "mke2fs en $META_PART fallo"
   mke2fs -F -q -t ext4 -E lazy_itable_init=1,lazy_journal_init=1,nodiscard -m 0 -L TAPEOS_DATA "$DATA_PART" || die "mke2fs en $DATA_PART fallo"
 fi
 
 # --- 9. Copia y verificacion de payloads + cargador EFI ---
 mkdir -p /mnt/efi /mnt/sys
-mount -t vfat "$SYS_PART" /mnt/sys || die "no se pudo montar $SYS_PART"
+mount -t vfat "$SYS_PART" /mnt/sys 2>/dev/null || mount -t ext4 "$SYS_PART" /mnt/sys || die "no se pudo montar $SYS_PART"
 mount -t vfat "$ESP_PART" /mnt/efi || die "no se pudo montar $ESP_PART"
 
 log "copiando payloads TapeOS a $SYS_PART ..."

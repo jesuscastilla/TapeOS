@@ -59,21 +59,33 @@ esac
 # --- 3. Servidor oficial + Construccion del Framework e imagen .img ---
 IMG=""
 echo ""
-echo "Servidor oficial de imagen base:"
-echo "  [A] Automatico   1) Google (dl.google.com)   2) cros.tech   3) FydeOS / openFyde   4) Android-x86 / Bliss OS"
+echo "Servidor oficial compatible ($EDITION):"
+if [ "$EDITION" = "free" ]; then
+  echo "  [A] Automatico   1) Android-x86 / Bliss OS FOSS   2) openFyde x86_64 FOSS"
+else
+  echo "  [A] Automatico   1) Google (dl.google.com - GoogleBook OS)   2) cros.tech (GoogleBook OS)   3) FydeOS for PC"
+fi
 if [ -n "$(ls -t "$DIST"/TapeOS-$EDITION-*.img 2>/dev/null | head -n1 || true)" ]; then
   echo "  [L] Reutilizar imagen local ya generada en dist/"
 fi
 printf "> "; read PANS || die "no se pudo leer la respuesta"
 PROVIDER="auto"
-case "${PANS:-A}" in
-  1) PROVIDER="google" ;;
-  2) PROVIDER="crostech" ;;
-  3) PROVIDER="fydeos" ;;
-  4) PROVIDER="androidx86" ;;
-  l|L) IMG=$(ls -t "$DIST"/TapeOS-$EDITION-*.img 2>/dev/null | head -n1 || true) ;;
-  *) PROVIDER="auto" ;;
-esac
+if [ "$EDITION" = "free" ]; then
+  case "${PANS:-A}" in
+    1) PROVIDER="androidx86" ;;
+    2) PROVIDER="fydeos" ;;
+    l|L) IMG=$(ls -t "$DIST"/TapeOS-$EDITION-*.img 2>/dev/null | head -n1 || true) ;;
+    *) PROVIDER="auto" ;;
+  esac
+else
+  case "${PANS:-A}" in
+    1) PROVIDER="google" ;;
+    2) PROVIDER="crostech" ;;
+    3) PROVIDER="fydeos" ;;
+    l|L) IMG=$(ls -t "$DIST"/TapeOS-$EDITION-*.img 2>/dev/null | head -n1 || true) ;;
+    *) PROVIDER="auto" ;;
+  esac
+fi
 
 if [ -z "$IMG" ]; then
   if [ -f "$ROOT/tools/make_tapeos_image.sh" ] && command -v python3 >/dev/null 2>&1; then

@@ -901,8 +901,9 @@ function Resolve-TapeOSFrameworkTree {
     }
     if (-not $roots.Contains($CacheRoot)) { $roots.Add($CacheRoot) }
 
+    # Primero buscar en arboles locales de desarrollo (excluyendo la cache descargada para poder validar su version)
     foreach ($r in $roots) {
-        if (-not $r -or -not (Test-Path -LiteralPath $r)) { continue }
+        if (-not $r -or $r -eq $CacheRoot -or -not (Test-Path -LiteralPath $r)) { continue }
         $edDir = Join-Path $r "editions\$Edition"
         $rtDir = Join-Path $r "runtime"
         $prDir = Join-Path $r "profiles"
@@ -919,41 +920,78 @@ function Resolve-TapeOSFrameworkTree {
         }
     }
 
-    # Si no esta localmente (ej. EXE ejecutado en otro PC), descargar los paquetes ligeros del Framework desde Releases
+    # Si no esta en el repositorio local (ej. EXE ejecutado en otro PC), verificar/actualizar la cache desde Releases
     $fwUrlBase = Get-TapeOSFrameworkBaseUrl -RepoRoot $RepoRoot
     New-Item -ItemType Directory -Path $CacheRoot -Force | Out-Null
 
-    $edCacheDir = Join-Path $CacheRoot "editions\$Edition"
-    if (-not (Test-Path -LiteralPath (Join-Path $edCacheDir "BOOTX64.EFI"))) {
-        $edAsset = "TapeOS-Framework-$Edition.zip"
-        $edZip   = Join-Path $CacheRoot $edAsset
-        $edFall  = Resolve-TapeOSReleaseAssetFallbackUrl -AssetName $edAsset
+    $remoteHashes = @{}
+    try {
+        $manRaw = Invoke-TapeOSHttpGetText -Url ($fwUrlBase + "framework-manifest.json") -TimeoutMs 8000
+        $manObj = $manRaw | ConvertFrom-Json
+        foreach ($p in @($manObj.packages)) {
+            if ($p.name -and $p.sha256) { $remoteHashes[[string]$p.name] = ([string]$p.sha256).ToLower() }
+        }
+    } catch { }
+
+    $stateFile = Join-Path $CacheRoot ".installed-packages.json"
+    $localHashes = @{}
+    if (Test-Path -LiteralPath $stateFile) {
         try {
-            Start-TapeOSDownload -Url ($fwUrlBase + $edAsset) -FallbackUrl $edFall -DestinationFile $edZip -ProgressCallback $ProgressCallback | Out-Null
+            $stObj = ([System.IO.File]::ReadAllText($stateFile, [System.Text.Encoding]::UTF8).TrimStart([char]0xFEFF)) | ConvertFrom-Json
+            foreach ($prop in $stObj.PSObject.Properties) { $localHashes[$prop.Name] = ([string]$prop.Value).ToLower() }
+        } catch { }
+    }
+
+    $edCacheDir = Join-Path $CacheRoot "editions\$Edition"
+    $edAsset = "TapeOS-Framework-$Edition.zip"
+    $needEd = (-not (Test-Path -LiteralPath (Join-Path $edCacheDir "BOOTX64.EFI"))) -or
+              ($remoteHashes.ContainsKey($edAsset) -and ($localHashes[$edAsset] -ne $remoteHashes[$edAsset]))
+    if ($needEd) {
+        $edZip  = Join-Path $CacheRoot $edAsset
+        $edFall = Resolve-TapeOSReleaseAssetFallbackUrl -AssetName $edAsset
+        $edSha  = if ($remoteHashes.ContainsKey($edAsset)) { $remoteHashes[$edAsset] } else { "" }
+        try {
+            Start-TapeOSDownload -Url ($fwUrlBase + $edAsset) -FallbackUrl $edFall -ExpectedSha256 $edSha -DestinationFile $edZip -ProgressCallback $ProgressCallback | Out-Null
+            $actualEdSha = (Get-FileHash -LiteralPath $edZip -Algorithm SHA256).Hash.ToLower()
             Expand-TapeOSZipOverwrite -ZipPath $edZip -DestinationDir $CacheRoot
+            $localHashes[$edAsset] = $actualEdSha
         } catch {
             Remove-Item -LiteralPath $edZip -Force -ErrorAction SilentlyContinue
-            throw "No se pudo obtener el paquete del Framework '$edAsset' desde GitHub Releases ($($fwUrlBase + $edAsset)).`nPublica los paquetes con '.\tools\pack-framework.ps1 -Upload' o ejecuta el instalador dentro de la carpeta del proyecto.`nDetalle: $($_.Exception.Message)"
+            if (-not (Test-Path -LiteralPath (Join-Path $edCacheDir "BOOTX64.EFI"))) {
+                throw "No se pudo obtener el paquete del Framework '$edAsset' desde GitHub Releases ($($fwUrlBase + $edAsset)).`nPublica los paquetes con '.\tools\pack-framework.ps1 -Upload' o ejecuta el instalador dentro de la carpeta del proyecto.`nDetalle: $($_.Exception.Message)"
+            }
         } finally {
             Remove-Item -LiteralPath $edZip -Force -ErrorAction SilentlyContinue
         }
     }
 
     $rtCacheDir = Join-Path $CacheRoot "runtime"
-    if (-not (Test-Path -LiteralPath (Join-Path $rtCacheDir "stage0_init.sh"))) {
-        $rtAsset = "TapeOS-Runtime.zip"
-        $rtZip   = Join-Path $CacheRoot $rtAsset
-        $rtFall  = Resolve-TapeOSReleaseAssetFallbackUrl -AssetName $rtAsset
+    $rtAsset = "TapeOS-Runtime.zip"
+    $needRt = (-not (Test-Path -LiteralPath (Join-Path $rtCacheDir "stage0_init.sh"))) -or
+              (-not (Test-Path -LiteralPath (Join-Path $rtCacheDir "efi\grubx64.efi"))) -or
+              ($remoteHashes.ContainsKey($rtAsset) -and ($localHashes[$rtAsset] -ne $remoteHashes[$rtAsset]))
+    if ($needRt) {
+        $rtZip  = Join-Path $CacheRoot $rtAsset
+        $rtFall = Resolve-TapeOSReleaseAssetFallbackUrl -AssetName $rtAsset
+        $rtSha  = if ($remoteHashes.ContainsKey($rtAsset)) { $remoteHashes[$rtAsset] } else { "" }
         try {
-            Start-TapeOSDownload -Url ($fwUrlBase + $rtAsset) -FallbackUrl $rtFall -DestinationFile $rtZip -ProgressCallback $ProgressCallback | Out-Null
+            Start-TapeOSDownload -Url ($fwUrlBase + $rtAsset) -FallbackUrl $rtFall -ExpectedSha256 $rtSha -DestinationFile $rtZip -ProgressCallback $ProgressCallback | Out-Null
+            $actualRtSha = (Get-FileHash -LiteralPath $rtZip -Algorithm SHA256).Hash.ToLower()
             Expand-TapeOSZipOverwrite -ZipPath $rtZip -DestinationDir $CacheRoot
+            $localHashes[$rtAsset] = $actualRtSha
         } catch {
             Remove-Item -LiteralPath $rtZip -Force -ErrorAction SilentlyContinue
-            throw "No se pudo obtener el paquete de runtime '$rtAsset' desde GitHub Releases ($($fwUrlBase + $rtAsset)).`nPublica los paquetes con '.\tools\pack-framework.ps1 -Upload' o ejecuta el instalador dentro de la carpeta del proyecto.`nDetalle: $($_.Exception.Message)"
+            if (-not (Test-Path -LiteralPath (Join-Path $rtCacheDir "stage0_init.sh"))) {
+                throw "No se pudo obtener el paquete de runtime '$rtAsset' desde GitHub Releases ($($fwUrlBase + $rtAsset)).`nPublica los paquetes con '.\tools\pack-framework.ps1 -Upload' o ejecuta el instalador dentro de la carpeta del proyecto.`nDetalle: $($_.Exception.Message)"
+            }
         } finally {
             Remove-Item -LiteralPath $rtZip -Force -ErrorAction SilentlyContinue
         }
     }
+
+    try {
+        [System.IO.File]::WriteAllText($stateFile, ($localHashes | ConvertTo-Json), (New-Object System.Text.UTF8Encoding($false)))
+    } catch { }
 
     if (-not (Test-Path -LiteralPath (Join-Path $edCacheDir "BOOTX64.EFI"))) {
         throw "No se encontraron los binarios compilados del Framework ($Edition) tras extraer los paquetes en $CacheRoot."
@@ -1153,11 +1191,17 @@ function Install-TapeOSFrameworkAndPayloadToVolumes {
     $runCfg  = New-TapeOSRuntimeConfig -Edition $Edition -Profiles $Profiles -BlockedModules $BlockedModules
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
-    # 1) Volumen EFI (TAPEOS_EFI)
-    if ($VolumeProgress) { & $VolumeProgress 5 "Instalando cargador EFI/GRUB y kernel $Edition ..." }
+    # 1) Volumen EFI (TAPEOS_EFI): instalar GRUB UEFI en BOOTX64.EFI y kernel en KERNELX64.EFI
+    if ($VolumeProgress) { & $VolumeProgress 5 "Instalando cargador GRUB UEFI + BIOS y kernel $Edition ..." }
     New-Item -ItemType Directory -Path (Join-Path $efiRoot "EFI\BOOT") -Force | Out-Null
     New-Item -ItemType Directory -Path (Join-Path $efiRoot "boot\grub") -Force | Out-Null
-    Copy-Item -LiteralPath (Join-Path $edDir "BOOTX64.EFI") -Destination (Join-Path $efiRoot "EFI\BOOT\BOOTX64.EFI") -Force
+    $grubEfi = Join-Path $rtDir "efi\grubx64.efi"
+    if (Test-Path -LiteralPath $grubEfi) {
+        Copy-Item -LiteralPath $grubEfi -Destination (Join-Path $efiRoot "EFI\BOOT\BOOTX64.EFI") -Force
+        Copy-Item -LiteralPath (Join-Path $edDir "BOOTX64.EFI") -Destination (Join-Path $efiRoot "EFI\BOOT\KERNELX64.EFI") -Force
+    } else {
+        Copy-Item -LiteralPath (Join-Path $edDir "BOOTX64.EFI") -Destination (Join-Path $efiRoot "EFI\BOOT\BOOTX64.EFI") -Force
+    }
     [System.IO.File]::WriteAllText((Join-Path $efiRoot "EFI\BOOT\grub.cfg"), $grubCfg, $utf8NoBom)
     [System.IO.File]::WriteAllText((Join-Path $efiRoot "boot\grub\grub.cfg"), $grubCfg, $utf8NoBom)
     $splash = Join-Path $rtDir "display\bootsplash.png"

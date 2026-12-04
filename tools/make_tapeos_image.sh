@@ -136,7 +136,12 @@ case "$RECOVERY" in
 esac
 
 echo "== [2/3] Injecting TapeOS Framework ($EDITION) + 67 hardware profiles"
-cp "$ED_DIR/BOOTX64.EFI" "$STAGE/efi/EFI/BOOT/BOOTX64.EFI"
+if [ -f "$RT_DIR/efi/grubx64.efi" ]; then
+  cp "$RT_DIR/efi/grubx64.efi" "$STAGE/efi/EFI/BOOT/BOOTX64.EFI"
+  cp "$ED_DIR/BOOTX64.EFI" "$STAGE/efi/EFI/BOOT/KERNELX64.EFI"
+else
+  cp "$ED_DIR/BOOTX64.EFI" "$STAGE/efi/EFI/BOOT/BOOTX64.EFI"
+fi
 cp "$ED_DIR/BOOTX64.EFI" "$STAGE/sys/EFI/BOOT/BOOTX64.EFI"
 cp "$ED_DIR/grub/grub.cfg" "$STAGE/efi/boot/grub/grub.cfg"
 cp "$ED_DIR/grub/grub.cfg" "$STAGE/efi/EFI/BOOT/grub.cfg"
@@ -145,7 +150,7 @@ cp "$ED_DIR/tapeos.cfg" "$T/tapeos.cfg"
 
 if [ -n "$EXTRA_PROFILES" ]; then
   PROFS_SP=$(echo "$EXTRA_PROFILES" | tr ',' ' ')
-  sed -i "s|options=[^ ]*|options=$EXTRA_PROFILES|g" "$STAGE/efi/boot/grub/grub.cfg" "$STAGE/efi/EFI/BOOT/grub.cfg"
+  sed -i "s|options=[^ ]*|options=$EXTRA_PROFILES|g; s|nomodeset options=$EXTRA_PROFILES|nomodeset options=gpu-vesa-safe,$EXTRA_PROFILES|g" "$STAGE/efi/boot/grub/grub.cfg" "$STAGE/efi/EFI/BOOT/grub.cfg"
   sed -i "s|^PROFILES=.*|PROFILES=\"$PROFS_SP\"|" "$T/tapeos.cfg"
 fi
 [ "$MODE_TYPE" = "looper" ] && sed -i 's/^MODE=.*/MODE=boot/' "$T/tapeos.cfg"
@@ -190,6 +195,12 @@ pack_disk_image() {
     echo "   [aviso] payload >= 4 GiB ($MAX_FILE B): formateando TAPEOS en ext4 para superar el limite de FAT32"
     SYS_MBR_TYPE=83
     SYS_GPT_TYPE=0FC63DAF-8483-4772-8E79-3D69D8477DE4
+    chmod 0755 "$S" "$S/sys" "$S/sys/tapeos" 2>/dev/null || true
+    find "$S/sys/tapeos" -type d -exec chmod 0755 {} + 2>/dev/null || true
+    chmod 0755 "$S/sys/tapeos"/*.sh "$S/sys/tapeos"/soft_gk "$S/sys/tapeos"/tapeos_lid_open \
+      "$S/sys/tapeos"/tapeos_fp "$S/sys/tapeos"/crossystem "$S/sys/busybox" \
+      "$S/sys/tapeos"/patched/*.so "$S/sys/tapeos"/vulkan/*.so "$S/sys/tapeos"/ksu/*.sh \
+      "$S/sys/tapeos"/ksu/ksud "$S/sys/tapeos"/installer/bin/* 2>/dev/null || true
     mke2fs -F -q -t ext4 -E nodiscard -m 0 -L TAPEOS -d "$S/sys" p2.part
   else
     SYS_MBR_TYPE=c

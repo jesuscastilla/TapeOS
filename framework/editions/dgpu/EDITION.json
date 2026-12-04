@@ -1,12 +1,12 @@
 {
   "edition": "dgpu",
   "kernel_release": "6.18.21-tapeos-dgpu",
-  "module_build_id": "7e1deac65c417dfa74d85c815e32a56c14e00ccc36a48e3a5288036a46627c0d",
-  "built_at_utc": "2026-11-28T00:27:49Z",
-  "bootx64_efi_bytes": 31532032,
-  "bootx64_efi_sha256": "421eca958b3bfd56e37bff5b5537a4a5471bf0a000d3d5931f497f747aae4b2b",
-  "stage0_cpio_bytes": 29522264,
-  "stage0_cpio_sha256": "72ca0aa4fa7399c614c3046f4eb458eef31fe26991223357485cbde6deb86a56",
+  "module_build_id": "70d2516016c6bcab94206aaee4ff34d0febce09296a7f4f4e0d708d95b6ea15e",
+  "built_at_utc": "2026-12-04T14:39:24Z",
+  "bootx64_efi_bytes": 31536128,
+  "bootx64_efi_sha256": "fb1c283877d4403248e0da665093af1799bbbf6bdcd21186e6c38b4f8aaafa5d",
+  "stage0_cpio_bytes": 29544920,
+  "stage0_cpio_sha256": "a57048ba810cbab8f2c7f3b3b0d7b7c435403e6dd1522084c7d53b92a32858c5",
   "module_count": 2126,
   "firmware_modes": [
     "uefi-x64",

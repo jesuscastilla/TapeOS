@@ -64,7 +64,30 @@ function Invoke-TapeOSHttpGetText {
 }
 
 function Get-TapeOSBaseProviders {
-    return $Script:BaseProviders
+    param(
+        [ValidateSet("auto", "free", "igpu", "dgpu")]
+        [string]$Edition = "auto"
+    )
+    switch ($Edition) {
+        "free" {
+            return @(
+                [PSCustomObject]@{ Id = "auto";       DisplayName = "Automatico (mejor base libre segun tu CPU)" },
+                [PSCustomObject]@{ Id = "androidx86"; DisplayName = "Android-x86 / Bliss OS FOSS (SourceForge / OSDN)" },
+                [PSCustomObject]@{ Id = "fydeos";     DisplayName = "openFyde x86_64 FOSS (GitHub Releases)" }
+            )
+        }
+        { $_ -in @("igpu", "dgpu") } {
+            return @(
+                [PSCustomObject]@{ Id = "auto";     DisplayName = "Automatico (Google Oficial - recomendado)" },
+                [PSCustomObject]@{ Id = "google";   DisplayName = "Google Oficial (dl.google.com - GoogleBook OS)" },
+                [PSCustomObject]@{ Id = "crostech"; DisplayName = "cros.tech (Recoveries oficiales GoogleBook OS)" },
+                [PSCustomObject]@{ Id = "fydeos";   DisplayName = "FydeOS for PC (fydeos.io)" }
+            )
+        }
+        default {
+            return $Script:BaseProviders
+        }
+    }
 }
 
 function Get-TapeOSCrosTechGooglebooks {
@@ -115,13 +138,22 @@ function Get-TapeOSCrosTechGooglebooks {
 function Get-TapeOSProviderTargets {
     param(
         [ValidateSet("auto", "google", "crostech", "fydeos", "androidx86")]
-        [string]$Provider = "auto"
+        [string]$Provider = "auto",
+        [ValidateSet("auto", "free", "igpu", "dgpu")]
+        [string]$Edition = "auto"
     )
     $autoItem = @([PSCustomObject]@{ Id = "auto"; Label = "Automatica (segun CPU, GPU y fabricante)" })
     switch ($Provider) {
         "google"     { return ($autoItem + $Script:DefaultRecoveries) }
         "crostech"   { return ($autoItem + @(Get-TapeOSCrosTechGooglebooks)) }
-        "fydeos"     { return ($autoItem + $Script:FydeBases) }
+        "fydeos" {
+            if ($Edition -eq "free") {
+                return ($autoItem + @($Script:FydeBases | Where-Object { $_.Id -eq "openfyde" }))
+            } elseif ($Edition -in @("igpu", "dgpu")) {
+                return ($autoItem + @($Script:FydeBases | Where-Object { $_.Id -ne "openfyde" }))
+            }
+            return ($autoItem + $Script:FydeBases)
+        }
         "androidx86" { return ($autoItem + $Script:FreeBases) }
         default      { return $autoItem }
     }
@@ -349,6 +381,14 @@ function Resolve-TapeOSUpstreamBase {
         else { $effProvider = "google" }
     }
 
+    # Prevenir combinaciones incompatibles entre edicion del Framework e imagen base
+    if ($Edition -eq "free" -and $effProvider -in @("google", "crostech")) {
+        throw "Las imagenes de GoogleBook OS ($effProvider) requieren TapeOS Integrada o TapeOS Dedicada. Para TapeOS Free usa Android-x86 / Bliss OS o openFyde."
+    }
+    if ($Edition -in @("igpu", "dgpu") -and $effProvider -eq "androidx86") {
+        throw "Las imagenes ISO de Android-x86 / Bliss OS requieren el paquete TapeOS Free (-Edition free). Para TapeOS Integrada/Dedicada usa Google Oficial, cros.tech o FydeOS."
+    }
+
     $effTarget = if ($Target) { $Target.Trim() } else { "auto" }
     switch ($effProvider) {
         "google" {
@@ -569,6 +609,6 @@ function Start-TapeOSDownload {
     return $DestinationFile
 }
 
-Export-ModuleMember -Function Get-TapeOSBaseProviders, Get-TapeOSProviderTargets, Resolve-TapeOSUpstreamBase,
-    Get-TapeOSRecoveries, Get-TapeOSCrosTechInfo, Get-TapeOSFydeInfo, Get-TapeOSAndroidX86Info,
-    Get-TapeOSRecoveryInfo, Get-TapeOSFreeBaseInfo, Start-TapeOSDownload
+Export-ModuleMember -Function Invoke-TapeOSHttpGetText, Get-TapeOSBaseProviders, Get-TapeOSProviderTargets,
+    Resolve-TapeOSUpstreamBase, Get-TapeOSRecoveries, Get-TapeOSCrosTechInfo, Get-TapeOSFydeInfo,
+    Get-TapeOSAndroidX86Info, Get-TapeOSRecoveryInfo, Get-TapeOSFreeBaseInfo, Start-TapeOSDownload

@@ -121,25 +121,22 @@ Write-Host ""
 Write-Host "  Edicion elegida: $(Get-TapeOSEditionLabel -Edition $Edition)" -ForegroundColor Cyan
 Write-Host ""
 
-# --- 3. Servidor oficial de imagen base ---
+# --- 3. Servidor oficial de imagen base (filtrado por compatibilidad con la edicion) ---
 if (-not $ImagePath) {
     if (-not $Provider) {
-        Write-Host "[3/5] Elige el servidor oficial para descargar la imagen base:" -ForegroundColor Green
-        Write-Host "  A) Automatico (recomendado segun edicion y hardware)"
-        Write-Host "  1) Google Oficial (dl.google.com: recoveries GoogleBook OS moonstone, ruby, lapis, mica, quartz)"
-        Write-Host "  2) cros.tech (cros.tech/googlebook/: indice en vivo de recoveries GoogleBook OS)"
-        Write-Host "  3) FydeOS / openFyde (fydeos.io / GitHub: iris, apu, slim, hd, openfyde)"
-        Write-Host "  4) Android-x86 / Bliss OS FOSS (SourceForge / OSDN: android-x86 9.0-r2, Bliss OS 16 FOSS)"
-        $psel = (Read-Host "Servidor (A/1/2/3/4)").Trim().ToLower()
-        switch ($psel) {
-            "1" { $Provider = "google" }
-            "2" { $Provider = "crostech" }
-            "3" { $Provider = "fydeos" }
-            "4" { $Provider = "androidx86" }
-            default { $Provider = "auto" }
+        $compatProviders = @(Get-TapeOSBaseProviders -Edition $Edition)
+        Write-Host "[3/5] Elige el servidor oficial compatible para descargar la imagen base:" -ForegroundColor Green
+        for ($pi = 0; $pi -lt $compatProviders.Count; $pi++) {
+            Write-Host "  $pi) $($compatProviders[$pi].DisplayName) [$($compatProviders[$pi].Id)]"
+        }
+        $psel = (Read-Host "Servidor (Enter o 0 para automatico)").Trim()
+        if ($psel -match '^\d+$' -and [int]$psel -ge 0 -and [int]$psel -lt $compatProviders.Count) {
+            $Provider = [string]$compatProviders[[int]$psel].Id
+        } else {
+            $Provider = "auto"
         }
         if ($Provider -ne "auto") {
-            $targets = @(Get-TapeOSProviderTargets -Provider $Provider)
+            $targets = @(Get-TapeOSProviderTargets -Provider $Provider -Edition $Edition)
             Write-Host ""
             Write-Host "  Variantes disponibles en ${Provider}:" -ForegroundColor Cyan
             for ($ti = 0; $ti -lt $targets.Count; $ti++) {

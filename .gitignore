@@ -107,3 +107,5 @@ prompts/
 *.prompts.xml
 copilot-instructions.md
 .github/copilot-instructions.md
+.codex/
+.cavemanrc

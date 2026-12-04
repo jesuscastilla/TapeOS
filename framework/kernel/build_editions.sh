@@ -198,8 +198,13 @@ mkdir -p "\$OUTDIR"
 
 python3 /host/framework/kernel/configure_editions.py --edition $ED --ksrc /build/src /cfg/base.config "\$OUTDIR/.config"
 CMDLINE=\$(cat /host/framework/kernel/cmdline.txt)
-if [ "$ED" = "dgpu" ]; then
-  CMDLINE="\$CMDLINE nouveau.modeset=1 nouveau.atomic=1"
+if [ "$ED" = "free" ]; then
+  CMDLINE=\$(echo "\$CMDLINE" | sed -e 's/androidboot\.hardware=[^ ]* *//g' -e 's/androidboot\.slot_suffix=[^ ]* *//g')
+  CMDLINE="\$CMDLINE usbcore.autosuspend=-1"
+elif [ "$ED" = "dgpu" ]; then
+  CMDLINE="\$CMDLINE nouveau.modeset=1 nouveau.atomic=1 usbcore.autosuspend=-1"
+else
+  CMDLINE="\$CMDLINE usbcore.autosuspend=-1"
 fi
 /build/src/scripts/config --file "\$OUTDIR/.config" \\
   --set-str CMDLINE "\$CMDLINE" \\
@@ -266,20 +271,26 @@ EOF
 set timeout=5
 set default=0
 
+if [ -e /EFI/BOOT/KERNELX64.EFI ]; then
+    set kimg=/EFI/BOOT/KERNELX64.EFI
+else
+    set kimg=/EFI/BOOT/BOOTX64.EFI
+fi
+
 menuentry "TapeOS Free" {
-    linux /EFI/BOOT/BOOTX64.EFI options=$DEF_OPTS usbcore.autosuspend=-1
+    linux \$kimg options=$DEF_OPTS usbcore.autosuspend=-1
 }
 
 menuentry "TapeOS Free (Modo seguro / graficos VESA)" {
-    linux /EFI/BOOT/BOOTX64.EFI nomodeset options=gpu-vesa-safe,$DEF_OPTS loglevel=7 usbcore.autosuspend=-1
+    linux \$kimg nomodeset HWACCEL=0 options=gpu-vesa-safe,$DEF_OPTS loglevel=7 usbcore.autosuspend=-1
 }
 
 menuentry "TapeOS Free (Diagnostico detallado)" {
-    linux /EFI/BOOT/BOOTX64.EFI options=$DEF_OPTS loglevel=7 usbcore.autosuspend=-1
+    linux \$kimg options=$DEF_OPTS loglevel=7 usbcore.autosuspend=-1
 }
 
 menuentry "Instalar TapeOS Free en disco interno" {
-    linux /EFI/BOOT/BOOTX64.EFI mode=install options=$DEF_OPTS usbcore.autosuspend=-1
+    linux \$kimg mode=install options=$DEF_OPTS usbcore.autosuspend=-1
 }
 
 menuentry "Apagar el equipo" {
@@ -308,20 +319,26 @@ CFGEOF
 set timeout=4
 set default=0
 
+if [ -e /EFI/BOOT/KERNELX64.EFI ]; then
+    set kimg=/EFI/BOOT/KERNELX64.EFI
+else
+    set kimg=/EFI/BOOT/BOOTX64.EFI
+fi
+
 menuentry "TapeOS" {
-    linux /EFI/BOOT/BOOTX64.EFI options=$DEF_OPTS usbcore.autosuspend=-1
+    linux \$kimg options=$DEF_OPTS usbcore.autosuspend=-1
 }
 
 menuentry "TapeOS (Modo seguro / sin aceleracion grafica)" {
-    linux /EFI/BOOT/BOOTX64.EFI nomodeset options=gpu-vesa-safe,$DEF_OPTS loglevel=7 usbcore.autosuspend=-1
+    linux \$kimg nomodeset options=gpu-vesa-safe,$DEF_OPTS loglevel=7 usbcore.autosuspend=-1
 }
 
 menuentry "TapeOS (Diagnostico detallado)" {
-    linux /EFI/BOOT/BOOTX64.EFI options=$DEF_OPTS loglevel=7 usbcore.autosuspend=-1
+    linux \$kimg options=$DEF_OPTS loglevel=7 usbcore.autosuspend=-1
 }
 
 menuentry "Instalar TapeOS en disco interno" {
-    linux /EFI/BOOT/BOOTX64.EFI mode=install options=$DEF_OPTS usbcore.autosuspend=-1
+    linux \$kimg mode=install options=$DEF_OPTS usbcore.autosuspend=-1
 }
 
 menuentry "Apagar el equipo" {
@@ -347,24 +364,30 @@ CFGEOF
 set timeout=4
 set default=0
 
+if [ -e /EFI/BOOT/KERNELX64.EFI ]; then
+    set kimg=/EFI/BOOT/KERNELX64.EFI
+else
+    set kimg=/EFI/BOOT/BOOTX64.EFI
+fi
+
 menuentry "TapeOS" {
-    linux /EFI/BOOT/BOOTX64.EFI options=$DEF_OPTS nouveau.modeset=1 nouveau.atomic=1 usbcore.autosuspend=-1
+    linux \$kimg options=$DEF_OPTS nouveau.modeset=1 nouveau.atomic=1 usbcore.autosuspend=-1
 }
 
 menuentry "TapeOS (Alta resolucion 4K sin limite de reloj)" {
-    linux /EFI/BOOT/BOOTX64.EFI options=$DEF_OPTS nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 usbcore.autosuspend=-1
+    linux \$kimg options=$DEF_OPTS nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 usbcore.autosuspend=-1
 }
 
 menuentry "TapeOS (Modo seguro / sin aceleracion grafica)" {
-    linux /EFI/BOOT/BOOTX64.EFI nomodeset options=gpu-vesa-safe,$DEF_OPTS loglevel=7 usbcore.autosuspend=-1
+    linux \$kimg nomodeset options=gpu-vesa-safe,$DEF_OPTS loglevel=7 usbcore.autosuspend=-1
 }
 
 menuentry "TapeOS (Diagnostico detallado)" {
-    linux /EFI/BOOT/BOOTX64.EFI options=$DEF_OPTS loglevel=7 nouveau.modeset=1 nouveau.atomic=1 usbcore.autosuspend=-1
+    linux \$kimg options=$DEF_OPTS loglevel=7 nouveau.modeset=1 nouveau.atomic=1 usbcore.autosuspend=-1
 }
 
 menuentry "Instalar TapeOS en disco interno" {
-    linux /EFI/BOOT/BOOTX64.EFI mode=install options=$DEF_OPTS nouveau.modeset=1 nouveau.atomic=1 usbcore.autosuspend=-1
+    linux \$kimg mode=install options=$DEF_OPTS nouveau.modeset=1 nouveau.atomic=1 usbcore.autosuspend=-1
 }
 
 menuentry "Apagar el equipo" {

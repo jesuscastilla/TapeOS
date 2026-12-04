@@ -1,12 +1,12 @@
 {
   "edition": "free",
   "kernel_release": "6.18.21-tapeos-free",
-  "module_build_id": "1b198fea29e3537e4df5ace789fbe100bcc0fa5279c0102c697b12bccff3e22a",
-  "built_at_utc": "2026-11-28T00:29:47Z",
-  "bootx64_efi_bytes": 31618048,
-  "bootx64_efi_sha256": "dced6950bb8f8f109fdbf4dbc47102e5d927fd306a12c1be23454a8fdcebb411",
-  "stage0_cpio_bytes": 30170372,
-  "stage0_cpio_sha256": "4009efd5e1da70a231153c575adde4c8a0e979f9953470fa7a6a3d5a679bdd1c",
+  "module_build_id": "37283b12d594f8a1bdf268ea5ee5359027d3255efb6a73a17c58067239a9fd3b",
+  "built_at_utc": "2026-12-04T14:35:52Z",
+  "bootx64_efi_bytes": 31622144,
+  "bootx64_efi_sha256": "18a987bc121a3187d807d6bc9bd1964755119f01282a359dab52df0e4169e815",
+  "stage0_cpio_bytes": 30193028,
+  "stage0_cpio_sha256": "64b100afc20623cadef5d451dbd4663dba4d46bdb1f4ac9bdd73f51e8120928f",
   "module_count": 2334,
   "firmware_modes": [
     "bios-mbr",
