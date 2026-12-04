@@ -97,6 +97,19 @@ try {
 
     [System.IO.File]::WriteAllText($bundledScript, $sb.ToString(), (New-Object System.Text.UTF8Encoding($true)))
 
+    $astTokens = $null
+    $astErrors = $null
+    $bundledAst = [System.Management.Automation.Language.Parser]::ParseFile($bundledScript, [ref]$astTokens, [ref]$astErrors)
+    if ($astErrors -and $astErrors.Count -gt 0) {
+        throw ("Error de sintaxis en el script unificado: " + ($astErrors | ForEach-Object { $_.ToString() } | Select-Object -First 3) -join "; ")
+    }
+    $badKws = @("try", "catch", "finally", "if", "elseif", "else", "switch", "foreach", "while", "do")
+    $badHits = $bundledAst.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and ($badKws -contains $n.GetCommandName()) }, $true)
+    if ($badHits -and $badHits.Count -gt 0) {
+        $firstBad = $badHits[0]
+        throw ("Palabra clave de PowerShell interpretada como comando en linea {0}: {1}" -f $firstBad.Extent.StartLineNumber, $firstBad.Extent.Text)
+    }
+
     Write-Host "[TapeOS] Compilando $exeOut (version Win32 $win32Version) ..."
     $ps2exeArgs = @{
         inputFile    = $bundledScript

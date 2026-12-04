@@ -10,7 +10,8 @@ $Here = if ($PSScriptRoot) {
 } else {
     [System.AppDomain]::CurrentDomain.BaseDirectory.TrimEnd('\')
 }
-$Assets = Join-Path (Split-Path -Parent $Here) "assets"
+$HereParent = Split-Path -Parent $Here
+$Assets = if ($HereParent) { Join-Path $HereParent "assets" } else { Join-Path $Here "assets" }
 if ((-not (Test-Path -LiteralPath $Assets)) -and $Global:TapeOSEmbeddedAssetsDir -and (Test-Path -LiteralPath $Global:TapeOSEmbeddedAssetsDir)) {
     $Assets = $Global:TapeOSEmbeddedAssetsDir
 }
@@ -26,7 +27,7 @@ function Find-TapeOSProjectRoot {
         if (-not $parent -or $parent -eq $cur) { break }
         $cur = $parent
     }
-    return (try { [System.IO.Path]::GetFullPath((Join-Path $StartDir "..\..")) } catch { $StartDir })
+    return $StartDir
 }
 
 $RepoRoot = Find-TapeOSProjectRoot -StartDir $Here

@@ -22,8 +22,9 @@ en Git bajo los tags `v1.0.0-alpha.*`.
 - **Permisos POSIX en volúmenes `ext4`, Modo Seguro `nomodeset` y máquinas virtuales sin VirGL (`stage0_init.sh`, `hook.sh`, `early_patch.sh`, `install.sh`, `make_tapeos_image.sh`)**:
   - Corregido el fallo `cannot execv('/postinstall/tapeos/soft_gk'): Permission denied` y el reinicio de `zygote` cuando el volumen `TAPEOS` está en `ext4` (instalaciones a SSD/NVMe o imágenes `>= 4 GiB`), normalizando permisos `0755`/`0644` (`0:0`), preparando los binarios y librerías parcheadas/Vulkan en `tmpfs` (`/tmp/tapeos_rt`, `0755`) antes de `mount --bind` y habilitando `ext4` automático en `install.sh` si algún payload supera 4 GiB.
   - Activación inmediata de `GPU_SW=1` (SwiftShader + `minigbm` lineal) bajo `nomodeset` o framebuffer puro (`simpledrm`), y detección automática de `virtio_gpu` sin aceleración 3D (`-virgl`) en `TapeOS Free`.
-- **Rediseño y simplificación del instalador de Windows (`TapeOS-Installer.ps1`, `TapeOS-CLI.ps1`, `BaseDownloader.psm1`)**:
+- **Rediseño y simplificación del instalador de Windows (`TapeOS-Installer.ps1`, `TapeOS-CLI.ps1`, `BaseDownloader.psm1`, `tools/build-exe.ps1`)**:
   - Reestructurada la interfaz gráfica en un asistente claro de **3 pasos** con tarjetas visuales de hardware, modo automático recomendado de 1 clic, filtrado estricto de servidores oficiales compatibles por edición (impidiendo combinaciones inválidas como mezclar `dgpu` con una ISO de Android-x86), selector único inteligente de archivo local (`.zip`/`.xz`/`.iso`/`.img`), tarjeta de resumen previa e indicador de 4 etapas en vivo.
+  - Corregido el arranque autónomo del `.exe` fuera del repositorio en PowerShell 5.1 (`Find-TapeOSProjectRoot` evitaba el patrón `return (try { ... })` que invocaba `try` como cmdlet y protegía rutas en raíz de unidad como `D:\`), añadiendo validación AST de palabras clave en `tools/build-exe.ps1`.
 
 ## [2.0.0-alpha.5] — 30-11-2026
 

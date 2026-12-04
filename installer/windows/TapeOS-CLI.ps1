@@ -30,7 +30,7 @@ function Find-TapeOSProjectRoot {
         if (-not $parent -or $parent -eq $cur) { break }
         $cur = $parent
     }
-    return (try { [System.IO.Path]::GetFullPath((Join-Path $StartDir "..\..")) } catch { $StartDir })
+    return $StartDir
 }
 
 $Root = Find-TapeOSProjectRoot -StartDir $Here
