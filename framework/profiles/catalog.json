@@ -12,7 +12,7 @@
   "editions": [
     {
       "id": "free",
-      "name": "Free (Sin Google / Legacy MBR & UEFI)",
+      "name": "TapeOS Free (sin servicios de Google)",
       "path": "framework/editions/free",
       "kernel_suffix": "-tapeos-free",
       "requires_avx2": false,
@@ -20,31 +20,19 @@
         "bios-mbr",
         "uefi-x64"
       ],
-      "when": "Selected when user chooses Free (non-Google / Android-x86 / AOSP), OR host CPU lacks AVX2, OR host boots via Legacy BIOS / MBR."
+      "when": "Selected when user chooses TapeOS Free (100% FOSS AOSP without Google services), OR host CPU lacks AVX2. Automatically uses integrated or dedicated GPUs depending on host hardware."
     },
     {
-      "id": "igpu",
-      "name": "Normal (Gráficos Integrados Intel o AMD)",
-      "path": "framework/editions/igpu",
-      "kernel_suffix": "-tapeos-igpu",
+      "id": "full",
+      "name": "TapeOS Completa (con servicios de Google)",
+      "path": "framework/editions/full",
+      "kernel_suffix": "-tapeos-full",
       "requires_avx2": true,
       "firmware_modes": [
         "uefi-x64",
         "bios-mbr"
       ],
-      "when": "Selected for laptops, 2-in-1s, mini-PCs, handhelds, and desktops with Intel HD/UHD/Iris/Xe/Xe2 or AMD Radeon APU integrated graphics (and no active discrete GPU driving displays)."
-    },
-    {
-      "id": "dgpu",
-      "name": "Dedicada (NVIDIA GeForce/RTX, AMD Radeon RX, Intel Arc dGPU)",
-      "path": "framework/editions/dgpu",
-      "kernel_suffix": "-tapeos-dgpu",
-      "requires_avx2": true,
-      "firmware_modes": [
-        "uefi-x64",
-        "bios-mbr"
-      ],
-      "when": "Selected when a discrete GPU (NVIDIA PCI 10de, AMD Radeon RX dGPU PCI 1002, or Intel Arc dGPU) drives the display or is present in a gaming desktop/workstation/Optimus laptop."
+      "when": "Selected for PCs, laptops, 2-in-1s, mini-PCs, and workstations with AVX2 CPUs. Includes full Google services and automatically uses integrated GPUs (Intel i915/Xe, AMD Radeon APU) or dedicated GPUs (NVIDIA NVK, AMD Radeon RX RADV, Intel Arc) depending on host hardware."
     }
   ],
   "profiles": [

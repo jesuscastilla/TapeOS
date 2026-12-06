@@ -97,23 +97,22 @@ Write-Host "  Recomendacion: $($Hw.Recommendations.Edition) (recovery: $($Hw.Rec
 Write-Host ""
 
 if (-not $Hw.CPU.HasAVX2) {
-    Write-Host "  AVISO: esta CPU no tiene AVX2. Las ediciones Integrada y Dedicada no arrancaran;" -ForegroundColor Yellow
+    Write-Host "  AVISO: esta CPU no tiene AVX2. TapeOS Completa no arrancara en este PC;" -ForegroundColor Yellow
     Write-Host "  se recomienda TapeOS Free." -ForegroundColor Yellow
     Write-Host ""
 }
 
 # --- 2. Seleccion de edicion ---
-Write-Host "[2/5] Elige la edicion:" -ForegroundColor Green
+Write-Host "[2/5] Elige la edicion de TapeOS:" -ForegroundColor Green
 Write-Host "  A) Automatica (recomendada): $($Hw.Recommendations.Edition)"
-Write-Host "  1) TapeOS Free (sin Google: Bliss OS / Android-x86)"
-Write-Host "  2) TapeOS Integrada (graficos integrados Intel/AMD)"
-Write-Host "  3) TapeOS Dedicada (NVIDIA NVK / AMD RADV / Intel Arc)"
-$sel = (Read-Host "Opcion (A/1/2/3)").Trim().ToLower()
+Write-Host "  1) TapeOS Free (sin servicios de Google - GPU integrada o dedicada)"
+Write-Host "  2) TapeOS Completa (con servicios de Google - GPU integrada o dedicada)"
+$sel = (Read-Host "Opcion (A/1/2)").Trim().ToLower()
 $Edition = "auto"
 switch ($sel) {
     "1" { $Edition = "free" }
-    "2" { $Edition = "igpu" }
-    "3" { $Edition = "dgpu" }
+    "2" { $Edition = "full" }
+    "3" { $Edition = "full" }
     default { $Edition = "auto" }
 }
 $Edition = Resolve-TapeOSEdition -Preference $Edition -Hardware $Hw

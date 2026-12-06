@@ -150,6 +150,7 @@ copy_and_verify_payloads() {
 
   chmod 0755 "$(dirname "$_dst_t")" "$_dst_t" 2>/dev/null || true
   chmod 0755 "$_dst_t"/*.sh "$_dst_t"/soft_gk "$_dst_t"/tapeos_lid_open "$_dst_t"/tapeos_fp \
+    "$_dst_t"/tapeos_ddcci "$_dst_t"/tapeos_splash "$_dst_t"/tapeos_patch_diag \
     "$_dst_t"/crossystem "$_dst_t"/patched/*.so "$_dst_t"/vulkan/*.so "$_dst_t"/ksu/*.sh \
     "$_dst_t"/ksu/ksud "$_dst_t"/installer/bin/* 2>/dev/null || true
 }

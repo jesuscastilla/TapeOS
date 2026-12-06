@@ -39,7 +39,7 @@ case "$ARCH" in
   arm64) echo "AVISO: este Mac es Apple Silicon; TapeOS es x86_64. La imagen se graba para usarla en un PC, no en este Mac." ;;
 esac
 # Los Macs Intel sin AVX2 necesitan TapeOS Free si el destino es este mismo Mac
-ED_AUTO="igpu"
+ED_AUTO="full"
 if [ "$ARCH" = "x86_64" ]; then
   FEAT="$(sysctl -n machdep.cpu.features 2>/dev/null || true) $(sysctl -n machdep.cpu.leaf7_features 2>/dev/null || true)"
   printf '%s' "$FEAT" | tr '[:upper:]' '[:lower:]' | grep -q avx2 2>/dev/null || ED_AUTO=free
@@ -47,12 +47,14 @@ fi
 
 # --- 2. Edicion ---
 log "Edicion recomendada: $ED_AUTO"
-echo "Elige la edicion:  [A] Automatica ($ED_AUTO)   1) Free   2) Integrada   3) Dedicada"
+echo "Elige la edicion:"
+echo "  [A] Automatica ($ED_AUTO)"
+echo "  1) TapeOS Free (sin servicios de Google)"
+echo "  2) TapeOS Completa (con servicios de Google)"
 printf "> "; read ANS || die "no se pudo leer la respuesta"
 case "${ANS:-A}" in
-  1) EDITION=free ;;
-  2) EDITION=igpu ;;
-  3) EDITION=dgpu ;;
+  1|free) EDITION=free ;;
+  2|full|igpu|dgpu) EDITION=full ;;
   *) EDITION=$ED_AUTO ;;
 esac
 

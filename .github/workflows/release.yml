@@ -44,7 +44,7 @@ jobs:
                 }
               }
             }
-            if ($bestTuple) { $ver = $bestTuple.Ver } else { $ver = "2.0.0-alpha.4" }
+            if ($bestTuple) { $ver = $bestTuple.Ver } else { $ver = "2.0.0-alpha.7" }
           }
           "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
           Write-Host "[TapeOS] Compilando version: $ver"
@@ -79,6 +79,7 @@ jobs:
           COMMON_ITEMS="installer/assets/images.json tapeos-config.json \
             tools/detect_hardware.sh tools/fetch_base.py tools/fetch_google_parts.py \
             tools/lp_extract.py tools/make_super.py tools/iso_extract.py tools/make_tapeos_image.sh \
+            tools/build_brand_assets.py tools/build_c_daemons.sh tools/ddcci tools/splash tools/patch-diag \
             tools/build_static_rro.py tools/build_nobattery_overlays.sh tools/nobattery-overlays \
             framework/profiles framework/bases framework/editions framework/runtime \
             README.es.md CHANGELOG.md LICENSE"

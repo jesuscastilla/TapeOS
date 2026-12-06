@@ -1,16 +1,15 @@
 #!/bin/sh
-# Assemble a bootable TapeOS disk image (.img) for any of the 3 Framework editions:
-#   - free : BIOS MBR Legacy + UEFI dual-bootable (Android-x86 / AOSP system.sfs or system.img)
-#   - igpu : UEFI GPT (or --mbr) with integrated Intel/AMD graphics stack
-#   - dgpu : UEFI GPT (or --mbr) with dedicated NVIDIA NVK + AMD RADV + Intel Arc stack
+# Assemble a bootable TapeOS disk image (.img) for the 2 Framework editions:
+#   - free : BIOS MBR Legacy + UEFI dual-bootable (Bliss OS / Android-x86 / AOSP, integrated or dedicated GPU)
+#   - full : BIOS MBR Legacy + UEFI dual-bootable (Google services, integrated Intel/AMD + dedicated NVIDIA NVK / AMD RADV / Intel Arc)
 #
 # Usage:
-#   sh tools/make_tapeos_image.sh --edition dgpu [--profiles prof1,prof2] [--mbr] [--looper] [--persist N_GB] [OUT_DIR]
+#   sh tools/make_tapeos_image.sh --edition full [--profiles prof1,prof2] [--mbr] [--looper] [--persist N_GB] [OUT_DIR]
 #   --persist N_GB: anade particion ext4 TAPEOS_DATA de N GiB (obligatoria con --looper)
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 OUT="$ROOT/dist"
-EDITION="dgpu"
+EDITION="full"
 PROVIDER="auto"
 RECOVERY="auto"
 LAYOUT="mbr"
@@ -36,13 +35,14 @@ while [ $# -gt 0 ]; do
     --data-size) shift; DATA_GB="$1" ;;
     --persist=*) PERSIST_GB="${1#*=}" ;;
     --persist) shift; PERSIST_GB="$1" ;;
-    free|igpu|dgpu) EDITION="$1" ;;
+    free|full|igpu|dgpu) EDITION="$1" ;;
     google|crostech|fydeos|androidx86) PROVIDER="$1" ;;
     ruby|lapis|moonstone|mica|quartz|fydeos-iris|fydeos-apu|fydeos-slim|fydeos-hd|openfyde|androidx86-9.0-r2|androidx86-8.1-r6|blissos-16-foss) RECOVERY="$1" ;;
     *) [ ! -e "$1" ] || [ -d "$1" ] && OUT="$1" ;;
   esac
   shift
 done
+case "$EDITION" in igpu|dgpu|standard) EDITION="full" ;; esac
 
 if [ "$MODE_TYPE" = "looper" ] && [ "${PERSIST_GB:-0}" -le 0 ]; then
   echo "error: --looper requiere --persist N_GB (particion ext4 TAPEOS_DATA persistente)" >&2
@@ -141,6 +141,7 @@ if [ -f "$RT_DIR/efi/grubx64.efi" ]; then
   cp "$ED_DIR/BOOTX64.EFI" "$STAGE/efi/EFI/BOOT/KERNELX64.EFI"
 else
   cp "$ED_DIR/BOOTX64.EFI" "$STAGE/efi/EFI/BOOT/BOOTX64.EFI"
+  cp "$ED_DIR/BOOTX64.EFI" "$STAGE/efi/EFI/BOOT/KERNELX64.EFI"
 fi
 cp "$ED_DIR/BOOTX64.EFI" "$STAGE/sys/EFI/BOOT/BOOTX64.EFI"
 cp "$ED_DIR/grub/grub.cfg" "$STAGE/efi/boot/grub/grub.cfg"
@@ -150,7 +151,7 @@ cp "$ED_DIR/tapeos.cfg" "$T/tapeos.cfg"
 
 if [ -n "$EXTRA_PROFILES" ]; then
   PROFS_SP=$(echo "$EXTRA_PROFILES" | tr ',' ' ')
-  sed -i "s|options=[^ ]*|options=$EXTRA_PROFILES|g; s|nomodeset options=$EXTRA_PROFILES|nomodeset options=gpu-vesa-safe,$EXTRA_PROFILES|g" "$STAGE/efi/boot/grub/grub.cfg" "$STAGE/efi/EFI/BOOT/grub.cfg"
+  sed -i "s|options=gpu-vesa-safe,[^ ]*|__SAFE_OPTS__|g; s|options=[^ ]*|options=$EXTRA_PROFILES|g; s|__SAFE_OPTS__|options=gpu-vesa-safe,$EXTRA_PROFILES|g" "$STAGE/efi/boot/grub/grub.cfg" "$STAGE/efi/EFI/BOOT/grub.cfg"
   sed -i "s|^PROFILES=.*|PROFILES=\"$PROFS_SP\"|" "$T/tapeos.cfg"
 fi
 [ "$MODE_TYPE" = "looper" ] && sed -i 's/^MODE=.*/MODE=boot/' "$T/tapeos.cfg"
@@ -161,7 +162,7 @@ cp -R "$ROOT/framework/profiles" "$T/profiles"
 
 for f in stage0_init.sh load_profiles.sh hwdetect.sh hook.sh optimize.sh mask_vendor_modules.sh \
          native_zygote.sh apex_patch.sh early_patch.sh crossystem system_ext_manifest.xml \
-         bootdisk.img tapeos_lid_open soft_gk tapeos_fp; do
+         bootdisk.img tapeos_lid_open soft_gk tapeos_fp tapeos_ddcci tapeos_splash tapeos_patch_diag; do
   [ -f "$RT_DIR/$f" ] && cp "$RT_DIR/$f" "$T/$f"
 done
 for d in audio display vulkan patched firmware ksu installer surface thermal a11y; do
@@ -198,7 +199,8 @@ pack_disk_image() {
     chmod 0755 "$S" "$S/sys" "$S/sys/tapeos" 2>/dev/null || true
     find "$S/sys/tapeos" -type d -exec chmod 0755 {} + 2>/dev/null || true
     chmod 0755 "$S/sys/tapeos"/*.sh "$S/sys/tapeos"/soft_gk "$S/sys/tapeos"/tapeos_lid_open \
-      "$S/sys/tapeos"/tapeos_fp "$S/sys/tapeos"/crossystem "$S/sys/busybox" \
+      "$S/sys/tapeos"/tapeos_fp "$S/sys/tapeos"/tapeos_ddcci "$S/sys/tapeos"/tapeos_splash \
+      "$S/sys/tapeos"/tapeos_patch_diag "$S/sys/tapeos"/crossystem "$S/sys/busybox" \
       "$S/sys/tapeos"/patched/*.so "$S/sys/tapeos"/vulkan/*.so "$S/sys/tapeos"/ksu/*.sh \
       "$S/sys/tapeos"/ksu/ksud "$S/sys/tapeos"/installer/bin/* 2>/dev/null || true
     mke2fs -F -q -t ext4 -E nodiscard -m 0 -L TAPEOS -d "$S/sys" p2.part
@@ -257,6 +259,13 @@ elif command -v docker >/dev/null 2>&1; then
       echo "   [aviso] payload >= 4 GiB ($MAX_FILE B): formateando TAPEOS en ext4 para superar el limite de FAT32"
       SYS_MBR_TYPE=83
       SYS_GPT_TYPE=0FC63DAF-8483-4772-8E79-3D69D8477DE4
+      chmod 0755 "$S" "$S/sys" "$S/sys/tapeos" 2>/dev/null || true
+      find "$S/sys/tapeos" -type d -exec chmod 0755 {} + 2>/dev/null || true
+      chmod 0755 "$S/sys/tapeos"/*.sh "$S/sys/tapeos"/soft_gk "$S/sys/tapeos"/tapeos_lid_open \
+        "$S/sys/tapeos"/tapeos_fp "$S/sys/tapeos"/tapeos_ddcci "$S/sys/tapeos"/tapeos_splash \
+        "$S/sys/tapeos"/tapeos_patch_diag "$S/sys/tapeos"/crossystem "$S/sys/busybox" \
+        "$S/sys/tapeos"/patched/*.so "$S/sys/tapeos"/vulkan/*.so "$S/sys/tapeos"/ksu/*.sh \
+        "$S/sys/tapeos"/ksu/ksud "$S/sys/tapeos"/installer/bin/* 2>/dev/null || true
       mke2fs -F -q -t ext4 -E nodiscard -m 0 -L TAPEOS -d "$S/sys" p2.part
     else
       SYS_MBR_TYPE=c

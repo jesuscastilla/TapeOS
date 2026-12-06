@@ -5,20 +5,39 @@
 export PATH=/bin:/sbin:/usr/bin:/usr/sbin
 
 ui_msg() {
-  echo "[TapeOS] $*" > /dev/tty0 2>/dev/null || echo "[TapeOS] $*"
+  if [ "${TAPEOS_VERBOSE:-0}" = "1" ]; then
+    echo "[TapeOS] $*" > /dev/tty0 2>/dev/null || echo "[TapeOS] $*"
+  fi
   echo "<6>tapeos-stage0: $*" > /dev/kmsg 2>/dev/null || true
 }
 log() { echo "<6>tapeos-stage0: $*" > /dev/kmsg 2>/dev/null || true; }
 shell() {
-  ui_msg "ERROR EN ARRANQUE ($1). Abriendo consola de rescate en tty1 (escribe 'exit' para continuar)."
+  echo "7 4 1 7" > /proc/sys/kernel/printk 2>/dev/null || true
+  echo "[TapeOS] BOOT ERROR ($1). Dropping to rescue shell on tty1 (type 'exit' to continue)." > /dev/tty0 2>/dev/null || true
   setsid cttyhack sh </dev/tty1 >/dev/tty1 2>&1
 }
-fail() { ui_msg "FATAL: $*"; shell "failure"; }
+fail() {
+  echo "7 4 1 7" > /proc/sys/kernel/printk 2>/dev/null || true
+  echo "[TapeOS] FATAL: $*" > /dev/tty0 2>/dev/null || echo "[TapeOS] FATAL: $*"
+  log "FATAL: $*"
+  shell "failure"
+}
+
+detect_verbose_cmdline() {
+  if grep -qE '(^| )(-v|tapeos\.verbose=1|loglevel=[456789]|debug|ignore_loglevel|mode=install|tapeos\.mode=install)( |$)' /proc/cmdline 2>/dev/null; then
+    TAPEOS_VERBOSE=1
+  else
+    TAPEOS_VERBOSE=0
+  fi
+  export TAPEOS_VERBOSE
+}
 
 if [ -z "${TAPEOS_STAGE0_CHAINED:-}" ]; then
   /bin/busybox --install -s /bin 2>/dev/null || true
   mount -t proc proc /proc
   mount -t sysfs sysfs /sys
+  mkdir -p /sys/kernel/debug 2>/dev/null || true
+  mount -t debugfs debugfs /sys/kernel/debug 2>/dev/null || true
   mount -t devtmpfs devtmpfs /dev 2>/dev/null || mount -t tmpfs -o mode=0755 tmpfs /dev
 
   [ -c /dev/console ] || mknod -m 600 /dev/console c 5 1 2>/dev/null || true
@@ -29,11 +48,12 @@ if [ -z "${TAPEOS_STAGE0_CHAINED:-}" ]; then
   [ -c /dev/tty0 ]    || mknod -m 620 /dev/tty0 c 4 0 2>/dev/null || true
   [ -c /dev/tty1 ]    || mknod -m 620 /dev/tty1 c 4 1 2>/dev/null || true
 
-  # Mantener mensajes criticos visibles en consola y respetar loglevel=7/8 de Diagnostico detallado
-  if grep -qE '(^| )(loglevel=[789]|debug|ignore_loglevel)( |$)' /proc/cmdline 2>/dev/null; then
+  detect_verbose_cmdline
+  if [ "$TAPEOS_VERBOSE" = "1" ]; then
     echo "7 4 1 7" > /proc/sys/kernel/printk 2>/dev/null || true
   else
-    echo "4 4 1 7" > /proc/sys/kernel/printk 2>/dev/null || true
+    echo "0 4 0 0" > /proc/sys/kernel/printk 2>/dev/null || true
+    printf '\033[?25l' > /dev/tty0 2>/dev/null || true
   fi
   exec </dev/console >/dev/console 2>&1
 
@@ -47,8 +67,11 @@ if [ -z "${TAPEOS_STAGE0_CHAINED:-}" ]; then
   chmod 0666 /dev/ptmx /dev/null /dev/zero /dev/tty 2>/dev/null || true
   mount -t tmpfs -o mode=1777 tmpfs /tmp 2>/dev/null || true
 
-  # Evitar carga de sermouse (provoca panic en psmouse_reset al reiniciar equipos sin raton serie)
+  # Evitar carga de sermouse y asegurar 4K + reclocking pstate=1 en nouveau desde el primer modprobe
   printf 'blacklist sermouse\ninstall sermouse /bin/true\n' > /etc/modprobe.d/tapeos-nosermouse.conf
+  if ! grep -qw nomodeset /proc/cmdline 2>/dev/null; then
+    printf 'options nouveau modeset=1 atomic=1 tapeos_cap_1080p=0 pstate=1\n' > /etc/modprobe.d/tapeos-nouveau.conf
+  fi
 
   ui_msg "Iniciando TapeOS (Linux $(uname -r)) ..."
   mdev -s 2>/dev/null || true
@@ -96,8 +119,14 @@ if [ -z "${TAPEOS_STAGE0_CHAINED:-}" ]; then
 fi
 
 # Asegurar variables y devpts incluso si se encadeno desde un stage0 antiguo
-if grep -qE '(^| )(loglevel=[789]|debug|ignore_loglevel)( |$)' /proc/cmdline 2>/dev/null; then
+detect_verbose_cmdline
+mkdir -p /sys/kernel/debug 2>/dev/null || true
+mountpoint -q /sys/kernel/debug 2>/dev/null || mount -t debugfs debugfs /sys/kernel/debug 2>/dev/null || true
+if [ "$TAPEOS_VERBOSE" = "1" ]; then
   echo "7 4 1 7" > /proc/sys/kernel/printk 2>/dev/null || true
+else
+  echo "0 4 0 0" > /proc/sys/kernel/printk 2>/dev/null || true
+  printf '\033[?25l' > /dev/tty0 2>/dev/null || true
 fi
 T=${T:-/tapeos/tapeos}
 [ -d "$T" ] || T=/tapeos
@@ -111,6 +140,9 @@ fi
 chmod 0666 /dev/ptmx 2>/dev/null || true
 mountpoint -q /tmp 2>/dev/null || mount -t tmpfs -o mode=1777 tmpfs /tmp 2>/dev/null || true
 printf 'blacklist sermouse\ninstall sermouse /bin/true\n' > /etc/modprobe.d/tapeos-nosermouse.conf
+if ! grep -qw nomodeset /proc/cmdline 2>/dev/null; then
+  printf 'options nouveau modeset=1 atomic=1 tapeos_cap_1080p=0 pstate=1\n' > /etc/modprobe.d/tapeos-nouveau.conf
+fi
 
 # Normalizar permisos POSIX (0755/0644 y propietario 0:0) cuando TAPEOS reside en ext4/f2fs/btrfs
 _tapeos_fst=$(awk '$2 == "/tapeos" {print $3; exit}' /proc/mounts 2>/dev/null)
@@ -123,17 +155,20 @@ case "$_tapeos_fst" in
                "$T/surface" "$T/thermal" "$T/a11y" "$T/a11y/bin" "$T/a11y/lib"; do
       [ -d "$_pd" ] && chmod 0755 "$_pd" 2>/dev/null || true
     done
-    chmod 0755 "$T"/*.sh "$T"/soft_gk "$T"/tapeos_lid_open "$T"/tapeos_fp "$T"/crossystem \
+    chmod 0755 "$T"/*.sh "$T"/soft_gk "$T"/tapeos_lid_open "$T"/tapeos_fp "$T"/tapeos_splash \
+      "$T"/tapeos_ddcci "$T"/tapeos_patch_diag "$T"/crossystem \
       /tapeos/busybox "$T"/patched/*.so "$T"/vulkan/*.so "$T"/ksu/*.sh "$T"/ksu/ksud \
       "$T"/installer/bin/* "$T"/installer/lib/* "$T"/audio/*.sh "$T"/surface/*.sh \
       "$T"/a11y/*.sh "$T"/a11y/bin/* 2>/dev/null || true
     chmod 0644 "$T"/tapeos.cfg "$T"/system_ext_manifest.xml "$T"/patched/MANIFEST \
-      "$T"/display/*.apk "$T"/audio/*.xml "$T"/profiles/catalog.json 2>/dev/null || true
+      "$T"/display/*.apk "$T"/display/*.png "$T"/display/*.rle "$T"/display/*.zip \
+      "$T"/audio/*.xml "$T"/profiles/catalog.json 2>/dev/null || true
     [ -d "$T/profiles" ] && find "$T/profiles" -type d -exec chmod 0755 {} + 2>/dev/null || true
     [ -d "$T/profiles" ] && find "$T/profiles" -name '*.sh' -exec chmod 0755 {} + 2>/dev/null || true
     [ -d "$T/firmware" ] && find "$T/firmware" -type d -exec chmod 0755 {} + 2>/dev/null || true
     [ -d "$T/firmware" ] && find "$T/firmware" -type f -exec chmod 0644 {} + 2>/dev/null || true
-    chown -R 0:0 "$T/patched" "$T/vulkan" "$T/soft_gk" "$T/tapeos_lid_open" "$T/tapeos_fp" "$T/crossystem" 2>/dev/null || true
+    chown -R 0:0 "$T/patched" "$T/vulkan" "$T/soft_gk" "$T"/tapeos_lid_open "$T"/tapeos_fp \
+      "$T"/tapeos_splash "$T"/tapeos_ddcci "$T"/tapeos_patch_diag "$T"/crossystem 2>/dev/null || true
     ;;
 esac
 
@@ -148,6 +183,20 @@ for _tok in $(cat /proc/cmdline 2>/dev/null); do
     mode=*|tapeos.mode=*) MODE="${_tok#*=}" ;;
   esac
 done
+
+# En modo silencioso (por defecto salvo -v o mode=install), mostrar splash grafico TapeOS
+# desde efifb/simpledrm y repintarlo automaticamente cuando KMS (nouveau/amdgpu/i915/xe) tome fb0
+SPLASH_PID=""
+if [ "$TAPEOS_VERBOSE" = "0" ] && [ "${MODE:-boot}" != "install" ] && \
+   [ -f "$T/tapeos_splash" ] && [ -f "$T/display/bootsplash.rle" ]; then
+  mkdir -p -m 0755 /tmp/tapeos_rt
+  cp -f "$T/tapeos_splash" /tmp/tapeos_rt/tapeos_splash 2>/dev/null && chmod 0755 /tmp/tapeos_rt/tapeos_splash 2>/dev/null
+  cp -f "$T/display/bootsplash.rle" /tmp/tapeos_rt/bootsplash.rle 2>/dev/null
+  if [ -x /tmp/tapeos_rt/tapeos_splash ] && [ -f /tmp/tapeos_rt/bootsplash.rle ]; then
+    /tmp/tapeos_rt/tapeos_splash /tmp/tapeos_rt/bootsplash.rle --watch >/dev/null 2>&1 &
+    SPLASH_PID=$!
+  fi
+fi
 
 [ "${LOAD_I915:-1}" = 0 ] && MODOPTS="${MODOPTS:+$MODOPTS }blacklist=i915"
 
@@ -199,6 +248,9 @@ else
 fi
 
 command -v tapeos_profiles_run >/dev/null 2>&1 && tapeos_profiles_run post
+modprobe -q i2c-dev 2>/dev/null || true
+[ -w /sys/module/nouveau/parameters/tapeos_cap_1080p ] && echo 0 > /sys/module/nouveau/parameters/tapeos_cap_1080p 2>/dev/null || true
+mdev -s 2>/dev/null || true
 
 # MODE semantics (from tapeos.cfg or kernel cmdline mode=):
 #   boot | live | ask  -> arrancar Android desde el volumen TapeOS (el menu de eleccion es GRUB)
@@ -404,17 +456,15 @@ if [ "$IS_FYDE_ROOTFS" = "0" ]; then
       printf '<?xml version="1.0" encoding="utf-8"?>\n<manifest version="1.0" type="device">\n</manifest>\n' > /tmp/tapeos_fakeboot.xml
       mount --bind /tmp/tapeos_fakeboot.xml /new/system/vendor/etc/vintf/manifest/android.hardware.boot@1.2.xml 2>/dev/null || true
     fi
-    if [ -d /sys/class/dmi/id ] && [ -f /new/system/vendor/etc/device.prop ]; then
-      _dp_prod=$(cat /sys/class/dmi/id/product_name 2>/dev/null | tr -d '\r\n' || echo "TapeOS-PC")
-      _dp_vend=$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null | tr -d '\r\n' || echo "TapeOS")
-      _dp_brd=$(cat /sys/class/dmi/id/board_name 2>/dev/null | tr -d '\r\n' || echo "Desktop")
-      cat > /tmp/tapeos_device.prop <<DPEOF
-ro.product.bliss.device=${_dp_prod:-TapeOS-PC}
-ro.product.bliss.name=${_dp_prod:-TapeOS-PC}
-ro.product.bliss.brand=${_dp_vend:-TapeOS}
-ro.product.bliss.manufacturer=${_dp_vend:-TapeOS}
-ro.product.bliss.model=${_dp_brd:-Desktop}
-ro.product.board=${_dp_brd:-Desktop}
+    if [ -f /new/system/vendor/etc/device.prop ]; then
+      cat > /tmp/tapeos_device.prop <<'DPEOF'
+ro.product.bliss.device=tapeos
+ro.product.bliss.name=TapeOS
+ro.product.bliss.brand=TapeOS
+ro.product.bliss.manufacturer=DiploTech
+ro.product.bliss.model=TapeOS
+ro.product.marketname=TapeOS
+ro.product.board=x86_64
 DPEOF
       mount --bind /tmp/tapeos_device.prop /new/system/vendor/etc/device.prop 2>/dev/null || true
     fi
@@ -430,34 +480,66 @@ DPEOF
     fi
     if [ -f /new/system/etc/init.sh ]; then
       cat > /tmp/tapeos_free_hdr.sh <<'FHDR'
-for _c in /sys/class/drm/card[0-9]; do
-  [ -e "$_c/device/driver" ] || continue
-  _d=$(readlink "$_c/device/driver" 2>/dev/null)
-  case "$_d" in
-    *simple-framebuffer*|*simpledrm*|*efifb*|*vesafb*|*bochs*) continue ;;
-    *virtio_gpu*|*virtio-pci*)
-      if ! dmesg 2>/dev/null | grep -q 'features:.*+virgl'; then
-        [ -z "${HWACCEL+x}" ] && export HWACCEL=0
-        export TAPEOS_DRM_DRV="sw_fb"
-        continue
-      fi
-      _cn=${_c##*/}
-      [ "$_cn" != "card0" ] && [ -z "${GPU_OVERRIDE+x}" ] && export GPU_OVERRIDE="$_cn"
-      export TAPEOS_DRM_DRV="$_d"
-      break
-      ;;
-    *)
-      _cn=${_c##*/}
-      [ "$_cn" != "card0" ] && [ -z "${GPU_OVERRIDE+x}" ] && export GPU_OVERRIDE="$_cn"
-      export TAPEOS_DRM_DRV="$_d"
-      break
+# Prefer dedicated KMS GPU with a connected display over an unconnected iGPU, and separate
+# master KMS node (card*) from render node (renderD*) so unprivileged apps never open card* on nouveau.
+_tp_best_c=""
+_tp_best_d=""
+for _cs in /sys/class/drm/card*-*/status; do
+  [ -f "$_cs" ] || continue
+  if grep -q '^connected' "$_cs" 2>/dev/null; then
+    _cc=${_cs%/status}; _cc=${_cc##*/}; _cc=${_cc%%-*}
+    _cd=$(readlink "/sys/class/drm/$_cc/device/driver" 2>/dev/null)
+    case "$_cd" in
+      *simple-framebuffer*|*simpledrm*|*efifb*|*vesafb*|*bochs*) continue ;;
+      *virtio_gpu*|*virtio-pci*)
+        dmesg 2>/dev/null | grep -q 'features:.*+virgl' || continue
+        ;;
+    esac
+    _tp_best_c="$_cc"; _tp_best_d="$_cd"; break
+  fi
+done
+if [ -z "$_tp_best_c" ]; then
+  for _c in /sys/class/drm/card[0-9]; do
+    [ -e "$_c/device/driver" ] || continue
+    _d=$(readlink "$_c/device/driver" 2>/dev/null)
+    case "$_d" in
+      *simple-framebuffer*|*simpledrm*|*efifb*|*vesafb*|*bochs*) continue ;;
+      *virtio_gpu*|*virtio-pci*)
+        if ! dmesg 2>/dev/null | grep -q 'features:.*+virgl'; then
+          [ -z "${HWACCEL+x}" ] && export HWACCEL=0
+          export TAPEOS_DRM_DRV="sw_fb"
+          continue
+        fi
+        _tp_best_c=${_c##*/}; _tp_best_d="$_d"; break
+        ;;
+      *)
+        _tp_best_c=${_c##*/}; _tp_best_d="$_d"; break
+        ;;
+    esac
+  done
+fi
+if [ -n "$_tp_best_c" ]; then
+  export TAPEOS_DRM_CARD="$_tp_best_c"
+  export TAPEOS_DRM_DRV="$_tp_best_d"
+  for _rn in "/sys/class/drm/$_tp_best_c/device/drm"/renderD*; do
+    [ -e "$_rn" ] && { export TAPEOS_DRM_RENDER="${_rn##*/}"; break; }
+  done
+  case "$_tp_best_d" in
+    *nouveau*)
+      # Use standard drm HWC + single-plane scanout + gbm_hack on renderD* for Maxwell/Pascal/Turing stability
+      [ -z "${HWC+x}" ] && export HWC=drm
+      [ -z "${GRALLOC+x}" ] && export GRALLOC=gbm_hack
+      export MULTI_PLANE=0
       ;;
   esac
-done
+fi
 FHDR
       cat /tmp/tapeos_free_hdr.sh /new/system/etc/init.sh | \
         sed -e 's|$(readlink /sys/class/graphics/fb0/device/driver)|${TAPEOS_DRM_DRV:-$(readlink /sys/class/graphics/fb0/device/driver)}|' \
-            -e 's|set_property ro.hardware.vulkan pastel|set_property ro.hardware.vulkan pastel; set_property persist.bliss.disable_navigation_bar true|' \
+            -e 's|start vendor.hwcomposer-2-1$|start vendor.hwcomposer-2-1; set_property persist.bliss.disable_navigation_bar true|' \
+            -e '/# Set default GPU render/i\
+	if [ -n "${TAPEOS_DRM_RENDER:-}" ]; then set_property gralloc.gbm.device /dev/dri/$TAPEOS_DRM_RENDER; fi\
+	if [ -n "${TAPEOS_DRM_CARD:-}" ]; then set_property vendor.hwc.drm.device /dev/dri/$TAPEOS_DRM_CARD; set_property hwc.drm.device /dev/dri/$TAPEOS_DRM_CARD; fi' \
             > /tmp/tapeos_free_init.sh
       chmod 0755 /tmp/tapeos_free_init.sh
       mount --bind /tmp/tapeos_free_init.sh /new/system/etc/init.sh 2>/dev/null || true
@@ -482,6 +564,12 @@ chmod 0666 /dev/fb* /dev/dri/* 2>/dev/null || true
 chmod 0666 /dev/null /dev/zero /dev/full /dev/random /dev/urandom /dev/tty /dev/ptmx 2>/dev/null || true
 
 ui_msg "Arrancando el escritorio Android de TapeOS ..."
+if [ -n "${SPLASH_PID:-}" ]; then
+  kill "$SPLASH_PID" 2>/dev/null || true
+  wait "$SPLASH_PID" 2>/dev/null || true
+  [ -x /tmp/tapeos_rt/tapeos_splash ] && [ -f /tmp/tapeos_rt/bootsplash.rle ] && \
+    /tmp/tapeos_rt/tapeos_splash /tmp/tapeos_rt/bootsplash.rle >/dev/null 2>&1 || true
+fi
 dmesg > "$L/stage0-dmesg.txt" 2>/dev/null || true
 sync
 

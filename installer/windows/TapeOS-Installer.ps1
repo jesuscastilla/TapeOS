@@ -32,7 +32,7 @@ function Find-TapeOSProjectRoot {
 
 $RepoRoot = Find-TapeOSProjectRoot -StartDir $Here
 $ModuleDir = Join-Path $Here "modules"
-$Script:Version = "2.0.0-alpha.6"
+$Script:Version = "2.0.0-alpha.7"
 
 $moduleProbes = @(
     @{ Name = "HardwareDetector"; Probe = "Get-TapeOSHardwareReport" },
@@ -129,7 +129,7 @@ $Banner = New-Object System.Windows.Forms.PictureBox
 $Banner.Dock = "Top"
 $Banner.Height = 100
 $Banner.SizeMode = [System.Windows.Forms.PictureBoxSizeMode]::Zoom
-$Banner.BackColor = [System.Drawing.Color]::FromArgb(16, 32, 48)
+$Banner.BackColor = [System.Drawing.Color]::FromArgb(11, 21, 25)
 $bannerPath = Join-Path $Assets "installer-banner.png"
 if (Test-Path -LiteralPath $bannerPath) {
     try { $Banner.Image = [System.Drawing.Image]::FromFile($bannerPath) } catch { }
@@ -242,7 +242,7 @@ $CustomPanel.Enabled = $false
 $ModeGroup.Controls.Add($CustomPanel)
 
 $EdComboLabel = New-Object System.Windows.Forms.Label
-$EdComboLabel.Text = "Variante del Framework:"
+$EdComboLabel.Text = "Edicion de TapeOS:"
 $EdComboLabel.Location = New-Object System.Drawing.Point(0, 6)
 $EdComboLabel.Size = New-Object System.Drawing.Size(185, 24)
 $CustomPanel.Controls.Add($EdComboLabel)
@@ -254,9 +254,8 @@ $EditionCombo.Anchor = $AnchorTopLeftRight
 $EditionCombo.DropDownStyle = "DropDownList"
 $EditionCombo.DisplayMember = "Label"
 $Script:EditionOptions = @(
-    [PSCustomObject]@{ Id = "dgpu"; Label = "TapeOS Dedicada (6.18.21-tapeos-dgpu: NVIDIA NVK / AMD RADV / Intel Arc / Sobremesa)" },
-    [PSCustomObject]@{ Id = "igpu"; Label = "TapeOS Integrada (6.18.21-tapeos-igpu: Portatiles y Mini-PCs Intel i915/Xe y AMD APU)" },
-    [PSCustomObject]@{ Id = "free"; Label = "TapeOS Free (6.18.21-tapeos-free: AOSP libre sin Google, UEFI + BIOS Legacy, sin requisito AVX2)" }
+    [PSCustomObject]@{ Id = "full"; Label = "TapeOS Completa (con servicios de Google y Play Store - GPU integrada o dedicada)" },
+    [PSCustomObject]@{ Id = "free"; Label = "TapeOS Free (libre sin servicios de Google - GPU integrada o dedicada, sin requisito AVX2)" }
 )
 foreach ($eo in $Script:EditionOptions) { $EditionCombo.Items.Add($eo) | Out-Null }
 $EditionCombo.SelectedIndex = 0
@@ -477,10 +476,10 @@ function Resolve-TapeOSUiEdition {
         if ($Script:Hw -and $Script:Hw.Recommendations -and $Script:Hw.Recommendations.Edition) {
             return [string]$Script:Hw.Recommendations.Edition
         }
-        return "dgpu"
+        return "full"
     }
     if ($EditionCombo.SelectedItem) { return [string]$EditionCombo.SelectedItem.Id }
-    return "dgpu"
+    return "full"
 }
 
 function Resolve-TapeOSUiProvider {
@@ -514,12 +513,12 @@ function Update-TapeOSProviderCombo {
     if ($ProviderCombo.Items.Count -gt 0) { $ProviderCombo.SelectedIndex = 0 }
     Update-TapeOSTargetCombo
 
-    if ($Script:Hw -and (-not $Script:Hw.CPU.HasAVX2) -and ($ed -in @("igpu", "dgpu"))) {
-        $EditionWarn.Text = "AVISO: Este PC carece de instrucciones AVX2. Las ediciones Integrada y Dedicada solo arrancaran si vas a usar el pendrive en otro PC moderno con AVX2; para este equipo elige TapeOS Free."
+    if ($Script:Hw -and (-not $Script:Hw.CPU.HasAVX2) -and ($ed -eq "full")) {
+        $EditionWarn.Text = "AVISO: Este PC carece de instrucciones AVX2. TapeOS Completa solo arrancara si vas a usar el pendrive en otro PC moderno con AVX2; para este equipo elige TapeOS Free."
     } elseif ($ed -eq "free") {
-        $EditionWarn.Text = "TapeOS Free utiliza una base AOSP libre sin servicios propietarios de Google y soporta tanto arranque UEFI x64 como BIOS MBR clasico."
+        $EditionWarn.Text = "TapeOS Free utiliza una base AOSP libre sin servicios de Google y soporta GPUs integradas y dedicadas, arranque UEFI x64 y BIOS MBR clasico."
     } else {
-        $EditionWarn.Text = "Solo se muestran arriba los servidores oficiales compatibles con la edicion seleccionada para evitar combinaciones invalidas."
+        $EditionWarn.Text = "TapeOS Completa incluye servicios de Google y Play Store y activa automaticamente tu GPU integrada o dedicada segun el hardware detectado."
     }
 }
 

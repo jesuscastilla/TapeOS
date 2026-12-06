@@ -30,12 +30,12 @@ case "$CHASSIS_TYPE" in
   3|4|5|6|7|13|15|16|24) IS_DESKTOP=1 ;;
 esac
 
-# Las 3 ediciones arrancan en UEFI x64 y en BIOS MBR Legacy: la recomendacion depende de CPU, GPU y chasis
-EDITION="igpu"
+# Las 2 ediciones arrancan en UEFI x64 y en BIOS MBR Legacy:
+# - full: TapeOS Completa (con servicios de Google; requiere CPU con AVX2)
+# - free: TapeOS Free (sin servicios de Google; sin requisito AVX2)
+EDITION="full"
 if [ "$HAS_AVX2" = 0 ]; then
   EDITION="free"
-elif [ "$IS_DESKTOP" = 1 ]; then
-  EDITION="dgpu"
 fi
 
 GPU_SUMMARY=""
@@ -47,13 +47,6 @@ if [ -d /sys/bus/pci/devices ]; then
         _v=$(cat "$_d/vendor" 2>/dev/null | tr '[:upper:]' '[:lower:]')
         _p=$(cat "$_d/device" 2>/dev/null | tr '[:upper:]' '[:lower:]')
         GPU_SUMMARY="${GPU_SUMMARY:+$GPU_SUMMARY, }${_v#0x}:${_p#0x}"
-        if [ "$EDITION" != "free" ]; then
-          [ "$_v" = "0x10de" ] && EDITION="dgpu"
-          case "$_v:$_p" in
-            0x8086:0x569*|0x8086:0x56a*|0x8086:0xe20*|0x1002:0x67*|0x1002:0x68*|0x1002:0x73*|0x1002:0x74*|0x1002:0x75*)
-              EDITION="dgpu" ;;
-          esac
-        fi
         ;;
     esac
   done

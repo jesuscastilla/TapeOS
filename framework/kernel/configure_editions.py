@@ -104,26 +104,7 @@ EDITION_SCAN_DIRS = {
         'drivers/ufs',
         'drivers/thunderbolt',
     ],
-    'igpu': COMMON_SCAN_DIRS + [
-        'drivers/net/ethernet/realtek',
-        'drivers/net/ethernet/intel',
-        'drivers/net/ethernet/atheros',
-        'drivers/net/ethernet/broadcom',
-        'drivers/net/ethernet/marvell',
-        'drivers/net/ethernet/aquantia',
-        'drivers/net/ethernet/mediatek',
-        'drivers/net/ethernet/amd',
-        'drivers/ufs',
-        'drivers/thunderbolt',
-        'drivers/misc/mei',
-        'drivers/powercap',
-        'drivers/thermal/intel',
-        'drivers/media/usb/uvc',
-        'sound/soc/intel',
-        'sound/soc/amd',
-        'drivers/hwmon',
-    ],
-    'dgpu': COMMON_SCAN_DIRS + [
+    'full': COMMON_SCAN_DIRS + [
         'drivers/net/ethernet/realtek',
         'drivers/net/ethernet/intel',
         'drivers/net/ethernet/atheros',
@@ -682,33 +663,9 @@ EDITION_OVERRIDES = {
         'SONYPI_COMPAT': 'y',
         'USB_GSPCA': 'm',
     },
-    'igpu': {
+    'full': {
         **MODERN_PLATFORM_OVERRIDES,
-        'LOCALVERSION': '"-tapeos-igpu"',
-        'DRM_I915': 'm',
-        'DRM_I915_DP_TUNNEL': 'y',
-        'DRM_XE': 'm',
-        'DRM_XE_DISPLAY': 'y',
-        'DRM_XE_DP_TUNNEL': 'y',
-        'DRM_AMDGPU': 'm',
-        'DRM_AMDGPU_SI': 'y',
-        'DRM_AMDGPU_CIK': 'y',
-        'DRM_AMDGPU_USERPTR': 'y',
-        'DRM_AMD_ACP': 'y',
-        'DRM_AMD_DC': 'y',
-        'DRM_AMD_DC_FP': 'y',
-        'HSA_AMD': 'y',
-        'HSA_AMD_SVM': 'y',
-        'DRM_RADEON': 'm',
-        'DRM_NOUVEAU': 'n',
-        'DRM_UDL': 'm',
-        'DRM_GUD': 'm',
-        'SSB': 'm',
-        'BCMA': 'm',
-    },
-    'dgpu': {
-        **MODERN_PLATFORM_OVERRIDES,
-        'LOCALVERSION': '"-tapeos-dgpu"',
+        'LOCALVERSION': '"-tapeos-full"',
         'DRM_NOUVEAU': 'm',
         'DRM_NOUVEAU_BACKLIGHT': 'y',
         'DRM_NOUVEAU_SVM': 'y',
@@ -763,17 +720,11 @@ REQUIRED_PER_EDITION = {
         'IWLWIFI', 'IWLDVM', 'IWLMVM', 'ATH9K', 'B43', 'RT2800PCI', 'R8169', 'E1000E',
         'SND_HDA_INTEL', 'SND_INTEL8X0',
     ],
-    'igpu': [
-        'ANDROID_BINDER_IPC', 'BLK_DEV_NVME', 'VMD', 'EROFS_FS', 'EXT4_FS',
-        'DRM_I915', 'DRM_XE', 'DRM_AMDGPU', 'DRM_AMD_DC',
-        'IWLWIFI', 'IWLMVM', 'IWLMLD', 'ATH12K', 'RTW89', 'BT_QCA', 'BT_INTEL_PCIE',
-        'SOUNDWIRE_INTEL', 'SND_SOC_AMD_SOUNDWIRE', 'VIDEO_INTEL_IPU6', 'USB4',
-    ],
-    'dgpu': [
+    'full': [
         'ANDROID_BINDER_IPC', 'BLK_DEV_NVME', 'VMD', 'EROFS_FS', 'EXT4_FS',
         'DRM_NOUVEAU', 'DRM_AMDGPU', 'DRM_AMD_DC', 'DRM_XE', 'DRM_I915',
-        'IWLWIFI', 'IWLMVM', 'IWLMLD', 'ATH12K', 'RTW89', 'BT_QCA', 'R8169', 'IGC',
-        'SOUNDWIRE_INTEL', 'VIDEO_INTEL_IPU6', 'USB4',
+        'IWLWIFI', 'IWLMVM', 'IWLMLD', 'ATH12K', 'RTW89', 'BT_QCA', 'BT_INTEL_PCIE', 'R8169', 'IGC',
+        'SOUNDWIRE_INTEL', 'SND_SOC_AMD_SOUNDWIRE', 'VIDEO_INTEL_IPU6', 'USB4',
     ],
 }
 
@@ -802,15 +753,15 @@ def render_config(values: dict[str, str]) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description='Generate or check 3-edition TapeOS kernel .config files.')
-    parser.add_argument('--edition', choices=('free', 'igpu', 'dgpu'), help='Target edition')
+    parser = argparse.ArgumentParser(description='Generate or check 2-edition TapeOS kernel .config files (free and full).')
+    parser.add_argument('--edition', choices=('free', 'full', 'igpu', 'dgpu'), help='Target edition')
     parser.add_argument('--ksrc', type=pathlib.Path, default=None, help='Kernel source root for Kconfig auto-discovery')
-    parser.add_argument('--check', choices=('free', 'igpu', 'dgpu'), help='Verify resolved .config for edition')
+    parser.add_argument('--check', choices=('free', 'full', 'igpu', 'dgpu'), help='Verify resolved .config for edition')
     parser.add_argument('paths', nargs='+', help='BASE.config OUT.config (or RESOLVED.config with --check)')
     args = parser.parse_args()
 
     if args.check:
-        ed = args.check
+        ed = 'full' if args.check in ('igpu', 'dgpu') else args.check
         resolved = parse_config(pathlib.Path(args.paths[0]).read_text())
         want = {**COMMON_OVERRIDES, **EDITION_OVERRIDES[ed]}
         bad = {}
@@ -828,9 +779,9 @@ def main() -> None:
         return
 
     if not args.edition or len(args.paths) != 2:
-        parser.error('Provide --edition <free|igpu|dgpu> BASE.config OUT.config')
+        parser.error('Provide --edition <free|full> BASE.config OUT.config')
 
-    ed = args.edition
+    ed = 'full' if args.edition in ('igpu', 'dgpu') else args.edition
     values = parse_config(pathlib.Path(args.paths[0]).read_text())
 
     if args.ksrc and args.ksrc.exists():

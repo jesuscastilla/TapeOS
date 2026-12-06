@@ -225,7 +225,7 @@ tapeos_gpu_enable() {
   fi
 }
 
-# 6. Primary DRM display node mapping (/dev/dri/card0 -> card with connected display)
+# 6. Primary DRM display node mapping (/dev/dri/card0 -> card with connected display + renderD128)
 tapeos_drm_setup() {
   mkdir -p -m 0755 /dev/dri
   for _c in /sys/class/drm/card[0-9]* /sys/class/drm/renderD[0-9]*; do
@@ -251,6 +251,15 @@ tapeos_drm_setup() {
     _pdev=$(cat "/sys/class/drm/$_prim/dev")
     rm -f /dev/dri/card0
     mknod -m 0666 /dev/dri/card0 c "${_pdev%:*}" "${_pdev#*:}"
+    # Also ensure /dev/dri/renderD128 points to primary GPU's render node when card0 was simpledrm/efifb
+    for _rn in "/sys/class/drm/$_prim/device/drm"/renderD*; do
+      [ -f "$_rn/dev" ] || continue
+      _rdev=$(cat "$_rn/dev")
+      if [ ! -c /dev/dri/renderD128 ]; then
+        mknod -m 0666 /dev/dri/renderD128 c "${_rdev%:*}" "${_rdev#*:}"
+      fi
+      break
+    done
     log "hook: primary display on $_prim ($_pdev) mapped to /dev/dri/card0"
   fi
   chmod 0666 /dev/dri/* 2>/dev/null || true
@@ -289,55 +298,287 @@ tapeos_detect_no_battery() {
   echo 1
 }
 
-tapeos_stage_nobattery_rro() {
-  _sdk_ver=$(grep -m1 '^ro.build.version.sdk=' /new/system/build.prop /new/build.prop 2>/dev/null | cut -d= -f2 | tr -d '\r\n ')
-  if [ -n "$_sdk_ver" ] && [ "$_sdk_ver" -lt 36 ] 2>/dev/null; then
-    log "hook: Android SDK $_sdk_ver (< 36): using settings icon_blacklist + AC battery state instead of SDK 37 RRO"
-    return 1
+tapeos_compute_edid_density() {
+  if [ "${DENSITY:-auto}" != "auto" ] && [ -n "${DENSITY:-}" ]; then
+    case "$DENSITY" in *[!0-9]*) ;; *) echo "$DENSITY"; return 0 ;; esac
   fi
+  for _s in /sys/class/drm/card*-*/status; do
+    [ -f "$_s" ] || continue
+    grep -q '^connected$' "$_s" 2>/dev/null || continue
+    _d=$(dirname "$_s")
+    _cname=${_d##*/}
+    _res=$(head -n1 "$_d/modes" 2>/dev/null | tr -d '\r\n')
+    [ -n "$_res" ] || continue
+    _w=$(echo "$_res" | cut -d'x' -f1)
+    _h=$(echo "$_res" | cut -d'x' -f2)
+    case "$_w" in ''|*[!0-9]*) continue ;; esac
+    _wcm=0; _hcm=0
+    if [ -r "$_d/edid" ]; then
+      set -- $(od -An -j21 -N2 -tu1 "$_d/edid" 2>/dev/null)
+      _wcm=${1:-0}; _hcm=${2:-0}
+    fi
+    _dpi=160
+    case "$_cname" in
+      *eDP*|*LVDS*|*DSI*) _internal=1 ;;
+      *) [ "$_wcm" -gt 0 ] && [ "$_wcm" -le 38 ] && _internal=1 || _internal=0 ;;
+    esac
+    if [ "$_wcm" -ge 15 ] && [ "$_hcm" -ge 9 ]; then
+      _ppi=$(( (_w * 254) / (_wcm * 100) ))
+      if [ "$_internal" = 1 ]; then
+        if   [ "$_ppi" -le 125 ]; then _dpi=140
+        elif [ "$_ppi" -le 150 ]; then _dpi=160
+        elif [ "$_ppi" -le 180 ]; then _dpi=180
+        elif [ "$_ppi" -le 220 ]; then _dpi=220
+        elif [ "$_ppi" -le 260 ]; then _dpi=260
+        else _dpi=300; fi
+      else
+        if [ "$_w" -ge 3840 ]; then
+          if   [ "$_wcm" -le 56 ]; then _dpi=260
+          elif [ "$_wcm" -le 66 ]; then _dpi=240
+          elif [ "$_wcm" -le 78 ]; then _dpi=210
+          else _dpi=180; fi
+        elif [ "$_w" -ge 2560 ]; then
+          [ "$_wcm" -le 65 ] && _dpi=180 || _dpi=160
+        elif [ "$_w" -le 1366 ]; then
+          _dpi=140
+        else
+          _dpi=160
+        fi
+      fi
+      log "hook: EDID display ${_cname} ${_res} (${_wcm}x${_hcm}cm, ~${_ppi} PPI) -> density $_dpi"
+    else
+      if   [ "$_w" -le 1366 ]; then _dpi=140
+      elif [ "$_w" -le 1920 ]; then [ "${_h:-1080}" -ge 1200 ] && _dpi=170 || _dpi=160
+      elif [ "$_w" -le 2560 ]; then _dpi=200
+      else _dpi=240; fi
+      log "hook: display ${_cname} ${_res} (no physical EDID size) -> density $_dpi"
+    fi
+    echo "$_dpi"
+    return 0
+  done
+  echo ""
+}
+
+tapeos_find_lineout_events() {
+  for _ev in /sys/class/input/event*; do
+    [ -r "$_ev/device/name" ] || continue
+    _enm=$(cat "$_ev/device/name" 2>/dev/null)
+    case "$_enm" in
+      *"Line Out"*|*"line out"*|*"LINE OUT"*)
+        echo "/dev/input/${_ev##*/}"
+        ;;
+    esac
+  done
+}
+
+tapeos_stage_ui_and_hw_polish() {
+  TAPEOS_NO_BATTERY=$(tapeos_detect_no_battery)
+  TAPEOS_HAS_BACKLIGHT=0
+  for _bl in /sys/class/backlight/*; do
+    [ -e "$_bl" ] && { TAPEOS_HAS_BACKLIGHT=1; break; }
+  done
+  TAPEOS_HAS_DDCCI=0
+  mkdir -p -m 0755 /tmp/tapeos_rt
+  for _bin in tapeos_ddcci tapeos_patch_diag tapeos_splash tapeos_lid_open soft_gk tapeos_fp optimize.sh; do
+    if [ -f "$T/$_bin" ] && [ ! -f "/tmp/tapeos_rt/$_bin" ]; then
+      cp -f "$T/$_bin" "/tmp/tapeos_rt/$_bin" 2>/dev/null && chmod 0755 "/tmp/tapeos_rt/$_bin" 2>/dev/null || true
+    fi
+  done
+  if [ "$TAPEOS_HAS_BACKLIGHT" = 0 ] && [ -x /tmp/tapeos_rt/tapeos_ddcci ]; then
+    modprobe -q i2c-dev 2>/dev/null || true
+    mdev -s 2>/dev/null || true
+    if /tmp/tapeos_rt/tapeos_ddcci --probe >/dev/null 2>&1; then
+      TAPEOS_HAS_DDCCI=1
+      log "hook: external monitor supports VESA DDC/CI hardware brightness"
+    fi
+  fi
+  TAPEOS_HIDE_BRIGHTNESS=0
+  if [ "$TAPEOS_HAS_BACKLIGHT" = 0 ] && [ "$TAPEOS_HAS_DDCCI" = 0 ]; then
+    TAPEOS_HIDE_BRIGHTNESS=1
+    log "hook: no backlight or DDC/CI monitor detected; hiding Quick Settings brightness slider"
+  fi
+
+  # Bind TapeOS bootanimation.zip onto system/product media paths
+  if [ -s "$T/display/bootanimation.zip" ]; then
+    cp -f "$T/display/bootanimation.zip" /tmp/tapeos_rt/bootanimation.zip 2>/dev/null && \
+      chmod 0644 /tmp/tapeos_rt/bootanimation.zip 2>/dev/null || true
+    _ba_src=/tmp/tapeos_rt/bootanimation.zip
+    [ -s "$_ba_src" ] || _ba_src="$T/display/bootanimation.zip"
+    for _ba_dst in /new/product/media/bootanimation.zip \
+                   /new/product/media/bootanimation-dark.zip \
+                   /new/system/product/media/bootanimation.zip \
+                   /new/system/media/bootanimation.zip; do
+      [ -f "$_ba_dst" ] && mount --bind "$_ba_src" "$_ba_dst" 2>/dev/null || true
+    done
+  fi
+
+  # Mask OEM system_ext wallpaper overlays so TapeOS default_wallpaper wins cleanly
+  mkdir -p /tmp/empty_ovl
+  for _wov in /new/system_ext/overlay/*Wallpaper* /new/system/system_ext/overlay/*Wallpaper*; do
+    if [ -d "$_wov" ]; then
+      mount --bind /tmp/empty_ovl "$_wov" 2>/dev/null || true
+    fi
+  done
+
+  # Stage static RRO overlays into /product/overlay (excluding Gesture Navigation & OEM Wallpaper overlays)
   _ov_dir=""
   for _cand_ov in /new/product/overlay /new/system/product/overlay /new/system_ext/overlay; do
     if [ -d "$_cand_ov" ]; then _ov_dir="$_cand_ov"; break; fi
   done
-  [ -n "$_ov_dir" ] && [ -s "$T/display/tapeos-nobattery-systemui.apk" ] || return 1
-  mkdir -p /tmp/poverlay && mount --bind "$_ov_dir" /tmp/poverlay && \
-    mount -t tmpfs -o mode=0755 tmpfs "$_ov_dir" && \
-    { for _po in /tmp/poverlay/*; do
+  if [ -n "$_ov_dir" ]; then
+    mkdir -p /tmp/poverlay
+    if ! grep -q ' /tmp/poverlay ' /proc/mounts 2>/dev/null && \
+       mount --bind "$_ov_dir" /tmp/poverlay && \
+       mount -t tmpfs -o mode=0755 tmpfs "$_ov_dir"; then
+      for _po in /tmp/poverlay/*; do
         [ -e "$_po" ] || continue
         _pn=${_po##*/}
+        case "$_pn" in
+          NavigationBarModeGestural*|*WallpaperOverlay*) continue ;;
+        esac
         { [ -d "$_po" ] && mkdir -p "$_ov_dir/$_pn" || : > "$_ov_dir/$_pn"; } && \
           mount --bind "$_po" "$_ov_dir/$_pn"
-      done; } && \
-    { _nb_cnt=0
-      for _nb_apk in tapeos-nobattery-settings.apk tapeos-nobattery-systemui.apk tapeos-nobattery-framework.apk; do
-        if [ -s "$T/display/$_nb_apk" ] && cp "$T/display/$_nb_apk" "$_ov_dir/$_nb_apk" && \
-           chmod 0644 "$_ov_dir/$_nb_apk"; then
-          _nb_cnt=$((_nb_cnt + 1))
-        fi
       done
-      log "hook: desktop PC (no system battery): staged $_nb_cnt no-battery RRO overlays into $_ov_dir"; }
+    fi
+    _ov_list="tapeos-theme-framework.apk tapeos-theme-systemui.apk"
+    if [ "$TAPEOS_NO_BATTERY" = 1 ]; then
+      _ov_list="$_ov_list tapeos-nobattery-settings.apk tapeos-nobattery-systemui.apk tapeos-nobattery-framework.apk tapeos-nobattery-diagnostics.apk"
+    fi
+    if [ "$TAPEOS_HIDE_BRIGHTNESS" = 1 ]; then
+      _ov_list="$_ov_list tapeos-nobrightness-systemui.apk"
+    fi
+    _ov_cnt=0
+    for _ov_apk in $_ov_list; do
+      if [ -s "$T/display/$_ov_apk" ] && cp -f "$T/display/$_ov_apk" "$_ov_dir/$_ov_apk" && \
+         chmod 0644 "$_ov_dir/$_ov_apk"; then
+        _ov_cnt=$((_ov_cnt + 1))
+      fi
+    done
+    log "hook: staged $_ov_cnt TapeOS RRO overlays into $_ov_dir (no_battery=$TAPEOS_NO_BATTERY hide_brightness=$TAPEOS_HIDE_BRIGHTNESS)"
+  fi
+
+  # Patch DiagnosticsPrebuilt.apk in RAM on desktop PCs to hide BatteryCard in OverviewPage
+  _diag_apk=/new/product/priv-app/DiagnosticsPrebuilt/DiagnosticsPrebuilt.apk
+  if [ "$TAPEOS_NO_BATTERY" = 1 ] && [ -f "$_diag_apk" ] && [ -x /tmp/tapeos_rt/tapeos_patch_diag ]; then
+    if /tmp/tapeos_rt/tapeos_patch_diag --diagnostics "$_diag_apk" /tmp/tapeos_rt/DiagnosticsPrebuilt.apk 2>/dev/null; then
+      chmod 0644 /tmp/tapeos_rt/DiagnosticsPrebuilt.apk
+      if [ ! -f /new/data/misc/tapeos_diag_nobat_v1 ]; then
+        rm -f /new/data/dalvik-cache/*/*DiagnosticsPrebuilt* 2>/dev/null || true
+      fi
+      mount --bind /tmp/tapeos_rt/DiagnosticsPrebuilt.apk "$_diag_apk" && \
+        log "hook: patched DiagnosticsPrebuilt.apk (BatteryCard hidden on desktop PC)"
+    fi
+  elif [ "$TAPEOS_NO_BATTERY" = 0 ] && [ -f /new/data/misc/tapeos_diag_nobat_v1 ]; then
+    rm -f /new/data/misc/tapeos_diag_nobat_v1 /new/data/dalvik-cache/*/*DiagnosticsPrebuilt* 2>/dev/null || true
+  fi
+
+  # Patch SystemUITitan.apk in RAM when desktop monitor lacks both backlight & DDC/CI
+  _titan_apk=/new/system_ext/priv-app/SystemUITitan/SystemUITitan.apk
+  if [ "$TAPEOS_HIDE_BRIGHTNESS" = 1 ] && [ -f "$_titan_apk" ] && [ -x /tmp/tapeos_rt/tapeos_patch_diag ]; then
+    if /tmp/tapeos_rt/tapeos_patch_diag --hide-titan-brightness "$_titan_apk" /tmp/tapeos_rt/SystemUITitan.apk 2>/dev/null; then
+      chmod 0644 /tmp/tapeos_rt/SystemUITitan.apk
+      if [ ! -f /new/data/misc/tapeos_titan_nobright_v1 ]; then
+        rm -f /new/data/dalvik-cache/*/*SystemUITitan* 2>/dev/null || true
+      fi
+      mount --bind /tmp/tapeos_rt/SystemUITitan.apk "$_titan_apk" && \
+        log "hook: patched SystemUITitan.apk (Quick Settings brightness slider hidden)"
+    fi
+  elif [ "$TAPEOS_HIDE_BRIGHTNESS" = 0 ] && [ -f /new/data/misc/tapeos_titan_nobright_v1 ]; then
+    rm -f /new/data/misc/tapeos_titan_nobright_v1 /new/data/dalvik-cache/*/*SystemUITitan* 2>/dev/null || true
+  fi
 }
 
-# Skip Standard-edition vendor hooks if booting TapeOS Free (AOSP / Android-x86),
-# but still apply desktop no-battery settings & virtual AC state when running on a desktop PC.
+# Detect first-boot locale state before switch_root (default to en-US only if user has never chosen a locale)
+TAPEOS_FIRST_LOCALE=0
+if [ ! -f /new/data/property/persist.sys.locale ] && [ ! -f /new/data/misc/tapeos_locale_init ]; then
+  TAPEOS_FIRST_LOCALE=1
+fi
+DENSITY=$(tapeos_compute_edid_density)
+PI_SUB=""
+[ "$T" = "/tapeos/tapeos" ] && PI_SUB="/tapeos"
+
+# TapeOS Free (AOSP / Bliss OS 16 / Android-x86) runtime integration
 if [ ! -f /new/vendor/build.prop ] || [ ! -d /new/system/etc/init ]; then
-  if [ "$(tapeos_detect_no_battery)" = "1" ]; then
-    tapeos_stage_nobattery_rro || true
-    if [ -d /new/system/etc/init ]; then
-      mkdir -p /tmp/free_sysinit && cp -a /new/system/etc/init/. /tmp/free_sysinit/ && \
-      cat > /tmp/free_sysinit/tapeos-nobattery.rc <<'FREERC'
+  mkdir -p /new/postinstall 2>/dev/null || true
+  if mount --bind /tapeos /new/postinstall 2>/dev/null; then
+    mkdir -p -m 0755 /tmp/tapeos_rt
+    for _rtb in tapeos_lid_open tapeos_ddcci optimize.sh; do
+      if [ -f "$T/$_rtb" ] && cp -f "$T/$_rtb" "/tmp/tapeos_rt/$_rtb" 2>/dev/null && chmod 0755 "/tmp/tapeos_rt/$_rtb" 2>/dev/null; then
+        mount --bind "/tmp/tapeos_rt/$_rtb" "/new/postinstall${PI_SUB}/$_rtb" 2>/dev/null || true
+      fi
+    done
+    [ "${POSTINSTALL_RW:-0}" != 1 ] && mount -o remount,bind,ro,nosuid,nodev /new/postinstall 2>/dev/null || true
+  fi
+  tapeos_stage_ui_and_hw_polish
+  if [ -d /new/system/etc/init ]; then
+    mkdir -p /tmp/free_sysinit && cp -a /new/system/etc/init/. /tmp/free_sysinit/
+    _free_lo_cmds=""
+    if [ "$TAPEOS_NO_BATTERY" = 1 ]; then
+      for _lo_dev in $(tapeos_find_lineout_events); do
+        chmod 000 "$_lo_dev" 2>/dev/null || true
+        _free_lo_cmds="${_free_lo_cmds}
+    chmod 0000 $_lo_dev"
+      done
+    fi
+    _free_lid_svc=""; _free_lid_start=""
+    if [ "${DESKTOP_LID_OPEN:-1}" != 0 ] && [ -x /tmp/tapeos_rt/tapeos_lid_open ] && \
+       ! grep -qi 'Lid Switch' /proc/bus/input/devices 2>/dev/null; then
+      modprobe -q uinput 2>/dev/null || true
+      if [ -c /dev/uinput ] || [ -c /dev/misc/uinput ]; then
+        _free_lid_svc="service tapeos_lid_open /postinstall${PI_SUB}/tapeos_lid_open
+    user root
+    group root input
+    seclabel u:r:init:s0
+    disabled"
+        _free_lid_start="    start tapeos_lid_open"
+      fi
+    fi
+    _free_ddcci_svc=""; _free_ddcci_start=""
+    if [ "$TAPEOS_HAS_DDCCI" = 1 ] && [ -x /tmp/tapeos_rt/tapeos_ddcci ]; then
+      _free_ddcci_svc="service tapeos_ddcci /postinstall${PI_SUB}/tapeos_ddcci --daemon
+    user root
+    group root system
+    seclabel u:r:init:s0
+    disabled"
+      _free_ddcci_start="    start tapeos_ddcci"
+    fi
+    _free_loc_prop=""
+    [ "$TAPEOS_FIRST_LOCALE" = 1 ] && _free_loc_prop="    setprop persist.sys.locale en-US
+    setprop ro.product.locale en-US"
+    _free_den_prop=""
+    [ -n "$DENSITY" ] && _free_den_prop="    setprop ro.sf.lcd_density $DENSITY"
+    cat > /tmp/free_sysinit/tapeos-free.rc <<FREERC
+service tapeos_optimize /system/bin/sh /postinstall${PI_SUB}/optimize.sh
+    user root
+    group root
+    seclabel u:r:init:s0
+    oneshot
+    disabled
+
+$_free_lid_svc
+
+$_free_ddcci_svc
+
 on early-init
     restorecon_recursive /product/overlay
     restorecon_recursive /system/product/overlay
-    setprop ro.tapeos.no_battery 1
+    setprop ro.tapeos.edition free
+    setprop ro.tapeos.no_battery $TAPEOS_NO_BATTERY
+    setprop ro.tapeos.hide_brightness $TAPEOS_HIDE_BRIGHTNESS
+    setprop ro.tapeos.has_ddcci $TAPEOS_HAS_DDCCI
+    setprop net.hostname TapeOS
+$_free_loc_prop
+$_free_den_prop$_free_lo_cmds
+$_free_lid_start
 
 on property:sys.boot_completed=1
-    exec u:r:shell:s0 root root -- /system/bin/sh -c "dumpsys battery set ac 1 2>/dev/null; dumpsys battery set level 100 2>/dev/null; settings put secure icon_blacklist battery; settings put --user 0 secure icon_blacklist battery; settings put system status_bar_show_battery_percent 0"
+$_free_lo_cmds
+$_free_ddcci_start
+    start tapeos_optimize
 FREERC
-      mount -t tmpfs -o mode=0755 tmpfs /new/system/etc/init && cp -a /tmp/free_sysinit/. /new/system/etc/init/ || true
-    fi
+    mount -t tmpfs -o mode=0755 tmpfs /new/system/etc/init && cp -a /tmp/free_sysinit/. /new/system/etc/init/ || true
   fi
-  log "hook: TapeOS Free rootfs detected; skipping desktop vendor HAL overrides"
+  log "hook: TapeOS Free desktop polish & postinstall firmware active"
   return 0 2>/dev/null || exit 0
 fi
 
@@ -380,15 +621,26 @@ done
   fi
 }
 
-# IIO sensor permissions
+# Stage UI theme, no-battery/no-brightness RROs, DEX patches & DDC/CI probe after GPU/KMS bring-up
+tapeos_stage_ui_and_hw_polish
+
+# IIO sensor permissions + desktop Line Out jack exclusion (prevents permanent false headphone icon)
 if [ -d /new/vendor/etc/ueventd ] && [ -f /new/vendor/etc/ueventd.rc ]; then
-  mkdir -p /tmp/tapeos-ueventd && cp -a /new/vendor/etc/ueventd/. /tmp/tapeos-ueventd/ && \
-    printf '%s\n' \
-      '/sys/bus/iio/devices/iio:device* in_accel_sampling_frequency 0660 system system' \
-      '/sys/bus/iio/devices/iio:device* in_anglvel_sampling_frequency 0660 system system' \
-      > /tmp/tapeos-ueventd/ueventd.tapeos-sensors.rc && \
+  mkdir -p /tmp/tapeos-ueventd && cp -a /new/vendor/etc/ueventd/. /tmp/tapeos-ueventd/ && {
+    {
+      printf '%s\n' \
+        '/sys/bus/iio/devices/iio:device* in_accel_sampling_frequency 0660 system system' \
+        '/sys/bus/iio/devices/iio:device* in_anglvel_sampling_frequency 0660 system system'
+      if [ "$TAPEOS_NO_BATTERY" = 1 ]; then
+        for _lo_dev in $(tapeos_find_lineout_events); do
+          chmod 000 "$_lo_dev" 2>/dev/null || true
+          printf '%s 0000 root root\n' "$_lo_dev"
+        done
+      fi
+    } > /tmp/tapeos-ueventd/ueventd.tapeos-sensors.rc
     mount -t tmpfs -o mode=0755,nosuid,nodev tmpfs /new/vendor/etc/ueventd && \
-    cp -a /tmp/tapeos-ueventd/. /new/vendor/etc/ueventd/ || true
+      cp -a /tmp/tapeos-ueventd/. /new/vendor/etc/ueventd/ || true
+  }
 fi
 
 tapeos_touchpads() {
@@ -410,7 +662,7 @@ if mount --bind /tapeos /new/postinstall; then
   # Stage runtime daemons & APEX patches in tmpfs (0755, 0:0) so ext4/read-only volumes
   # with restrictive modes or unlabeled xattrs never fail execv/dlopen after switch_root.
   mkdir -p -m 0755 /tmp/tapeos_rt /tmp/tapeos_rt/patched
-  for _rtb in soft_gk tapeos_lid_open tapeos_fp apex_patch.sh native_zygote.sh optimize.sh; do
+  for _rtb in soft_gk tapeos_lid_open tapeos_fp tapeos_ddcci apex_patch.sh native_zygote.sh optimize.sh; do
     if [ -f "$T/$_rtb" ] && cp -f "$T/$_rtb" "/tmp/tapeos_rt/$_rtb" 2>/dev/null && chmod 0755 "/tmp/tapeos_rt/$_rtb" 2>/dev/null; then
       mount --bind "/tmp/tapeos_rt/$_rtb" "/new/postinstall${PI_SUB}/$_rtb" 2>/dev/null || true
     fi
@@ -479,16 +731,34 @@ if mount --bind /tapeos /new/postinstall; then
     fi
   fi
 
-  # Desktop PC No-Battery RRO overlays (desktop DMI chassis + ignores peripheral/unpopulated batteries)
-  TAPEOS_NO_BATTERY=$(tapeos_detect_no_battery)
-  TAPEOS_NOBATTERY_PROP=""
-  TAPEOS_NOBATTERY_RESTORECON=""
+  # External monitor VESA DDC/CI hardware brightness daemon (only when --probe succeeded)
+  TAPEOS_DDCCI_SERVICE=""
+  TAPEOS_DDCCI_START=""
+  if [ "$TAPEOS_HAS_DDCCI" = 1 ] && [ -x /tmp/tapeos_rt/tapeos_ddcci ]; then
+    TAPEOS_DDCCI_SERVICE="service tapeos_ddcci /postinstall${PI_SUB}/tapeos_ddcci --daemon
+    user root
+    group root system
+    seclabel u:r:shell:s0
+    disabled"
+    TAPEOS_DDCCI_START="    start tapeos_ddcci"
+  fi
+
+  # Desktop PC No-Battery & Theme properties + SELinux restorecon on /product/overlay
+  TAPEOS_OVERLAY_RESTORECON="    restorecon_recursive /product/overlay"
+  TAPEOS_NOBATTERY_PROP="    setprop ro.tapeos.no_battery $TAPEOS_NO_BATTERY
+    setprop ro.tapeos.hide_brightness $TAPEOS_HIDE_BRIGHTNESS
+    setprop ro.tapeos.has_ddcci $TAPEOS_HAS_DDCCI
+    setprop ro.tapeos.edition full
+    setprop net.hostname TapeOS"
+  [ "$TAPEOS_FIRST_LOCALE" = 1 ] && TAPEOS_NOBATTERY_PROP="$TAPEOS_NOBATTERY_PROP
+    setprop persist.sys.locale en-US"
   TAPEOS_NOBATTERY_BOOT_CMD=""
   if [ "$TAPEOS_NO_BATTERY" = 1 ]; then
-    TAPEOS_NOBATTERY_PROP="    setprop ro.tapeos.no_battery 1"
-    TAPEOS_NOBATTERY_RESTORECON="    restorecon_recursive /product/overlay"
     TAPEOS_NOBATTERY_BOOT_CMD="settings put --user 0 secure icon_blacklist battery; settings put --user 10 secure icon_blacklist battery; settings put secure icon_blacklist battery; settings put --user 0 system status_bar_show_battery_percent 0; settings put --user 10 system status_bar_show_battery_percent 0; "
-    tapeos_stage_nobattery_rro || true
+    for _lo_dev in $(tapeos_find_lineout_events); do
+      TAPEOS_NOBATTERY_PROP="$TAPEOS_NOBATTERY_PROP
+    chmod 0000 $_lo_dev"
+    done
     if [ -f /new/system_ext/etc/init/lowbatteryalert.rc ]; then
       : > /tmp/empty_lowbat.rc && mount --bind /tmp/empty_lowbat.rc /new/system_ext/etc/init/lowbatteryalert.rc 2>/dev/null || true
     fi
@@ -500,12 +770,7 @@ service tapeos_crashlog /system/bin/logcat -b crash -v threadtime -f /postinstal
     group root log
     seclabel u:r:shell:s0
 
-service tapeos_sync /system/bin/sh -c "while true; do sleep 5; sync; done"
-    user root
-    group root
-    seclabel u:r:shell:s0
-
-service tapeos_skip_setup /system/bin/sh -c "sleep 1; ${TAPEOS_NOBATTERY_BOOT_CMD}settings put --user 0 secure user_setup_complete 1; settings put --user 10 secure user_setup_complete 1; settings put secure user_setup_complete 1; settings put global device_provisioned 1; settings put global setup_wizard_has_run 1; settings put global force_resizable_activities 1; settings put global enable_freeform_support 1; settings put global ota_disable_automatic_update 1; settings put global auto_system_update 0; setprop ro.setupwizard.mode DISABLED; am start --user 10 -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null; am start -n com.google.android.apps.nexuslauncher/.NexusLauncherActivity -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null"
+service tapeos_skip_setup /system/bin/sh -c "sleep 1; ${TAPEOS_NOBATTERY_BOOT_CMD}settings put global device_name TapeOS; settings put --user 0 secure bluetooth_name TapeOS; settings put --user 10 secure bluetooth_name TapeOS; settings put --user 0 secure navigation_mode 0; settings put --user 10 secure navigation_mode 0; settings put --user 0 system accelerometer_rotation 0; settings put --user 10 system accelerometer_rotation 0; settings put --user 0 secure user_setup_complete 1; settings put --user 10 secure user_setup_complete 1; settings put secure user_setup_complete 1; settings put global device_provisioned 1; settings put global setup_wizard_has_run 1; settings put global force_resizable_activities 1; settings put global enable_freeform_support 1; settings put global ota_disable_automatic_update 1; settings put global auto_system_update 0; setprop ro.setupwizard.mode DISABLED; am start --user 10 -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null; am start -n com.google.android.apps.nexuslauncher/.NexusLauncherActivity -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null"
     user root
     group root
     seclabel u:r:shell:s0
@@ -547,11 +812,13 @@ service tapeos_ksu /system/bin/sh /postinstall${PI_SUB}/ksu/install.sh $N ${KSU_
 
 $TAPEOS_LID_SERVICE
 
+$TAPEOS_DDCCI_SERVICE
+
 on early-init
     restorecon_recursive /dev/input
     restorecon_recursive /dev/dri
     restorecon_recursive /dev/snd
-$TAPEOS_NOBATTERY_RESTORECON
+$TAPEOS_OVERLAY_RESTORECON
     setprop ro.boot.hypervisor.vm.supported 1
     setprop sys.use_memfd true
     setprop sys.tapeos_dri_fixed 1
@@ -574,11 +841,9 @@ on early-fs
     start trusty_security_protected_vm_launcher
 
 on post-fs
-    start tapeos_sync
     start tapeos_crashlog
 
 on post-fs-data
-    start tapeos_sync
     start tapeos_crashlog
     start tapeos_ksu
 $IDCRC
@@ -594,6 +859,7 @@ on property:sys.boot_completed=1
     start tapeos_optimize
     start tapeos_wmsize
     start tapeos_ksu
+$TAPEOS_DDCCI_START
 RC
 
   if [ -f "$T/apex_patch.sh" ] && [ -f /tmp/sysinit/hw/init.rc ] && \
@@ -605,45 +871,15 @@ RC
     log "hook: TapeOS init overlay active"
 fi
 
-# 9. Dynamic UI density & DMI model + GPU RenderEngine / SurfaceFlinger properties
-if [ "${DENSITY:-auto}" = "auto" ] || [ -z "${DENSITY:-}" ]; then
-  DENSITY=""
-  for _s in /sys/class/drm/card*-*/status; do
-    [ -f "$_s" ] || continue
-    if grep -q '^connected$' "$_s" 2>/dev/null; then
-      _d=$(dirname "$_s")
-      _res=$(head -n1 "$_d/modes" 2>/dev/null | tr -d '\r\n')
-      if [ -n "$_res" ]; then
-        _w=$(echo "$_res" | cut -d'x' -f1); _h=$(echo "$_res" | cut -d'x' -f2)
-        if [ "$_w" -le 1366 ]; then DENSITY=140
-        elif [ "$_w" -le 1600 ]; then DENSITY=160
-        elif [ "$_w" -le 1920 ]; then [ "$_h" -ge 1200 ] && DENSITY=180 || DENSITY=160
-        elif [ "$_w" -le 2560 ]; then DENSITY=220
-        elif [ "$_w" -le 2880 ]; then DENSITY=240
-        else DENSITY=320; fi
-        log "hook: auto-detected display ${_res} -> density $DENSITY"
-        break
-      fi
-    fi
-  done
-fi
+# 9. Dynamic EDID PPI UI density, neutral TapeOS marketname (preserving certified ro.product.model for Play Store), & GPU properties
+DENSITY=$(tapeos_compute_edid_density)
 case "${DENSITY:-}" in ''|*[!0-9]*) DENSITY="" ;; esac
+DEVICE_NAME=${DEVICE_NAME:-TapeOS}
 
-if [ "${DEVICE_MODEL:-auto}" = "auto" ]; then
-  _prod=$(cat /sys/class/dmi/id/product_name 2>/dev/null | tr -d '\000\r\n' | sed -e 's/[[:space:]]\+/ /g' -e 's/^ *//; s/ *$//')
-  _vend=$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null | tr -d '\000\r\n' | sed -e 's/[[:space:]]\+/ /g' -e 's/^ *//; s/ *$//')
-  case "$_prod" in ''|'None'|'Default string'|'System Product Name'|'To be filled by O.E.M.'|'System Version') _prod="" ;; esac
-  if [ -n "$_prod" ]; then
-    case "$_prod" in *"$_vend"*) DEVICE_MODEL="$_prod" ;; *) DEVICE_MODEL="$_vend $_prod" ;; esac
-  else
-    DEVICE_MODEL=""
-  fi
-fi
-
-DROP='^ro.boot.hypervisor.protected_vm.supported=|^ro.surface_flinger.has_wide_color_display=|^ro.surface_flinger.has_HDR_display=|^ro.vendor.hwc.drm.min_refresh_rate=|^log.tag.drmhwc=|^persist.log.tag.drmhwc='
+DROP='^ro.boot.hypervisor.protected_vm.supported=|^ro.surface_flinger.has_wide_color_display=|^ro.surface_flinger.has_HDR_display=|^ro.vendor.hwc.drm.min_refresh_rate=|^log.tag.drmhwc=|^persist.log.tag.drmhwc=|^ro.product.marketname=|^ro.product.vendor.marketname='
 [ "$GPU_SW" = 1 ] && DROP="$DROP|^ro.surface_flinger.supports_background_blur=|^persist.sys.sf.disable_blurs=|^ro.launcher.blur.appLaunch=|^ro.vendor.hwc.use_overlay_planes=|^vendor.hwc.drm.use_overlay_planes=|^vendor.hwc.drm.scale_with_gpu=|^vendor.hwc.drm.enable_color_pipeline=|^vendor.hwc.drm.force_color_mode=|^vendor.hwc.drm.persistent_hdr=|^vendor.hwc.drm.use_log_gamma_lut=|^vendor.hwc.use_log_gamma_lut=|^ro.hwui.use_vulkan=|^ro.surface_flinger.default_composition_pixel_format=|^debug.renderengine.backend=|^debug.renderengine.graphite=|^debug.renderengine.graphite_desktop_optin=|^debug.renderengine.vulkan=|^ro.hwui.render_ahead=|^ro.surface_flinger.max_frame_buffer_acquired_buffers=|^debug.sf.enable_gl_backpressure="
 [ -n "$DENSITY" ] && DROP="$DROP|^ro.sf.lcd_density="
-[ -n "$DEVICE_MODEL" ] && DROP="$DROP|^ro.product.model=|^ro.product.vendor.model=|^ro.product.marketname=|^ro.product.vendor.marketname="
+[ "$TAPEOS_FIRST_LOCALE" = 1 ] && DROP="$DROP|^ro.product.locale="
 
 {
   grep -v -E "$DROP" /new/vendor/build.prop
@@ -698,12 +934,9 @@ DROP='^ro.boot.hypervisor.protected_vm.supported=|^ro.surface_flinger.has_wide_c
     fi
   fi
   [ -n "$DENSITY" ] && echo "ro.sf.lcd_density=$DENSITY"
-  if [ -n "$DEVICE_MODEL" ]; then
-    echo "ro.product.model=$DEVICE_MODEL"
-    echo "ro.product.vendor.model=$DEVICE_MODEL"
-    echo "ro.product.marketname=$DEVICE_MODEL"
-    echo "ro.product.vendor.marketname=$DEVICE_MODEL"
-  fi
+  [ "$TAPEOS_FIRST_LOCALE" = 1 ] && echo "ro.product.locale=en-US"
+  echo "ro.product.marketname=$DEVICE_NAME"
+  echo "ro.product.vendor.marketname=$DEVICE_NAME"
 } > /tmp/vendor.build.prop && mount --bind /tmp/vendor.build.prop /new/vendor/build.prop
 
 # 10. AMD CPU native bridge switch (Houdini -> Berberis libndk_translation.so)

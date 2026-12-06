@@ -203,10 +203,10 @@ def recommend_base(cat: dict, provider: str, edition: str, cpu: str, vendor: str
     rec_prov = "crostech" if prov == "crostech" else "google"
     candidates = discover_crostech_googlebooks(cat) if rec_prov == "crostech" else cat["standard_recoveries"]
     vlow = (vendor or "").lower()
-    if edition != "dgpu" and vlow:
+    if vlow:
         for r in candidates:
             for tag in r.get("default_for", []):
-                if tag.lower() not in ("dgpu", "desktop", "generic") and tag.lower() in vlow:
+                if tag.lower() not in ("full", "dgpu", "desktop", "generic") and tag.lower() in vlow:
                     return {"provider": rec_prov, "selected": r}
     for r in candidates:
         if r["codename"] == "moonstone":
@@ -358,19 +358,21 @@ def main() -> None:
     ap.add_argument("--live", action="store_true", help="Refresh live feeds from upstream servers")
     ap.add_argument("--recommend", action="store_true", help="Print recommended base/recovery JSON")
     ap.add_argument("--provider", default="auto", choices=["auto", "google", "crostech", "fydeos", "androidx86"])
-    ap.add_argument("--edition", default="dgpu", choices=["free", "igpu", "dgpu"])
+    ap.add_argument("--edition", default="full", choices=["free", "full", "igpu", "dgpu"])
     ap.add_argument("--cpu", default="Intel")
     ap.add_argument("--vendor", default="")
     ap.add_argument("--avx2", type=int, default=1)
     ap.add_argument("--sse42", type=int, default=1)
     ap.add_argument("--download", metavar="ID_OR_CODENAME", help="Download and extract any base/recovery ID (moonstone, ruby, fydeos-iris, androidx86-9.0-r2, ...)")
     args = ap.parse_args()
+    if args.edition in ("igpu", "dgpu"):
+        args.edition = "full"
 
     cat = load_catalog(live=args.live)
     if args.list:
         print("=== [1] Google Oficial (dl.google.com — GoogleBook OS) ===")
         for r in cat["standard_recoveries"]:
-            mark = " [DEFAULT dGPU/Desktop]" if "dgpu" in r.get("default_for", []) else ""
+            mark = " [DEFAULT Full/Desktop]" if ("full" in r.get("default_for", []) or "desktop" in r.get("default_for", [])) else ""
             print(f"  {r['codename']:20s} | {r['manufacturer']:7s} | {r['model']:22s} | {r['build_identifier']}{mark}")
         print("\n=== [2] cros.tech (https://cros.tech/googlebook/ — GoogleBook OS) ===")
         ct_list = discover_crostech_googlebooks(cat) if args.live else cat["standard_recoveries"]

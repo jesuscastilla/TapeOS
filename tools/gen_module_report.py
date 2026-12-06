@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Generate docs/MODULOS.md: inventario de modulos por subsistema de las 3
-ediciones del Framework (free/igpu/dgpu) y los modulos que requiere cada perfil
+"""Generate docs/MODULOS.md: inventario de modulos por subsistema de las 2
+ediciones oficiales del Framework (free/full) y los modulos que requiere cada perfil
 de hardware, con los faltantes por edicion para poder integrarlos en los kernels.
 
 Uso:  python tools/gen_module_report.py [SALIDA.md]   (por defecto docs/MODULOS.md)
@@ -11,7 +11,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-EDITIONS = ["free", "igpu", "dgpu"]
+EDITIONS = ["free", "full"]
 PROFILE_DIR = ROOT / "framework" / "profiles"
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs" / "MODULOS.md"
 VALID_MOD_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_-]*$")
@@ -110,14 +110,17 @@ lines = []
 lines.append("# Modulos del Kernel por Edicion — TapeOS (docs/MODULOS.md)")
 lines.append("")
 lines.append("> Generado automaticamente por `tools/gen_module_report.py` a partir de")
-lines.append("> `framework/editions/{free,igpu,dgpu}/MODULES.txt`, `modules.builtin` y de los 67 perfiles de")
-lines.append("> `framework/profiles/`. Sirve para saber que modulos faltan en cada edicion e")
-lines.append("> irlos integrando en los kernels (`framework/kernel/configure_editions.py`).")
+lines.append("> `framework/editions/{free,full}/MODULES.txt`, `modules.builtin` y de los 67 perfiles de")
+lines.append("> `framework/profiles/`. Ambas ediciones incluyen soporte automatico para GPUs integradas y dedicadas.")
 lines.append("")
 lines.append("## Resumen de ediciones")
 lines.append("")
-lines.append("| Edicion | Kernel | Modulos compilados (`.ko`) | Integrados (`=y`) |")
-lines.append("|---|---|---|---|")
+lines.append("| Edicion | Descripcion | Kernel | Modulos compilados (`.ko`) | Integrados (`=y`) |")
+lines.append("|---|---|---|---|---|")
+ED_DESC = {
+    "free": "TapeOS Free (sin servicios de Google)",
+    "full": "TapeOS Completa (con servicios de Google)",
+}
 for ed in EDITIONS:
     meta = ROOT / "framework" / "editions" / ed / "EDITION.json"
     krel = "?"
@@ -126,7 +129,7 @@ for ed in EDITIONS:
             krel = json.loads(meta.read_text(encoding="utf-8"))["kernel_release"]
         except Exception:
             pass
-    lines.append(f"| `{ed}` | `{krel}` | {len(MODS[ed])} | {len(BUILTINS[ed])} |")
+    lines.append(f"| `{ed}` | {ED_DESC.get(ed, ed)} | `{krel}` | {len(MODS[ed])} | {len(BUILTINS[ed])} |")
 lines.append("")
 lines.append("## Modulos requeridos por cada perfil y su estado por edicion")
 lines.append("")
@@ -135,8 +138,8 @@ lines.append("")
 for prof in sorted(profile_reqs):
     lines.append(f"### `{prof}`")
     lines.append("")
-    lines.append("| Modulo | free | igpu | dgpu |")
-    lines.append("|---|---|---|---|")
+    lines.append("| Modulo | free | full |")
+    lines.append("|---|---|---|")
     for mod in profile_reqs[prof]:
         row = [f"`{mod}`"]
         for ed in EDITIONS:
@@ -151,7 +154,7 @@ for prof in sorted(profile_reqs):
 
 lines.append("## Inventario por subsistema")
 lines.append("")
-lines.append("| Subsistema | Modulos (compartidos entre las 3 ediciones) |")
+lines.append("| Subsistema | Modulos incluidos |")
 lines.append("|---|---|")
 for subs in sorted(subsystems):
     names = sorted(subsystems[subs])

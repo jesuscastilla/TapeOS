@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="config_enableLockScreenRotation">false</bool>
+    <string name="quick_settings_tiles_default">internet,bt,cast,screenrecord,dnd,custom(com.google.android.gms/.nearby.sharing.SharingTileService),mictoggle,cameratoggle,dark,ime</string>
+    <string name="quick_settings_tiles_default_split">internet,bt,cast,screenrecord,dnd,custom(com.google.android.gms/.nearby.sharing.SharingTileService),mictoggle,cameratoggle,dark,ime</string>
+</resources>

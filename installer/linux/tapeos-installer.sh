@@ -38,12 +38,12 @@ OPTS=${TAPEOS_PRE_OPTS:-}
 
 if [ -z "$EDITION" ] || [ -z "$IMG" ]; then
   # --- 1. Deteccion del equipo y edicion ---
-  ED_AUTO="igpu"
+  ED_AUTO="full"
   ED_JSON=""
   if [ -f "$ROOT/tools/detect_hardware.sh" ]; then
     ED_JSON=$(sh "$ROOT/tools/detect_hardware.sh" --json 2>/dev/null || true)
     if [ -n "$ED_JSON" ] && command -v python3 >/dev/null 2>&1; then
-      ED_AUTO=$(printf '%s' "$ED_JSON" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("recommended_edition") or d.get("edition") or "igpu")' 2>/dev/null || echo igpu)
+      ED_AUTO=$(printf '%s' "$ED_JSON" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("recommended_edition") or d.get("edition") or "full")' 2>/dev/null || echo full)
       PROFS=$(printf '%s' "$ED_JSON" | python3 -c 'import json,sys;print(" ".join(json.load(sys.stdin).get("profiles",[])))' 2>/dev/null || true)
       OPTS=$(printf '%s' "$PROFS" | tr ' ' ',')
     fi
@@ -51,13 +51,16 @@ if [ -z "$EDITION" ] || [ -z "$IMG" ]; then
   if [ -z "$ED_JSON" ]; then
     grep -qw avx2 /proc/cpuinfo 2>/dev/null || ED_AUTO=free
   fi
+  case "$ED_AUTO" in igpu|dgpu|standard) ED_AUTO=full ;; esac
   log "Hardware analizado. Edicion recomendada: $ED_AUTO"
-  echo "Elige la edicion:  [A] Automatica ($ED_AUTO)   1) Free   2) Integrada   3) Dedicada"
+  echo "Elige la edicion:"
+  echo "  [A] Automatica ($ED_AUTO)"
+  echo "  1) TapeOS Free (sin servicios de Google)"
+  echo "  2) TapeOS Completa (con servicios de Google)"
   printf "> "; read ANS || die "no se pudo leer la respuesta"
   case "${ANS:-A}" in
-    1) EDITION=free ;;
-    2) EDITION=igpu ;;
-    3) EDITION=dgpu ;;
+    1|free) EDITION=free ;;
+    2|full|igpu|dgpu) EDITION=full ;;
     *) EDITION=$ED_AUTO ;;
   esac
   log "Edicion elegida: $EDITION"
@@ -215,7 +218,7 @@ if [ -n "$PROFS" ]; then
         if [ -n "$OPTS" ] && mount "$_part" "$CFG_TMP/efi" 2>/dev/null; then
           for _g in "$CFG_TMP/efi/EFI/BOOT/grub.cfg" "$CFG_TMP/efi/boot/grub/grub.cfg"; do
             [ -f "$_g" ] || continue
-            sed -i "s|options=[^ ]*|options=$OPTS|g; s|nomodeset options=$OPTS|nomodeset options=gpu-vesa-safe,$OPTS|g" "$_g"
+            sed -i "s|options=gpu-vesa-safe,[^ ]*|__SAFE_OPTS__|g; s|options=[^ ]*|options=$OPTS|g; s|__SAFE_OPTS__|options=gpu-vesa-safe,$OPTS|g" "$_g"
           done
           umount "$CFG_TMP/efi"
           log "grub.cfg actualizado con options=$OPTS"

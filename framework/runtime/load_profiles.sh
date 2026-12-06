@@ -23,9 +23,9 @@ prof_log() {
 }
 
 prof_has_modopt_override() {
-  _m=$1
+  _m=$1; _k=$2
   case " ${MODOPTS:-} $(cat "${TAPEOS_PROC_CMDLINE:-/proc/cmdline}" 2>/dev/null) " in
-    *" ${_m}."*) return 0 ;;
+    *" ${_m}.${_k}="*) return 0 ;;
   esac
   return 1
 }
@@ -33,9 +33,17 @@ prof_has_modopt_override() {
 prof_opt() {
   _mod=$1; shift
   [ -n "$_mod" ] && [ $# -gt 0 ] || return 0
-  prof_has_modopt_override "$_mod" && return 0
+  _filtered=""
+  for _kv in "$@"; do
+    _key=${_kv%%=*}
+    if [ "$_key" != "$_kv" ] && prof_has_modopt_override "$_mod" "$_key"; then
+      continue
+    fi
+    _filtered="${_filtered:+$_filtered }$_kv"
+  done
+  [ -n "$_filtered" ] || return 0
   mkdir -p /etc/modprobe.d 2>/dev/null || true
-  _line="options $_mod $*"
+  _line="options $_mod $_filtered"
   grep -Fxq "$_line" "$TAPEOS_MODPROBE_PROF" 2>/dev/null || echo "$_line" >> "$TAPEOS_MODPROBE_PROF"
 }
 

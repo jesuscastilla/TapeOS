@@ -8,6 +8,7 @@
 Thumbs.db
 Desktop.ini
 .idea/
+.codegraph/
 *.swp
 *~
 
@@ -36,6 +37,9 @@ framework/runtime/busybox
 framework/runtime/tapeos_lid_open
 framework/runtime/soft_gk
 framework/runtime/tapeos_fp
+framework/runtime/tapeos_ddcci
+framework/runtime/tapeos_patch_diag
+framework/runtime/tapeos_splash
 framework/kernel/out/
 framework/kernel/isa_emu_test/t
 

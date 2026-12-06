@@ -4,6 +4,28 @@ Todas las modificaciones notables de este proyecto se documentarán en este arch
 El historial completo de la v1 (ChromeOS/Brunch/openFyde, hasta v1.0.0-alpha.56) permanece
 en Git bajo los tags `v1.0.0-alpha.*`.
 
+## [2.0.0-alpha.7] — 06-12-2026
+
+### Unificación en dos ediciones (`full` y `free`), solución de arranque `Free` en GTX 970, identidad visual limpia y 12 mejoras de escritorio
+
+- **Unificación de la distribución en dos ediciones oficiales (`framework/editions/{free,full}/`, instaladores Windows/Linux/macOS, `configure_editions.py`, `build_editions.sh`, `pack-framework.ps1`)**:
+  - **`TapeOS Completa` (`full`)**: fusiona las anteriores variantes `igpu` y `dgpu` en un único paquete del Framework (`6.18.21-tapeos-full`, superconjunto completo de 2.126 módulos) con servicios de Google y Play Store, cubriendo automáticamente tanto portátiles y mini-PCs con gráficos integrados Intel (`i915`/`xe`) o AMD APU (`amdgpu` + RADV) como equipos de sobremesa y portátiles gaming con gráficas dedicadas NVIDIA (`nouveau` + GSP + `minigbm` + Mesa NVK), AMD Radeon RX (`amdgpu` + Mesa RADV) e Intel Arc (`xe`).
+  - **`TapeOS Free` (`free`)**: edición 100 % libre de servicios de Google (`6.18.21-tapeos-free`, 2.334 módulos, BIOS MBR Legacy + UEFI x64, sin requisito `AVX2`) con soporte automático tanto de gráficas integradas como dedicadas (`nouveau` y `amdgpu`).
+  - Mantenidos `igpu` y `dgpu` como alias retrocompatibles transparentes hacia `full` en scripts, CLI, catálogo y generadores de imágenes.
+- **Corrección del bloqueo de arranque de `TapeOS Free` con gráficas NVIDIA dedicadas (`stage0_init.sh`, `hook.sh`)**:
+  - Separación entre el nodo maestro KMS (`hwc.drm.device=/dev/dri/card*`) y el nodo de renderizado sin privilegios (`gralloc.gbm.device=/dev/dri/renderD*`), creando además `/dev/dri/renderD128` cuando `simpledrm` ocupó `card0`; esto elimina el error `-EACCES` en `gralloc.gbm_hack.so` que congelaba el arranque antes de mostrar `SystemUI` en tarjetas como GeForce GTX 970.
+  - Selección de `HWC=drm` con `MULTI_PLANE=0` sobre `nouveau`, preservación de la barra de navegación al inicializar Vulkan (`init_hal_vulkan`) y montaje de `/new/postinstall` también en `free` para exponer el árbol de firmware de GPU.
+- **Plan de 12 mejoras de escritorio, monitores 4K y pulido del sistema (`stage0_init.sh`, `hook.sh`, `optimize.sh`, `audio/gen_config.sh`)**:
+  - **Play Store operativo (`DF-DFERH-01`) e identidad `TapeOS`**: preservación estricta de `ro.product.model` y la huella certificada del recovery base para ` DroidGuard`/GSF, sincronización horaria NTP temprana y disparo automático de `CheckinService` en los usuarios `0` y `10`, exponiendo `TapeOS` únicamente en `ro.product.marketname`, `device_name`, `bluetooth_name` y `net.hostname`.
+  - **Fluidez en dGPU, 4K nativo y densidad por EDID**: eliminado el bucle `sync` cada 5 segundos que provocaba tirones periódicos de E/S, montado `/sys/kernel/debug` para permitir reclocking `nouveau.pstate=1`, ajustadas las escalas de animación a `0.5x`, activada la resolución nativa 4K por defecto (`nouveau.tapeos_cap_1080p=0`) y calculada automáticamente la densidad `wm density` a partir del tamaño físico real (mm) del EDID en `/sys/class/drm/*/edid`.
+  - **Audio `Line Out` sin falso icono de auriculares**: `audio/gen_config.sh` excluye `Line Out` del nodo `headphone` y en chasis de sobremesa se silencian los nodos de inserción de jack analógico en `ueventd` para evitar el icono permanente de auriculares con altavoces de escritorio.
+  - **Sin interfaz de batería en sobremesa (incluida la app *Diagnóstico*)**: nuevo binario estático `tapeos_patch_diag` (parcheo DEX en sitio con recálculo SHA-1/Adler-32/CRC-32 preservando el bloque APK Signature Scheme v2/v3) y overlay `tapeos-nobattery-diagnostics.apk` que ocultan la tarjeta de batería en equipos de escritorio sin afectar a portátiles.
+  - **Brillo externo por VESA DDC/CI u ocultación automática**: nuevo servicio nativo `tapeos_ddcci` que enlaza el deslizador de brillo de Android con el registro VCP `0x10` (`0x37` I2C) en monitores compatibles, u oculta automáticamente el control de brillo en `SystemUI` (`tapeos_patch_diag --hide-titan-brightness` + `tapeos-nobrightness-systemui.apk`) cuando el monitor no soporta DDC/CI.
+  - **Experiencia de escritorio coherente**: menús GRUB en inglés e idioma inicial `en-US` solo en el primer arranque (`.locale_initialized`), navegación fija de 3 botones (`navigation_mode=0` desactivando `NavigationBarModeGestural*`), eliminación de giro automático y su ficha rápida en PCs sin acelerómetro, tema oscuro esmeralda (`tapeos-theme-framework.apk`, `tapeos-theme-systemui.apk`) con fondo oficial `default_wallpaper.png` y arranque silencioso con pantalla gráfica (`tapeos_splash` + `bootsplash.rle` + `bootanimation.zip`), reservando la consola detallada al flag `-v` de GRUB y eliminando condicionales incompatibles con `grubx64.efi`.
+- **Nuevas herramientas de compilación de demonios C y activos de marca (`tools/build_c_daemons.sh`, `tools/build_brand_assets.py`, `tools/build_static_rro.py`)**:
+  - Demonios estáticos `musl-gcc -static -O2 -s` sin dependencias (`tapeos_splash`, `tapeos_ddcci`, `tapeos_patch_diag`).
+  - Generación reproducible de iconos RGBA limpios, `.ico` multirresolución, cabeceras del instalador, splash y fondos a partir de `images/` eliminando artefactos de cuadrícula y marcas de agua; `build_static_rro.py` ampliado con `minSdkVersion=30`, `<color>`, `<string>`, cadenas UTF-8 `>127B` y `<drawable>` multi-configuración (7 overlays firmados v2).
+
 ## [2.0.0-alpha.6] — 04-12-2026
 
 ### Depuración integral del arranque real (dGPU, iGPU y Free), cargador GRUB UEFI y rediseño del instalador

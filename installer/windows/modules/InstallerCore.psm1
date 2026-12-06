@@ -30,22 +30,25 @@ function Get-TapeOSModule {
 function Resolve-TapeOSEdition {
     [CmdletBinding()]
     param(
-        [ValidateSet("auto", "free", "igpu", "dgpu")]
+        [ValidateSet("auto", "free", "full", "igpu", "dgpu")]
         [string]$Preference = "auto",
         [object]$Hardware = $null
     )
 
+    if ($Preference -in @("igpu", "dgpu")) { return "full" }
     if ($Preference -ne "auto") { return $Preference }
     if (-not $Hardware) { $Hardware = Get-TapeOSHardwareReport }
-    return $Hardware.Recommendations.Edition
+    $rec = [string]$Hardware.Recommendations.Edition
+    if ($rec -in @("igpu", "dgpu")) { return "full" }
+    return $rec
 }
 
 function Get-TapeOSEditionLabel {
     param([string]$Edition)
+    if ($Edition -in @("igpu", "dgpu")) { $Edition = "full" }
     switch ($Edition) {
-        "free" { return "TapeOS Free (sin Google, Bliss OS / Android-x86)" }
-        "igpu" { return "TapeOS Integrada (graficos integrados Intel/AMD)" }
-        "dgpu" { return "TapeOS Dedicada (NVIDIA NVK / AMD RADV / Intel Arc)" }
+        "free" { return "TapeOS Free (sin servicios de Google - GPU integrada o dedicada)" }
+        "full" { return "TapeOS Completa (con servicios de Google - GPU integrada o dedicada)" }
     }
     return "TapeOS ($Edition)"
 }
@@ -53,12 +56,13 @@ function Get-TapeOSEditionLabel {
 function Resolve-TapeOSImagePath {
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory = $true)][ValidateSet("free", "igpu", "dgpu")][string]$Edition,
+        [Parameter(Mandatory = $true)][ValidateSet("free", "full", "igpu", "dgpu")][string]$Edition,
         [string]$RepoRoot = "",
         [string]$BaseUrl = "",
         [string]$CustomImagePath = "",
         [scriptblock]$ProgressCallback = $null
     )
+    if ($Edition -in @("igpu", "dgpu")) { $Edition = "full" }
 
     Get-TapeOSModule
 
@@ -87,13 +91,14 @@ function Invoke-TapeOSFlashAndConfigure {
     param(
         [Parameter(Mandatory = $true)][string]$ImagePath,
         [Parameter(Mandatory = $true)][string]$PhysicalDriveId,
-        [ValidateSet("free", "igpu", "dgpu")][string]$Edition,
+        [ValidateSet("free", "full", "igpu", "dgpu")][string]$Edition,
         [string]$OptionsCsv = "",
         [string[]]$Profiles = @(),
         [string[]]$BlockedModules = @(),
         [scriptblock]$ProgressCallback = $null,
         [switch]$SkipBootConfig
     )
+    if ($Edition -in @("igpu", "dgpu")) { $Edition = "full" }
 
     Get-TapeOSModule
     Start-TapeOSUsbFlash -ImageFilePath $ImagePath -PhysicalDriveId $PhysicalDriveId -ProgressCallback $ProgressCallback | Out-Null
@@ -119,7 +124,7 @@ function Invoke-TapeOSFlashAndConfigure {
 function Invoke-TapeOSFullSetup {
     [CmdletBinding()]
     param(
-        [ValidateSet("free", "igpu", "dgpu")][string]$Edition = "dgpu",
+        [ValidateSet("free", "full", "igpu", "dgpu")][string]$Edition = "full",
         [ValidateSet("auto", "google", "crostech", "fydeos", "androidx86")][string]$Provider = "auto",
         [string]$Target = "auto",
         [object]$Hardware = $null,
@@ -131,6 +136,7 @@ function Invoke-TapeOSFullSetup {
         [string]$OutputDir = "",
         [scriptblock]$StageProgress = $null
     )
+    if ($Edition -in @("igpu", "dgpu")) { $Edition = "full" }
 
     Get-TapeOSModule
     if (-not $Hardware) { $Hardware = Get-TapeOSHardwareReport }

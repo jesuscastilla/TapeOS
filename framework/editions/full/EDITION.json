@@ -1,5 +1,5 @@
 {
-  "edition": "dgpu",
+  "edition": "full",
   "kernel_release": "6.18.21-tapeos-dgpu",
   "module_build_id": "70d2516016c6bcab94206aaee4ff34d0febce09296a7f4f4e0d708d95b6ea15e",
   "built_at_utc": "2026-12-04T14:39:24Z",
@@ -14,9 +14,12 @@
   ],
   "requires_avx2": true,
   "graphics_stack": [
+    "i915 (ANV)",
+    "xe (Xe2/Arc)",
+    "amdgpu (RADV iGPU/dGPU)",
     "nouveau (NVK)",
-    "amdgpu (RADV)",
-    "xe/i915 (Arc)",
-    "radeon"
+    "radeon",
+    "ivpu",
+    "amdxdna"
   ]
 }

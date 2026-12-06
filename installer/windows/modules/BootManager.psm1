@@ -7,11 +7,12 @@
 function New-TapeOSGrubConfig {
     [CmdletBinding()]
     param(
-        [ValidateSet("free", "igpu", "dgpu")]
-        [string]$Edition = "dgpu",
+        [ValidateSet("free", "full", "igpu", "dgpu")]
+        [string]$Edition = "full",
         [string]$OptionsCsv = "storage-nvme-vmd,storage-sata-ahci",
         [string[]]$BlockedModules = @()
     )
+    if ($Edition -in @("igpu", "dgpu")) { $Edition = "full" }
 
     $blArg = ""
     $cleanBlocked = @($BlockedModules | Where-Object { $_ -and $_.Trim() } | Select-Object -Unique)
@@ -19,50 +20,36 @@ function New-TapeOSGrubConfig {
         $blArg = " modprobe.blacklist=" + ($cleanBlocked -join ",")
     }
 
-    $extraKargs = "usbcore.autosuspend=-1$blArg"
-    if ($Edition -eq "dgpu") {
-        $extraKargs = "nouveau.modeset=1 nouveau.atomic=1 usbcore.autosuspend=-1$blArg"
-    }
+    $gpuKargs = "nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 nouveau.pstate=1"
+    $extraKargs = "$gpuKargs usbcore.autosuspend=-1$blArg"
     $title = if ($Edition -eq "free") { "TapeOS Free" } else { "TapeOS" }
+    $safeExtra = if ($Edition -eq "free") { "HWACCEL=0 " } else { "" }
 
     $lines = @(
         "set timeout=4",
         "set default=0",
+        "set menu_color_normal=cyan/black",
+        "set menu_color_highlight=black/cyan",
         "",
-        "if [ -e /EFI/BOOT/KERNELX64.EFI ]; then",
-        "    set kimg=/EFI/BOOT/KERNELX64.EFI",
-        "else",
-        "    set kimg=/EFI/BOOT/BOOTX64.EFI",
-        "fi",
+        "set kimg=/EFI/BOOT/KERNELX64.EFI",
         "",
         "menuentry `"$title`" {",
-        "    linux `$kimg options=$OptionsCsv $extraKargs",
-        "}"
-    )
-    if ($Edition -eq "dgpu") {
-        $lines += @(
-            "",
-            "menuentry `"$title (Alta resolucion 4K sin limite de reloj)`" {",
-            "    linux `$kimg options=$OptionsCsv nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 usbcore.autosuspend=-1$blArg",
-            "}"
-        )
-    }
-    $safeExtra = if ($Edition -eq "free") { "HWACCEL=0 " } else { "" }
-    $lines += @(
-        "",
-        "menuentry `"$title (Modo seguro / sin aceleracion grafica)`" {",
-        "    linux `$kimg nomodeset ${safeExtra}options=gpu-vesa-safe,$OptionsCsv loglevel=7 usbcore.autosuspend=-1$blArg",
+        "    linux `$kimg quiet loglevel=0 vt.global_cursor_default=0 fbcon=vc:2-6 options=$OptionsCsv $extraKargs",
         "}",
         "",
-        "menuentry `"$title (Diagnostico detallado)`" {",
-        "    linux `$kimg options=$OptionsCsv loglevel=7 $extraKargs",
+        "menuentry `"$title (Safe Mode - No Hardware Acceleration)`" {",
+        "    linux `$kimg nomodeset ${safeExtra}-v loglevel=7 options=gpu-vesa-safe,$OptionsCsv usbcore.autosuspend=-1$blArg",
         "}",
         "",
-        "menuentry `"Instalar $title en disco interno`" {",
-        "    linux `$kimg mode=install options=$OptionsCsv $extraKargs",
+        "menuentry `"$title (Verbose Diagnostics)`" {",
+        "    linux `$kimg -v loglevel=7 options=$OptionsCsv $extraKargs",
         "}",
         "",
-        "menuentry `"Apagar el equipo`" {",
+        "menuentry `"Install $title to Internal Disk`" {",
+        "    linux `$kimg mode=install -v loglevel=4 options=$OptionsCsv nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 usbcore.autosuspend=-1$blArg",
+        "}",
+        "",
+        "menuentry `"Power Off`" {",
         "    halt",
         "}"
     )
@@ -72,19 +59,16 @@ function New-TapeOSGrubConfig {
 function New-TapeOSRuntimeConfig {
     [CmdletBinding()]
     param(
-        [ValidateSet("free", "igpu", "dgpu")]
-        [string]$Edition = "dgpu",
+        [ValidateSet("free", "full", "igpu", "dgpu")]
+        [string]$Edition = "full",
         [string[]]$Profiles = @(),
         [string[]]$BlockedModules = @()
     )
+    if ($Edition -in @("igpu", "dgpu")) { $Edition = "full" }
 
     $reqAvx = if ($Edition -eq "free") { "0" } else { "1" }
     $profStr = ($Profiles -join " ").Trim()
-    $modOpts = if ($Edition -eq "dgpu") {
-        "nouveau.modeset=1 nouveau.atomic=1 btusb.enable_autosuspend=0 mt7921_common.disable_clc=1"
-    } else {
-        "btusb.enable_autosuspend=0 mt7921_common.disable_clc=1"
-    }
+    $modOpts = "nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 nouveau.pstate=1 btusb.enable_autosuspend=0 mt7921_common.disable_clc=1"
     $cleanBlocked = @($BlockedModules | Where-Object { $_ -and $_.Trim() } | Select-Object -Unique)
     if ($cleanBlocked.Count -gt 0) {
         $blTokens = ($cleanBlocked | ForEach-Object { "blacklist=$_" }) -join " "
@@ -92,12 +76,12 @@ function New-TapeOSRuntimeConfig {
     }
 
     $lines = @(
-        "# MODE: boot | live | ask = arrancar Android; install = ejecutar install.sh",
+        "# MODE: boot | live | ask = boot Android; install = run install.sh",
         "MODE=boot",
         "EDITION=$Edition",
         "REQUIRE_AVX=$reqAvx",
         "DENSITY=auto",
-        "DEVICE_MODEL=auto",
+        "DEVICE_NAME=TapeOS",
         "HIDE_BATTERY=auto",
         "DESKTOP_LID_OPEN=1",
         "HWDETECT=1",

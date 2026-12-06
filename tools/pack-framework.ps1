@@ -5,7 +5,7 @@
     para que el instalador autonomo pueda descargarlos bajo demanda desde Releases.
 .DESCRIPTION
     Genera en dist/:
-      - TapeOS-Framework-free.zip, TapeOS-Framework-igpu.zip, TapeOS-Framework-dgpu.zip
+      - TapeOS-Framework-free.zip, TapeOS-Framework-full.zip
       - TapeOS-Runtime.zip (stage0, perfiles, firmware, Vulkan NVK/RADV, instalador a disco)
       - framework-manifest.json (tamanos y SHA-256)
 #>
@@ -57,7 +57,7 @@ $manifest = @{
     packages  = @()
 }
 
-foreach ($ed in @("free", "igpu", "dgpu")) {
+foreach ($ed in @("free", "full")) {
     $edDir = Join-Path $FwRoot "editions\$ed"
     if (-not (Test-Path -LiteralPath (Join-Path $edDir "BOOTX64.EFI"))) {
         Write-Warning "Omitiendo $ed (no esta compilado BOOTX64.EFI localmente)"

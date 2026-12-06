@@ -40,9 +40,9 @@ python3 - "$CAT" "$PDIR" <<'PY' && ok "catalog.json schema & 1:1 script coverage
 import json, pathlib, sys
 cat_path, pdir = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 data = json.loads(cat_path.read_text())
-assert len(data["editions"]) == 3, "expected 3 editions"
+assert len(data["editions"]) == 2, "expected 2 editions"
 ed_ids = [e["id"] for e in data["editions"]]
-assert ed_ids == ["free", "igpu", "dgpu"], f"unexpected editions: {ed_ids}"
+assert ed_ids == ["free", "full"], f"unexpected editions: {ed_ids}"
 
 cat_scripts = set()
 for p in data["profiles"]:

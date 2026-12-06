@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build stage0 initramfs CPIO for any TapeOS edition (free, igpu, dgpu).
+"""Build stage0 initramfs CPIO for any TapeOS edition (free, full).
 
 Embeds:
   1. busybox + stage0_init.sh (/init)

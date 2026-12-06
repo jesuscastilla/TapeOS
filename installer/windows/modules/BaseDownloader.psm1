@@ -65,9 +65,10 @@ function Invoke-TapeOSHttpGetText {
 
 function Get-TapeOSBaseProviders {
     param(
-        [ValidateSet("auto", "free", "igpu", "dgpu")]
+        [ValidateSet("auto", "free", "full", "igpu", "dgpu")]
         [string]$Edition = "auto"
     )
+    if ($Edition -in @("igpu", "dgpu")) { $Edition = "full" }
     switch ($Edition) {
         "free" {
             return @(
@@ -76,7 +77,7 @@ function Get-TapeOSBaseProviders {
                 [PSCustomObject]@{ Id = "fydeos";     DisplayName = "openFyde x86_64 FOSS (GitHub Releases)" }
             )
         }
-        { $_ -in @("igpu", "dgpu") } {
+        "full" {
             return @(
                 [PSCustomObject]@{ Id = "auto";     DisplayName = "Automatico (Google Oficial - recomendado)" },
                 [PSCustomObject]@{ Id = "google";   DisplayName = "Google Oficial (dl.google.com - GoogleBook OS)" },
@@ -139,9 +140,10 @@ function Get-TapeOSProviderTargets {
     param(
         [ValidateSet("auto", "google", "crostech", "fydeos", "androidx86")]
         [string]$Provider = "auto",
-        [ValidateSet("auto", "free", "igpu", "dgpu")]
+        [ValidateSet("auto", "free", "full", "igpu", "dgpu")]
         [string]$Edition = "auto"
     )
+    if ($Edition -in @("igpu", "dgpu")) { $Edition = "full" }
     $autoItem = @([PSCustomObject]@{ Id = "auto"; Label = "Automatica (segun CPU, GPU y fabricante)" })
     switch ($Provider) {
         "google"     { return ($autoItem + $Script:DefaultRecoveries) }
@@ -149,7 +151,7 @@ function Get-TapeOSProviderTargets {
         "fydeos" {
             if ($Edition -eq "free") {
                 return ($autoItem + @($Script:FydeBases | Where-Object { $_.Id -eq "openfyde" }))
-            } elseif ($Edition -in @("igpu", "dgpu")) {
+            } elseif ($Edition -eq "full") {
                 return ($autoItem + @($Script:FydeBases | Where-Object { $_.Id -ne "openfyde" }))
             }
             return ($autoItem + $Script:FydeBases)
@@ -364,10 +366,11 @@ function Resolve-TapeOSUpstreamBase {
         [ValidateSet("auto", "google", "crostech", "fydeos", "androidx86")]
         [string]$Provider = "auto",
         [string]$Target = "auto",
-        [ValidateSet("free", "igpu", "dgpu")]
-        [string]$Edition = "dgpu",
+        [ValidateSet("free", "full", "igpu", "dgpu")]
+        [string]$Edition = "full",
         [object]$Hardware = $null
     )
+    if ($Edition -in @("igpu", "dgpu")) { $Edition = "full" }
 
     $cpuVendor = if ($Hardware -and $Hardware.CPU) { [string]$Hardware.CPU.Manufacturer } else { "Intel" }
     $cpuName   = if ($Hardware -and $Hardware.CPU) { [string]$Hardware.CPU.Name } else { "" }
@@ -383,23 +386,23 @@ function Resolve-TapeOSUpstreamBase {
 
     # Prevenir combinaciones incompatibles entre edicion del Framework e imagen base
     if ($Edition -eq "free" -and $effProvider -in @("google", "crostech")) {
-        throw "Las imagenes de GoogleBook OS ($effProvider) requieren TapeOS Integrada o TapeOS Dedicada. Para TapeOS Free usa Android-x86 / Bliss OS o openFyde."
+        throw "Las imagenes de GoogleBook OS ($effProvider) requieren TapeOS Completa (con servicios de Google). Para TapeOS Free usa Android-x86 / Bliss OS o openFyde."
     }
-    if ($Edition -in @("igpu", "dgpu") -and $effProvider -eq "androidx86") {
-        throw "Las imagenes ISO de Android-x86 / Bliss OS requieren el paquete TapeOS Free (-Edition free). Para TapeOS Integrada/Dedicada usa Google Oficial, cros.tech o FydeOS."
+    if ($Edition -eq "full" -and $effProvider -eq "androidx86") {
+        throw "Las imagenes ISO de Android-x86 / Bliss OS requieren TapeOS Free (-Edition free). Para TapeOS Completa usa Google Oficial, cros.tech o FydeOS."
     }
 
     $effTarget = if ($Target) { $Target.Trim() } else { "auto" }
     switch ($effProvider) {
         "google" {
             if ($effTarget -eq "auto" -or -not $effTarget) {
-                $effTarget = if ($Edition -eq "dgpu") { "moonstone" } else { $recCode }
+                $effTarget = if ($recCode) { $recCode } else { "moonstone" }
             }
             return (Get-TapeOSRecoveryInfo -Codename $effTarget)
         }
         "crostech" {
             if ($effTarget -eq "auto" -or -not $effTarget) {
-                $effTarget = if ($Edition -eq "dgpu") { "moonstone" } else { $recCode }
+                $effTarget = if ($recCode) { $recCode } else { "moonstone" }
             }
             return (Get-TapeOSCrosTechInfo -TargetId $effTarget)
         }

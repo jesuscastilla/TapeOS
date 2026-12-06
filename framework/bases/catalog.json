@@ -8,7 +8,7 @@
       "name": "Google Oficial (Android Desktop / dl.google.com)",
       "feed_url": "https://dl.google.com/dl/edgedl/device/recovery/production_recovery.json",
       "payload_kind": "google-super",
-      "recommended_editions": ["igpu", "dgpu"]
+      "recommended_editions": ["full"]
     },
     {
       "id": "crostech",
@@ -16,7 +16,7 @@
       "search_url": "https://cros.tech/search.json",
       "site_url": "https://cros.tech/googlebook/{board}/",
       "payload_kind": "google-super",
-      "recommended_editions": ["igpu", "dgpu"]
+      "recommended_editions": ["full"]
     },
     {
       "id": "fydeos",
@@ -24,7 +24,7 @@
       "site_url": "https://fydeos.io/download/pc/",
       "openfyde_api": "https://api.github.com/repos/openFyde/overlay-amd64-openfyde/releases/latest",
       "payload_kind": "gpt-rootfs",
-      "recommended_editions": ["free", "igpu", "dgpu"]
+      "recommended_editions": ["free", "full"]
     },
     {
       "id": "androidx86",
@@ -192,8 +192,8 @@
       "url": "https://dl.google.com/device/recovery/moonstone-user/16708002/recovery.zip",
       "crostech_url": "https://cros.tech/googlebook/moonstone/",
       "md5": "b478bb5f4c3ca8512e747897e40f69e3",
-      "default_for": ["dgpu", "desktop", "Acer", "MSI", "generic"],
-      "notes": "Recovery recomendado por defecto (build R6 mas reciente) para PCs de sobremesa, edicion con grafica dedicada (dGPU) y equipos genericos / Acer / MSI."
+      "default_for": ["full", "desktop", "Acer", "MSI", "generic"],
+      "notes": "Recovery recomendado por defecto (build R6 mas reciente) para PCs de sobremesa, graficas dedicadas y equipos genericos / Acer / MSI."
     },
     {
       "codename": "ruby",

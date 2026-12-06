@@ -27,19 +27,21 @@ function Get-TapeOSModuleBaseDir {
 function Get-TapeOSEditionImagePattern {
     [CmdletBinding()]
     param(
-        [ValidateSet("free", "igpu", "dgpu")]
+        [ValidateSet("free", "full", "igpu", "dgpu")]
         [string]$Edition
     )
+    if ($Edition -in @("igpu", "dgpu")) { $Edition = "full" }
     return "TapeOS-$Edition-*.img"
 }
 
 function Find-TapeOSLocalImage {
     [CmdletBinding()]
     param(
-        [ValidateSet("free", "igpu", "dgpu")]
+        [ValidateSet("free", "full", "igpu", "dgpu")]
         [string]$Edition,
         [string]$RepoRoot = ""
     )
+    if ($Edition -in @("igpu", "dgpu")) { $Edition = "full" }
 
     $baseDir = Get-TapeOSModuleBaseDir
     $appBase = [System.AppDomain]::CurrentDomain.BaseDirectory.TrimEnd('\')
@@ -157,11 +159,12 @@ function Write-TapeOSBootConfig {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)][int]$DiskNumber,
-        [ValidateSet("free", "igpu", "dgpu")][string]$Edition = "dgpu",
+        [ValidateSet("free", "full", "igpu", "dgpu")][string]$Edition = "full",
         [string]$OptionsCsv = "",
         [string[]]$Profiles = @(),
         [string[]]$BlockedModules = @()
     )
+    if ($Edition -in @("igpu", "dgpu")) { $Edition = "full" }
 
     Update-TapeOSDiskCache -DiskNumber $DiskNumber
     $assigned = @(Mount-TapeOSTargetPartitions -DiskNumber $DiskNumber)
@@ -220,11 +223,12 @@ function Write-TapeOSBootConfig {
 function Get-TapeOSRemoteImage {
     [CmdletBinding()]
     param(
-        [ValidateSet("free", "igpu", "dgpu")][string]$Edition,
+        [ValidateSet("free", "full", "igpu", "dgpu")][string]$Edition,
         [string]$BaseUrl = "",
         [string]$DestDir = "C:\TapeOS\images",
         [scriptblock]$ProgressCallback = $null
     )
+    if ($Edition -in @("igpu", "dgpu")) { $Edition = "full" }
 
     $baseDir = Get-TapeOSModuleBaseDir
     $appBase = [System.AppDomain]::CurrentDomain.BaseDirectory.TrimEnd('\')

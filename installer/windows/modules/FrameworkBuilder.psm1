@@ -873,11 +873,12 @@ function Resolve-TapeOSReleaseAssetFallbackUrl {
 function Resolve-TapeOSFrameworkTree {
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory = $true)][ValidateSet("free", "igpu", "dgpu")][string]$Edition,
+        [Parameter(Mandatory = $true)][ValidateSet("free", "full", "igpu", "dgpu")][string]$Edition,
         [string]$RepoRoot = "",
         [string]$CacheRoot = "C:\TapeOS\framework",
         [scriptblock]$ProgressCallback = $null
     )
+    if ($Edition -in @("igpu", "dgpu")) { $Edition = "full" }
 
     $roots = New-Object System.Collections.Generic.List[string]
     $seedDirs = New-Object System.Collections.Generic.List[string]
@@ -1172,7 +1173,7 @@ function Install-TapeOSFrameworkAndPayloadToVolumes {
     param(
         [Parameter(Mandatory = $true)][string]$EfiLetter,
         [Parameter(Mandatory = $true)][string]$SysLetter,
-        [Parameter(Mandatory = $true)][ValidateSet("free", "igpu", "dgpu")][string]$Edition,
+        [Parameter(Mandatory = $true)][ValidateSet("free", "full", "igpu", "dgpu")][string]$Edition,
         [Parameter(Mandatory = $true)][object]$FrameworkTree,
         [Parameter(Mandatory = $true)][string]$PayloadDir,
         [string]$OptionsCsv = "",
@@ -1180,6 +1181,7 @@ function Install-TapeOSFrameworkAndPayloadToVolumes {
         [string[]]$BlockedModules = @(),
         [scriptblock]$VolumeProgress = $null
     )
+    if ($Edition -in @("igpu", "dgpu")) { $Edition = "full" }
 
     $efiRoot = $EfiLetter.TrimEnd('\') + "\"
     $sysRoot = $SysLetter.TrimEnd('\') + "\"
@@ -1201,6 +1203,7 @@ function Install-TapeOSFrameworkAndPayloadToVolumes {
         Copy-Item -LiteralPath (Join-Path $edDir "BOOTX64.EFI") -Destination (Join-Path $efiRoot "EFI\BOOT\KERNELX64.EFI") -Force
     } else {
         Copy-Item -LiteralPath (Join-Path $edDir "BOOTX64.EFI") -Destination (Join-Path $efiRoot "EFI\BOOT\BOOTX64.EFI") -Force
+        Copy-Item -LiteralPath (Join-Path $edDir "BOOTX64.EFI") -Destination (Join-Path $efiRoot "EFI\BOOT\KERNELX64.EFI") -Force
     }
     [System.IO.File]::WriteAllText((Join-Path $efiRoot "EFI\BOOT\grub.cfg"), $grubCfg, $utf8NoBom)
     [System.IO.File]::WriteAllText((Join-Path $efiRoot "boot\grub\grub.cfg"), $grubCfg, $utf8NoBom)
@@ -1229,7 +1232,7 @@ function Install-TapeOSFrameworkAndPayloadToVolumes {
         "stage0_init.sh", "load_profiles.sh", "hwdetect.sh", "hook.sh", "optimize.sh",
         "mask_vendor_modules.sh", "native_zygote.sh", "apex_patch.sh", "early_patch.sh",
         "install.sh", "crossystem", "system_ext_manifest.xml", "bootdisk.img",
-        "tapeos_lid_open", "soft_gk", "tapeos_fp"
+        "tapeos_lid_open", "soft_gk", "tapeos_fp", "tapeos_ddcci", "tapeos_splash", "tapeos_patch_diag"
     )
     foreach ($rf in $rtFiles) {
         $src = Join-Path $rtDir $rf
@@ -1296,7 +1299,7 @@ function Invoke-TapeOSBuildUsbFromUpstream {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)][string]$PhysicalDriveId,
-        [Parameter(Mandatory = $true)][ValidateSet("free", "igpu", "dgpu")][string]$Edition,
+        [Parameter(Mandatory = $true)][ValidateSet("free", "full", "igpu", "dgpu")][string]$Edition,
         [Parameter(Mandatory = $true)][object]$BaseInfo,
         [string]$RepoRoot = "",
         [string]$LocalArchiveOverride = "",
@@ -1305,6 +1308,7 @@ function Invoke-TapeOSBuildUsbFromUpstream {
         [string[]]$BlockedModules = @(),
         [scriptblock]$StageProgress = $null
     )
+    if ($Edition -in @("igpu", "dgpu")) { $Edition = "full" }
 
     $diskNumber = [int]([regex]::Match($PhysicalDriveId, '\d+$').Value)
     $checkDisk = Get-Disk -Number $diskNumber -ErrorAction Stop
@@ -1440,7 +1444,7 @@ function Invoke-TapeOSBuildUsbFromUpstream {
 function New-TapeOSImageFromUpstream {
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory = $true)][ValidateSet("free", "igpu", "dgpu")][string]$Edition,
+        [Parameter(Mandatory = $true)][ValidateSet("free", "full", "igpu", "dgpu")][string]$Edition,
         [Parameter(Mandatory = $true)][object]$BaseInfo,
         [string]$OutputDir = "",
         [string]$RepoRoot = "",
@@ -1450,6 +1454,7 @@ function New-TapeOSImageFromUpstream {
         [string[]]$BlockedModules = @(),
         [scriptblock]$StageProgress = $null
     )
+    if ($Edition -in @("igpu", "dgpu")) { $Edition = "full" }
 
     if (-not $OutputDir) {
         $OutputDir = if ($RepoRoot -and (Test-Path -LiteralPath $RepoRoot)) { Join-Path $RepoRoot "dist" } else { "C:\TapeOS\images" }

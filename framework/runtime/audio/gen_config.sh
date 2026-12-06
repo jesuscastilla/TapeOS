@@ -45,7 +45,9 @@ has() { [ -f "$INPUTS" ] && grep -qxF "N: Name=\"$1\"" "$INPUTS"; }
 HPJ=; MICJ=; COMBO=
 for n in "$CNAME Headphone Mic" "$CNAME Headset Jack" "$CNAME Headset"; do has "$n" && { COMBO=$n; break; }; done
 if [ -n "$COMBO" ]; then HPJ=$COMBO; MICJ=$COMBO; else
-  for n in "$CNAME Headphone" "$CNAME Headphones" "$CNAME Front Headphone" "$CNAME Line Out Front" "$CNAME Line Out"; do has "$n" && { HPJ=$n; break; }; done
+  # Never map desktop rear "Line Out" speaker jacks to <Headphone><JackDev>; otherwise dras /
+  # WiredAccessoryManager reports permanent wired headphones whenever speakers are plugged in.
+  for n in "$CNAME Headphone" "$CNAME Headphones" "$CNAME Front Headphone"; do has "$n" && { HPJ=$n; break; }; done
   for n in "$CNAME Headset Mic" "$CNAME Mic" "$CNAME Front Mic" "$CNAME Rear Mic"; do has "$n" && { MICJ=$n; break; }; done
   [ -z "$MICJ" ] && [ -n "$HPJ" ] && MICJ=$HPJ
 fi

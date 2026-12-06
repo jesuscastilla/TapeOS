@@ -31,9 +31,15 @@ if [ "${1:-}" = "--config-only" ]; then
   shift
 fi
 if [ $# -eq 0 ] || [ "$1" = "all" ]; then
-  EDITIONS="free igpu dgpu"
+  EDITIONS="free full"
 else
-  EDITIONS="$*"
+  EDITIONS=""
+  for _arg in "$@"; do
+    case "$_arg" in
+      igpu|dgpu) EDITIONS="$EDITIONS full" ;;
+      *) EDITIONS="$EDITIONS $_arg" ;;
+    esac
+  done
 fi
 
 W=$(mktemp -d "${TMPDIR:-/tmp}/tapeos_ked.XXXXXX")
@@ -168,8 +174,8 @@ EOF
 
 for ED in $EDITIONS; do
   case "$ED" in
-    free|igpu|dgpu) ;;
-    *) echo "Unknown edition '$ED' (expected free, igpu, or dgpu)" >&2; exit 1 ;;
+    free|full) ;;
+    *) echo "Unknown edition '$ED' (expected free or full)" >&2; exit 1 ;;
   esac
 
   echo ""
@@ -200,11 +206,9 @@ python3 /host/framework/kernel/configure_editions.py --edition $ED --ksrc /build
 CMDLINE=\$(cat /host/framework/kernel/cmdline.txt)
 if [ "$ED" = "free" ]; then
   CMDLINE=\$(echo "\$CMDLINE" | sed -e 's/androidboot\.hardware=[^ ]* *//g' -e 's/androidboot\.slot_suffix=[^ ]* *//g')
-  CMDLINE="\$CMDLINE usbcore.autosuspend=-1"
-elif [ "$ED" = "dgpu" ]; then
-  CMDLINE="\$CMDLINE nouveau.modeset=1 nouveau.atomic=1 usbcore.autosuspend=-1"
+  CMDLINE="\$CMDLINE nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 nouveau.pstate=1 usbcore.autosuspend=-1"
 else
-  CMDLINE="\$CMDLINE usbcore.autosuspend=-1"
+  CMDLINE="\$CMDLINE nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 nouveau.pstate=1 usbcore.autosuspend=-1"
 fi
 /build/src/scripts/config --file "\$OUTDIR/.config" \\
   --set-str CMDLINE "\$CMDLINE" \\
@@ -268,143 +272,94 @@ EOF
     free)
       DEF_OPTS="storage-legacy-ide-pata,storage-sata-ahci,storage-nvme-vmd,storage-filesystems,input-ps2-legacy,input-touchpad-i2c-rmi"
       cat > "$ED_DST/grub/grub.cfg" <<GRUBEOF
-set timeout=5
+set timeout=4
 set default=0
+set menu_color_normal=cyan/black
+set menu_color_highlight=black/cyan
 
-if [ -e /EFI/BOOT/KERNELX64.EFI ]; then
-    set kimg=/EFI/BOOT/KERNELX64.EFI
-else
-    set kimg=/EFI/BOOT/BOOTX64.EFI
-fi
+set kimg=/EFI/BOOT/KERNELX64.EFI
 
 menuentry "TapeOS Free" {
-    linux \$kimg options=$DEF_OPTS usbcore.autosuspend=-1
+    linux \$kimg quiet loglevel=0 vt.global_cursor_default=0 fbcon=vc:2-6 options=$DEF_OPTS nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 nouveau.pstate=1 usbcore.autosuspend=-1
 }
 
-menuentry "TapeOS Free (Modo seguro / graficos VESA)" {
-    linux \$kimg nomodeset HWACCEL=0 options=gpu-vesa-safe,$DEF_OPTS loglevel=7 usbcore.autosuspend=-1
+menuentry "TapeOS Free (Safe Mode - No Hardware Acceleration)" {
+    linux \$kimg nomodeset HWACCEL=0 -v loglevel=7 options=gpu-vesa-safe,$DEF_OPTS usbcore.autosuspend=-1
 }
 
-menuentry "TapeOS Free (Diagnostico detallado)" {
-    linux \$kimg options=$DEF_OPTS loglevel=7 usbcore.autosuspend=-1
+menuentry "TapeOS Free (Verbose Diagnostics)" {
+    linux \$kimg -v loglevel=7 options=$DEF_OPTS nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 nouveau.pstate=1 usbcore.autosuspend=-1
 }
 
-menuentry "Instalar TapeOS Free en disco interno" {
-    linux \$kimg mode=install options=$DEF_OPTS usbcore.autosuspend=-1
+menuentry "Install TapeOS Free to Internal Disk" {
+    linux \$kimg mode=install -v loglevel=4 options=$DEF_OPTS nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 usbcore.autosuspend=-1
 }
 
-menuentry "Apagar el equipo" {
+menuentry "Power Off" {
     halt
 }
 GRUBEOF
       cat > "$ED_DST/tapeos.cfg" <<CFGEOF
-# MODE: boot | live | ask = arrancar Android; install = ejecutar install.sh
+# MODE: boot | live | ask = boot Android; install = run install.sh
 MODE=boot
 EDITION=free
 REQUIRE_AVX=0
 DENSITY=auto
+DEVICE_NAME=TapeOS
 HIDE_BATTERY=auto
+DESKTOP_LID_OPEN=1
 HWDETECT=1
 PROFILES="$(echo "$DEF_OPTS" | tr ',' ' ')"
 PROFILES_AUTO=1
-MODOPTS="btusb.enable_autosuspend=0 mt7921_common.disable_clc=1"
+MODOPTS="nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 nouveau.pstate=1 btusb.enable_autosuspend=0 mt7921_common.disable_clc=1"
 CFGEOF
       for b in mbr_boot.bin core_gap.bin; do
         [ -f "$ROOT/framework/runtime/bios/$b" ] && cp "$ROOT/framework/runtime/bios/$b" "$ED_DST/grub/$b"
       done
       ;;
-    igpu)
-      DEF_OPTS="storage-nvme-vmd,storage-emmc-ufs-cardreader,input-touchpad-i2c-rmi,audio-intel-sof-soundwire,audio-amd-acp"
+    full)
+      DEF_OPTS="storage-nvme-vmd,storage-sata-ahci,storage-emmc-ufs-cardreader,input-touchpad-i2c-rmi,audio-intel-sof-soundwire,audio-amd-acp"
       cat > "$ED_DST/grub/grub.cfg" <<GRUBEOF
 set timeout=4
 set default=0
+set menu_color_normal=cyan/black
+set menu_color_highlight=black/cyan
 
-if [ -e /EFI/BOOT/KERNELX64.EFI ]; then
-    set kimg=/EFI/BOOT/KERNELX64.EFI
-else
-    set kimg=/EFI/BOOT/BOOTX64.EFI
-fi
+set kimg=/EFI/BOOT/KERNELX64.EFI
 
 menuentry "TapeOS" {
-    linux \$kimg options=$DEF_OPTS usbcore.autosuspend=-1
+    linux \$kimg quiet loglevel=0 vt.global_cursor_default=0 fbcon=vc:2-6 options=$DEF_OPTS nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 nouveau.pstate=1 usbcore.autosuspend=-1
 }
 
-menuentry "TapeOS (Modo seguro / sin aceleracion grafica)" {
-    linux \$kimg nomodeset options=gpu-vesa-safe,$DEF_OPTS loglevel=7 usbcore.autosuspend=-1
+menuentry "TapeOS (Safe Mode - No Hardware Acceleration)" {
+    linux \$kimg nomodeset -v loglevel=7 options=gpu-vesa-safe,$DEF_OPTS usbcore.autosuspend=-1
 }
 
-menuentry "TapeOS (Diagnostico detallado)" {
-    linux \$kimg options=$DEF_OPTS loglevel=7 usbcore.autosuspend=-1
+menuentry "TapeOS (Verbose Diagnostics)" {
+    linux \$kimg -v loglevel=7 options=$DEF_OPTS nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 nouveau.pstate=1 usbcore.autosuspend=-1
 }
 
-menuentry "Instalar TapeOS en disco interno" {
-    linux \$kimg mode=install options=$DEF_OPTS usbcore.autosuspend=-1
+menuentry "Install TapeOS to Internal Disk" {
+    linux \$kimg mode=install -v loglevel=4 options=$DEF_OPTS nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 usbcore.autosuspend=-1
 }
 
-menuentry "Apagar el equipo" {
+menuentry "Power Off" {
     halt
 }
 GRUBEOF
       cat > "$ED_DST/tapeos.cfg" <<CFGEOF
-# MODE: boot | live | ask = arrancar Android; install = ejecutar install.sh
+# MODE: boot | live | ask = boot Android; install = run install.sh
 MODE=boot
-EDITION=igpu
+EDITION=full
 REQUIRE_AVX=1
 DENSITY=auto
+DEVICE_NAME=TapeOS
 HIDE_BATTERY=auto
+DESKTOP_LID_OPEN=1
 HWDETECT=1
 PROFILES="$(echo "$DEF_OPTS" | tr ',' ' ')"
 PROFILES_AUTO=1
-MODOPTS="btusb.enable_autosuspend=0 mt7921_common.disable_clc=1"
-CFGEOF
-      ;;
-    dgpu)
-      DEF_OPTS="storage-nvme-vmd,storage-sata-ahci,gpu-nvidia-maxwell-pascal,gpu-nvidia-turing-ada,gpu-amd-dgpu-modern,gpu-intel-arc-dgpu,input-gaming-peripherals"
-      cat > "$ED_DST/grub/grub.cfg" <<GRUBEOF
-set timeout=4
-set default=0
-
-if [ -e /EFI/BOOT/KERNELX64.EFI ]; then
-    set kimg=/EFI/BOOT/KERNELX64.EFI
-else
-    set kimg=/EFI/BOOT/BOOTX64.EFI
-fi
-
-menuentry "TapeOS" {
-    linux \$kimg options=$DEF_OPTS nouveau.modeset=1 nouveau.atomic=1 usbcore.autosuspend=-1
-}
-
-menuentry "TapeOS (Alta resolucion 4K sin limite de reloj)" {
-    linux \$kimg options=$DEF_OPTS nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 usbcore.autosuspend=-1
-}
-
-menuentry "TapeOS (Modo seguro / sin aceleracion grafica)" {
-    linux \$kimg nomodeset options=gpu-vesa-safe,$DEF_OPTS loglevel=7 usbcore.autosuspend=-1
-}
-
-menuentry "TapeOS (Diagnostico detallado)" {
-    linux \$kimg options=$DEF_OPTS loglevel=7 nouveau.modeset=1 nouveau.atomic=1 usbcore.autosuspend=-1
-}
-
-menuentry "Instalar TapeOS en disco interno" {
-    linux \$kimg mode=install options=$DEF_OPTS nouveau.modeset=1 nouveau.atomic=1 usbcore.autosuspend=-1
-}
-
-menuentry "Apagar el equipo" {
-    halt
-}
-GRUBEOF
-      cat > "$ED_DST/tapeos.cfg" <<CFGEOF
-# MODE: boot | live | ask = arrancar Android; install = ejecutar install.sh
-MODE=boot
-EDITION=dgpu
-REQUIRE_AVX=1
-DENSITY=auto
-HIDE_BATTERY=auto
-HWDETECT=1
-PROFILES="$(echo "$DEF_OPTS" | tr ',' ' ')"
-PROFILES_AUTO=1
-MODOPTS="nouveau.modeset=1 nouveau.atomic=1 btusb.enable_autosuspend=0 mt7921_common.disable_clc=1"
+MODOPTS="nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 nouveau.pstate=1 btusb.enable_autosuspend=0 mt7921_common.disable_clc=1"
 CFGEOF
       ;;
   esac
@@ -440,8 +395,7 @@ meta = {
     "requires_avx2": False if ed == "free" else True,
     "graphics_stack": {
         "free": ["i915", "xe", "gma500", "radeon", "amdgpu", "nouveau", "vesafb", "simpledrm", "virtio_gpu"],
-        "igpu": ["i915", "xe", "amdgpu", "radeon", "ivpu", "amdxdna"],
-        "dgpu": ["nouveau (NVK)", "amdgpu (RADV)", "xe/i915 (Arc)", "radeon"],
+        "full": ["i915 (ANV)", "xe (Xe2/Arc)", "amdgpu (RADV iGPU/dGPU)", "nouveau (NVK)", "radeon", "ivpu", "amdxdna"],
     }[ed],
 }
 (dst / 'EDITION.json').write_text(json.dumps(meta, indent=2) + '\n')

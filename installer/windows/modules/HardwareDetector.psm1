@@ -5,8 +5,8 @@
 .DESCRIPTION
     Analiza CPU (AVX2 / SSE4.2), GPUs integradas y dedicadas (Intel / AMD / NVIDIA),
     WiFi, Bluetooth, audio, pantalla tactil, chasis DMI, UEFI/BIOS, TPM y BitLocker.
-    Deriva la edicion optima (free, igpu o dgpu), el recovery recomendado (moonstone R6
-    por defecto en sobremesa/dgpu) y la cadena options= de perfiles del kernel.
+    Deriva la edicion optima (full o free), el recovery recomendado (moonstone R6
+    por defecto en sobremesa/dGPU) y la cadena options= de perfiles del kernel.
 #>
 
 function Test-TapeOSCpuFeature {
@@ -386,18 +386,13 @@ function Get-TapeOSHardwareReport {
 
     # 8. Seleccionar edicion y recovery recomendados
     $hasDedicatedGpu = ($hasNvidiaDgpu -or $hasAmdDgpu -or $hasIntelArc)
-    # Las tres ediciones arrancan tanto en UEFI x64 como en MBR Legacy:
-    # la recomendacion depende de CPU y GPU, no del firmware.
-    $recEdition = "igpu"
-    if (-not $hasAvx2) {
-        $recEdition = "free"
-    } elseif ($hasDedicatedGpu -or $isDesktop) {
-        $recEdition = "dgpu"
-    }
+    # Ambas ediciones (full y free) arrancan en UEFI x64 y MBR Legacy y soportan GPUs
+    # integradas y dedicadas automaticamente segun los perfiles de hardware.
+    $recEdition = if ($hasAvx2) { "full" } else { "free" }
 
-    # Recovery por defecto: moonstone (R6) en sobremesa/dgpu/genericos; por fabricante en portatiles igpu
+    # Recovery por defecto: moonstone (R6) en sobremesa/dGPU/genericos; por fabricante en portatiles con iGPU
     $recRecovery = "moonstone"
-    if ($recEdition -eq "igpu") {
+    if (($recEdition -eq "full") -and (-not $hasDedicatedGpu) -and (-not $isDesktop)) {
         if ($dmiVendor -match 'Lenovo') { $recRecovery = "ruby" }
         elseif ($dmiVendor -match 'ASUS') { $recRecovery = "lapis" }
         elseif ($dmiVendor -match 'Dell') { $recRecovery = "mica" }

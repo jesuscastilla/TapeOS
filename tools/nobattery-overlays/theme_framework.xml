@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <drawable name="default_wallpaper" src="../../framework/runtime/display/default_wallpaper.png">res/drawable-nodpi-v4/default_wallpaper.png</drawable>
+    <bool name="config_supportAutoRotation">false</bool>
+    <integer name="config_navBarInteractionMode">0</integer>
+    <integer name="config_defaultNightMode">2</integer>
+    <color name="accent_device_default_dark">#FF2DD4BF</color>
+    <color name="accent_device_default_light">#FF0D9488</color>
+    <color name="system_accent1_0">#FFFFFFFF</color>
+    <color name="system_accent1_10">#FFF0FDFA</color>
+    <color name="system_accent1_50">#FFCCFBF1</color>
+    <color name="system_accent1_100">#FF99F6E4</color>
+    <color name="system_accent1_200">#FF5EEAD4</color>
+    <color name="system_accent1_300">#FF2DD4BF</color>
+    <color name="system_accent1_400">#FF14B8A6</color>
+    <color name="system_accent1_500">#FF0D9488</color>
+    <color name="system_accent1_600">#FF0F766E</color>
+    <color name="system_accent1_700">#FF115E59</color>
+    <color name="system_accent1_800">#FF134E4A</color>
+    <color name="system_accent1_900">#FF042F2E</color>
+    <color name="system_accent1_1000">#FF000000</color>
+</resources>

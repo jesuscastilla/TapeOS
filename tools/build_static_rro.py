@@ -17,19 +17,21 @@ is ever written. `verify` checks the v2 signature (signature, certificate/public
 the zip layout, and with --values that the manifest and resources equal a fresh build of those sources.
 Needs the Python `cryptography` package for build and verify.
 """
-import argparse, hashlib, struct, sys, zipfile, zlib
+import argparse, hashlib, os, struct, sys, zipfile, zlib
 import xml.etree.ElementTree as ET
 
 ANDROID_NS = 'http://schemas.android.com/apk/res/android'
-SDK = 37                 # Android 17, as Google's own overlays in this build declare
-SDK_CODENAME = '17'
+MIN_SDK = 30             # Compatible with both TapeOS Free (Android 13 / API 33) and Full (Android 16+ / API 36+)
+TARGET_SDK = 34          # >= 30 so APK Signature Scheme v2 is used without uncompressed-dex v30 quirks
+SDK = 36
+SDK_CODENAME = '16'
 ATTR_ID = {
     'hasCode': 0x0101000c, 'priority': 0x0101001c, 'targetPackage': 0x01010021, 'minSdkVersion': 0x0101020c,
     'targetSdkVersion': 0x01010270, 'isStatic': 0x0101055a, 'compileSdkVersion': 0x01010572,
     'compileSdkVersionCodename': 0x01010573,
 }
-T_STRING, T_DIMENSION, T_INT_DEC, T_INT_BOOLEAN = 0x03, 0x05, 0x10, 0x12
-TYPE_ORDER = ['bool', 'dimen', 'integer']  # aapt2 assigns type ids in its ResourceType order
+T_STRING, T_DIMENSION, T_INT_DEC, T_INT_BOOLEAN, T_INT_COLOR_ARGB8 = 0x03, 0x05, 0x10, 0x12, 0x1c
+TYPE_ORDER = ['bool', 'color', 'dimen', 'drawable', 'integer', 'string']  # aapt2 ResourceType order
 DIMEN_UNITS = {'px': 0, 'dp': 1, 'dip': 1, 'sp': 2, 'pt': 3, 'in': 4, 'mm': 5}
 V2_BLOCK_ID = 0x7109871a
 SIG_RSA_PKCS1_SHA256 = 0x0103
@@ -47,6 +49,18 @@ def parse_int(text):
     return int(text, 16) if text.lower().startswith(('0x', '-0x')) else int(text)
 
 
+def parse_color(text):
+    raw = text.strip()
+    if not raw.startswith('#'):
+        raise SystemExit('unsupported color %r (expected #RRGGBB or #AARRGGBB)' % text)
+    hx = raw[1:]
+    if len(hx) == 6:
+        return 0xff000000 | int(hx, 16)
+    if len(hx) == 8:
+        return int(hx, 16)
+    raise SystemExit('unsupported color %r (expected 6 or 8 hex digits)' % text)
+
+
 def parse_dimen(text):
     raw = text.strip().lower()
     for suffix in ('dip', 'dp', 'sp', 'px', 'pt', 'in', 'mm'):
@@ -59,10 +73,12 @@ def parse_dimen(text):
 
 
 def load_values(path):
+    base_dir = os.path.dirname(os.path.abspath(path))
     root = ET.parse(path).getroot()
     if root.tag != 'resources':
         raise SystemExit('%s: root element must be <resources>' % path)
     values = {}
+    extra_files = {}
     for el in root:
         name = el.get('name')
         if el.tag not in TYPE_ORDER or not name:
@@ -72,16 +88,35 @@ def load_values(path):
             if text not in ('true', 'false'):
                 raise SystemExit('%s: bool %s must be true or false' % (path, name))
             val = (T_INT_BOOLEAN, 0xffffffff if text == 'true' else 0)
+        elif el.tag == 'color':
+            val = (T_INT_COLOR_ARGB8, parse_color(text))
         elif el.tag == 'dimen':
             val = (T_DIMENSION, parse_dimen(text))
-        else:
+        elif el.tag == 'integer':
             val = (T_INT_DEC, parse_int(text) & 0xffffffff)
+        elif el.tag == 'string':
+            val = (T_STRING, text)
+        elif el.tag == 'drawable':
+            src_rel = el.get('src')
+            if not src_rel:
+                raise SystemExit('%s: <drawable name=%r> requires src="path/to/file.png"' % (path, name))
+            src_abs = os.path.normpath(os.path.join(base_dir, src_rel))
+            apk_entry = text or ('res/drawable-nodpi-v4/%s.png' % name)
+            with open(src_abs, 'rb') as f:
+                extra_files[apk_entry] = f.read()
+            val = (T_STRING, apk_entry)
         if name in values.setdefault(el.tag, {}):
             raise SystemExit('%s: duplicate %s/%s' % (path, el.tag, name))
         values[el.tag][name] = val
     if not values:
         raise SystemExit('%s: no values' % path)
-    return values
+    return values, extra_files
+
+
+def _utf8_len(n):
+    if n > 0x7fff:
+        raise SystemExit('string too long for UTF-8 pool: %d' % n)
+    return bytes([n]) if n < 0x80 else bytes([(n >> 8) | 0x80, n & 0xff])
 
 
 def string_pool(strings, utf8):
@@ -90,9 +125,7 @@ def string_pool(strings, utf8):
         offs.append(len(data))
         if utf8:
             enc = s.encode('utf-8')
-            if len(s) > 0x7f or len(enc) > 0x7f:
-                raise SystemExit('string too long for this writer: %r' % s)
-            data += bytes([len(s), len(enc)]) + enc + b'\0'
+            data += _utf8_len(len(s)) + _utf8_len(len(enc)) + enc + b'\0'
         else:
             enc = s.encode('utf-16-le')
             if len(enc) // 2 > 0x7fff:
@@ -105,26 +138,58 @@ def string_pool(strings, utf8):
     return hdr + b''.join(u32(o) for o in offs) + data
 
 
+def make_res_config(density=0, sdk_ver=0, sw_dp=0):
+    cfg = bytearray(64)
+    struct.pack_into('<I', cfg, 0, 64)
+    if density:
+        struct.pack_into('<H', cfg, 14, density)
+    if sdk_ver:
+        struct.pack_into('<H', cfg, 24, sdk_ver)
+    if sw_dp:
+        struct.pack_into('<H', cfg, 30, sw_dp)
+    return bytes(cfg)
+
+
 def build_arsc(package, values):
     types = [t for t in TYPE_ORDER if t in values]
     keys = [n for t in types for n in sorted(values[t])]
+    glob_list = []
+    glob_idx = {}
+    for t in types:
+        for n in sorted(values[t]):
+            dtype, data = values[t][n]
+            if dtype == T_STRING and data not in glob_idx:
+                glob_idx[data] = len(glob_list)
+                glob_list.append(data)
+
     type_pool = string_pool(types, utf8=False)
     key_pool = string_pool(keys, utf8=True)
     body = b''
     for tid, t in enumerate(types, 1):
         names = sorted(values[t])
-        body += u16(0x0202) + u16(16) + u32(16 + 4 * len(names)) + bytes([tid, 0]) + u16(1) + \
-            u32(len(names)) + b''.join(u32(0) for _ in names)
+        is_draw = (t == 'drawable')
+        # Drawables emit default + nodpi-v4 + sw600dp-nodpi-v13 + sw720dp-nodpi-v13 configs so desktop
+        # overlays like DefaultWallpaperOverlayMoonstone / FrameworkDesktopOverlay cannot out-qualify us.
+        spec_flag = 0x2500 if is_draw else 0
+        configs = (
+            [make_res_config(), make_res_config(0xfffe, 4, 0),
+             make_res_config(0xfffe, 13, 600), make_res_config(0xfffe, 13, 720)]
+            if is_draw else [make_res_config()]
+        )
+        body += u16(0x0202) + u16(16) + u32(16 + 4 * len(names)) + bytes([tid, 0]) + u16(len(configs)) + \
+            u32(len(names)) + b''.join(u32(spec_flag) for _ in names)
         header_size = 20 + 64
         entries = b''
         offsets = []
         for n in names:
             dtype, data = values[t][n]
+            raw_val = glob_idx[data] if dtype == T_STRING else data
             offsets.append(len(entries))
-            entries += u16(8) + u16(0) + u32(keys.index(n)) + u16(8) + b'\0' + bytes([dtype]) + u32(data)
+            entries += u16(8) + u16(0) + u32(keys.index(n)) + u16(8) + b'\0' + bytes([dtype]) + u32(raw_val)
         start = header_size + 4 * len(names)
-        body += u16(0x0201) + u16(header_size) + u32(start + len(entries)) + bytes([tid, 0]) + u16(0) + \
-            u32(len(names)) + u32(start) + u32(64) + b'\0' * 60 + b''.join(u32(o) for o in offsets) + entries
+        for cfg_bytes in configs:
+            body += u16(0x0201) + u16(header_size) + u32(start + len(entries)) + bytes([tid, 0]) + u16(0) + \
+                u32(len(names)) + u32(start) + cfg_bytes + b''.join(u32(o) for o in offsets) + entries
     name = package.encode('utf-16-le')
     if len(name) > 254:
         raise SystemExit('package name too long')
@@ -132,7 +197,7 @@ def build_arsc(package, values):
     pkg = u16(0x0200) + u16(pkg_hdr_size) + u32(pkg_hdr_size + len(type_pool) + len(key_pool) + len(body)) + \
         u32(0x7f) + name + b'\0' * (256 - len(name)) + u32(pkg_hdr_size) + u32(0) + \
         u32(pkg_hdr_size + len(type_pool)) + u32(0) + u32(0) + type_pool + key_pool + body
-    glob = string_pool([], utf8=True)
+    glob = string_pool(glob_list, utf8=True)
     return u16(0x0002) + u16(12) + u32(12 + len(glob) + len(pkg)) + u32(1) + glob + pkg
 
 
@@ -143,7 +208,7 @@ def manifest_tree(package, target, priority):
         ('manifest', 1, [('compileSdkVersion', True, 'int', SDK), ('compileSdkVersionCodename', True, 'str', SDK_CODENAME),
                          ('package', False, 'str', package), ('platformBuildVersionCode', False, 'int', SDK),
                          ('platformBuildVersionName', False, 'int', int(SDK_CODENAME))]),
-        ('uses-sdk', 3, [('minSdkVersion', True, 'int', SDK), ('targetSdkVersion', True, 'int', SDK)]),
+        ('uses-sdk', 3, [('minSdkVersion', True, 'int', MIN_SDK), ('targetSdkVersion', True, 'int', TARGET_SDK)]),
         ('application', 4, [('hasCode', True, 'bool', False)]),
         ('overlay', 5, [('priority', True, 'int', priority), ('targetPackage', True, 'str', target),
                         ('isStatic', True, 'bool', True)]),
@@ -205,7 +270,7 @@ def build_zip(entries):
         off = len(out)
         crc = zlib.crc32(data)
         extra = b''
-        if name == 'resources.arsc':  # 4-byte aligned data, using the zipalign/apksigner alignment extra field
+        if name == 'resources.arsc' or name.startswith('res/'):  # 4-byte aligned stored data (zipalign/apksigner)
             base = off + 30 + len(fname) + 6
             extra = u16(0xd935) + u16(2 + (-base % 4)) + u16(4) + b'\0' * (-base % 4)
         common = u16(0) + u16(0) + u16(0) + u16(0x0021) + u32(crc) + u32(len(data)) + u32(len(data)) + u16(len(fname))
@@ -267,9 +332,17 @@ def sign_v2(entries_bytes, cd, eocd, key_path=None):
     return entries_bytes + block + cd + new_eocd
 
 
+def build_entries(package, target, priority, values_path):
+    vals, extra_files = load_values(values_path)
+    entries = [('AndroidManifest.xml', build_manifest(package, target, priority))]
+    for k in sorted(extra_files):
+        entries.append((k, extra_files[k]))
+    entries.append(('resources.arsc', build_arsc(package, vals)))
+    return entries
+
+
 def build(package, target, priority, values_path, key_path=None):
-    entries = [('AndroidManifest.xml', build_manifest(package, target, priority)),
-               ('resources.arsc', build_arsc(package, load_values(values_path)))]
+    entries = build_entries(package, target, priority, values_path)
     return sign_v2(*build_zip(entries), key_path=key_path), dict(entries)
 
 
@@ -348,18 +421,25 @@ def verify(path, package=None, target='android', priority=None, values=None):
     cert = verify_signature(apk)
     with zipfile.ZipFile(path) as z:
         names = z.namelist()
-        if names != ['AndroidManifest.xml', 'resources.arsc']:
-            raise Bad('unexpected entries %s' % names)
-        info = z.getinfo('resources.arsc')
-        if info.compress_type != zipfile.ZIP_STORED:
-            raise Bad('resources.arsc is compressed')
-        data_off = info.header_offset + 30 + len(info.filename) + struct.unpack_from('<H', apk, info.header_offset + 28)[0]
-        if data_off % 4:
-            raise Bad('resources.arsc is not 4-byte aligned')
+        if 'AndroidManifest.xml' not in names or 'resources.arsc' not in names:
+            raise Bad('missing AndroidManifest.xml or resources.arsc in %s' % names)
+        for n in names:
+            if n != 'AndroidManifest.xml' and n != 'resources.arsc' and not n.startswith('res/'):
+                raise Bad('unexpected entry %s in %s' % (n, names))
+            if n == 'resources.arsc' or n.startswith('res/'):
+                info = z.getinfo(n)
+                if info.compress_type != zipfile.ZIP_STORED:
+                    raise Bad('%s is compressed' % n)
+                data_off = info.header_offset + 30 + len(info.filename) + struct.unpack_from('<H', apk, info.header_offset + 28)[0]
+                if data_off % 4:
+                    raise Bad('%s is not 4-byte aligned' % n)
         got = {n: z.read(n) for n in names}
     if values:
-        want = {'AndroidManifest.xml': build_manifest(package, target, priority),
-                'resources.arsc': build_arsc(package, load_values(values))}
+        want_list = build_entries(package, target, priority, values)
+        want_names = [n for n, _ in want_list]
+        if names != want_names:
+            raise Bad('entries %s != expected %s' % (names, want_names))
+        want = dict(want_list)
         for n in names:
             if got[n] != want[n]:
                 raise Bad('%s differs from a fresh build of %s' % (n, values))
