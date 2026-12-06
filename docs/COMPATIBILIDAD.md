@@ -1,8 +1,8 @@
-# Compatibilidad de Hardware — TapeOS v2
+# Compatibilidad de Hardware — TapeOS
 
-> Estado: matriz actualizada a `v2.0.0-alpha.7` (06-12-2026) con las **dos ediciones oficiales del Framework** (**TapeOS Free `free`** sin servicios de Google y **TapeOS Completa `full`** con servicios de Google) sobre el kernel Linux `6.18.21` y los 67 perfiles modulares (`framework/profiles/catalog.json`).
+> Estado: matriz reescrita el 06-12-2026 para la linea v2.5 (`v2.5.0-alpha.1`). **Dos ediciones oficiales del Framework** (**TapeOS Free `free`** sin servicios de Google y **TapeOS Completa `full`** con servicios de Google) sobre el kernel Linux `6.18.21` y los 67 perfiles modulares (`framework/profiles/catalog.json`). Direccion de la plataforma: [`docs/PLATAFORMA_FREE.md`](PLATAFORMA_FREE.md) y [`docs/ARQUITECTURA.md`](ARQUITECTURA.md).
 
-## Cobertura por edición del Framework
+## Cobertura por edicion del Framework
 
 | Subsistema | **TapeOS Free** (`6.18.21-tapeos-free`) | **TapeOS Completa** (`6.18.21-tapeos-full`) |
 |---|---|---|
@@ -25,6 +25,12 @@
 - **NVIDIA Turing, Ampere y Ada (series RTX 20, GTX 16, RTX 30 y RTX 40)**: el perfil `gpu-nvidia-turing-ada` activa `NVreg_EnableGpuFirmware=1` para cargar el procesador GSP oficial con gestión completa de frecuencias y energía junto con **Mesa NVK**.
 - **AMD GCN 1.0 y 1.1 (HD 7000/8000, R7/R9 200/300)**: el perfil `gpu-amd-gcn-si-cik` bloquea automáticamente el módulo clásico `radeon` y activa `amdgpu.si_support=1 amdgpu.cik_support=1` para habilitar Vulkan vía **Mesa RADV**.
 - **Monitores externos y DDC/CI**: `tapeos_ddcci` detecta en el arranque si el monitor soporta el estándar VESA DDC/CI (`0x37`, VCP `0x10`); si lo admite, el deslizador de brillo del sistema ajusta el brillo real del panel, y si no lo admite, oculta automáticamente el control redundante.
+
+## Direccion de la plataforma Free (linea v2.5 -> v3)
+
+- **Hoy**: `free` se monta sobre **Bliss OS 16 / Zenith FOSS** (Android 13/14 AOSP) con reserva **Android-x86 9.0-r2** para CPUs sin `SSE4.2`.
+- **Futuro**: `free` se compilara desde **AOSP + Android-Generic** (`system.efs` + `vendor.efs` + `product.efs`), manteniendo la misma cobertura de hardware y la compatibilidad MBR + UEFI. La matriz anterior seguira siendo valida: los perfiles y el kernel no cambian, solo el origen del payload. Detalles: [`docs/PLATAFORMA_FREE.md`](PLATAFORMA_FREE.md).
+- **`full`** se mantiene sobre GoogleBook OS descargado limpio en destino.
 
 ## Requisitos mínimos recomendados
 

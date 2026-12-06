@@ -4,6 +4,16 @@ Todas las modificaciones notables de este proyecto se documentarán en este arch
 El historial completo de la v1 (ChromeOS/Brunch/openFyde, hasta v1.0.0-alpha.56) permanece
 en Git bajo los tags `v1.0.0-alpha.*`.
 
+## [2.5.0-alpha.1] — 06-12-2026
+
+### Fase 0 de la linea v2.5: reescritura de la documentacion, integridad de artefactos y version unica
+
+- **Documentacion reescrita por completo para la nueva arquitectura hibrida**: `README.es.md` (maestro) y `README.md` (EPA) actualizados con el modelo hibrido (**TapeOS Free** hacia AOSP + Android-Generic, **TapeOS Completa** sobre GoogleBook OS), la arquitectura en cuatro capas ortogonales, el contrato comun de artefactos y la numeracion `v2.5 -> v2.6 -> v3.0`; `docs/ARQUITECTURA.md` reescrito, `docs/COMPATIBILIDAD.md` y `docs/INSTALACION_WINDOWS.md` actualizados, y nuevo `docs/PLATAFORMA_FREE.md` con el entorno WSL2, el presupuesto de espacio y los criterios de aborto.
+- **Version unica**: nuevo `version.json` como fuente de verdad, leido por `tools/build-exe.ps1`, el instalador y el workflow; `CHANGELOG.md` validado contra el.
+- **Integridad de artefactos**: nuevo `tools/refresh_edition_meta.py` regenera `EDITION.json` desde los binarios reales (hashes, tamanos, `kernel_release` y `module_count`); nuevo `tools/validate_repo.py` valida version, catalogos, manifiestos, formatos de archivo y documentacion; `tools/gen_module_report.py` incorpora `--check`.
+- **Limpieza**: `dist/` sin los paquetes obsoletos `igpu`/`dgpu`; `.vscode/settings.json` fuera de Git (rutas locales del usuario).
+- **Preparacion de la plataforma Free**: `tools/check_aosp_prereqs.sh`, `tools/setup_wsl_aosp.sh` y `.wslconfig.example` para el entorno WSL2.
+
 ## [2.0.0-alpha.7] — 06-12-2026
 
 ### Unificación en dos ediciones (`full` y `free`), solución de arranque `Free` en GTX 970, identidad visual limpia y 12 mejoras de escritorio

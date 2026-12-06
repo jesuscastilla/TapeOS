@@ -1,0 +1,8 @@
+# TapeOS - configuracion WSL2 para la compilacion AOSP de TapeOS Free.
+# Copia este archivo a %USERPROFILE%\.wslconfig y ajusta swapFile a tu disco.
+# Reglas: memory <= 24GB (dejar 8-10 GB a Windows); processors <= 10 (de 12 hilos).
+[wsl2]
+memory=24GB
+processors=10
+swap=64GB
+swapFile=D:\WSL\swap.vhdx

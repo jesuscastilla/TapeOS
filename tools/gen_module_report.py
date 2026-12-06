@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Generate docs/MODULOS.md: inventario de modulos por subsistema de las 2
+"""Genera o valida docs/MODULOS.md: inventario de modulos por subsistema de las 2
 ediciones oficiales del Framework (free/full) y los modulos que requiere cada perfil
 de hardware, con los faltantes por edicion para poder integrarlos en los kernels.
 
-Uso:  python tools/gen_module_report.py [SALIDA.md]   (por defecto docs/MODULOS.md)
+Uso:
+  python tools/gen_module_report.py [SALIDA.md]   # por defecto docs/MODULOS.md
+  python tools/gen_module_report.py --check       # valida sin escribir
 """
+import argparse
 import json
 import pathlib
 import re
@@ -13,7 +16,6 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EDITIONS = ["free", "full"]
 PROFILE_DIR = ROOT / "framework" / "profiles"
-OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs" / "MODULOS.md"
 VALID_MOD_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_-]*$")
 
 
@@ -66,7 +68,6 @@ def extract_profile_modules(raw_text):
         tokens = [t.strip("\"'") for t in stmt.split() if t.strip("\"'")]
         if not tokens:
             continue
-        # Strip leading case pattern like `load)` or `early)`
         while tokens and tokens[0].endswith(")") and "(" not in tokens[0]:
             tokens = tokens[1:]
         if not tokens:
@@ -86,83 +87,110 @@ def extract_profile_modules(raw_text):
     return sorted(mods)
 
 
-MODS = {ed: load_modules(ed) for ed in EDITIONS}
-BY_BASE = {ed: {norm(base_name(r)): r for r in MODS[ed]} for ed in EDITIONS}
-BUILTINS = {ed: load_builtins(ed) for ed in EDITIONS}
+def build_report():
+    mods = {ed: load_modules(ed) for ed in EDITIONS}
+    by_base = {ed: {norm(base_name(r)): r for r in mods[ed]} for ed in EDITIONS}
+    builtins = {ed: load_builtins(ed) for ed in EDITIONS}
 
-# Modulos requeridos por cada perfil (prof_load / modprobe en cada script)
-profile_reqs = {}
-for script in sorted(PROFILE_DIR.glob("*/*.sh")):
-    text = script.read_text(encoding="utf-8", errors="ignore")
-    mods = extract_profile_modules(text)
-    if mods:
-        profile_reqs[f"{script.parent.name}/{script.stem}"] = mods
+    profile_reqs = {}
+    for script in sorted(PROFILE_DIR.glob("*/*.sh")):
+        text = script.read_text(encoding="utf-8", errors="ignore")
+        reqs = extract_profile_modules(text)
+        if reqs:
+            profile_reqs[f"{script.parent.name}/{script.stem}"] = reqs
 
-# Modulos por subsistema (kernel/drivers/<subsistema>)
-subsystems = {}
-for ed in EDITIONS:
-    for rel in MODS[ed]:
-        parts = rel.split("/")
-        subs = parts[2] if len(parts) >= 4 and parts[0] == "kernel" and parts[1] == "drivers" else "nucleo"
-        subsystems.setdefault(subs, set()).add(norm(base_name(rel)))
+    subsystems = {}
+    for ed in EDITIONS:
+        for rel in mods[ed]:
+            parts = rel.split("/")
+            subs = parts[2] if len(parts) >= 4 and parts[0] == "kernel" and parts[1] == "drivers" else "nucleo"
+            subsystems.setdefault(subs, set()).add(norm(base_name(rel)))
 
-lines = []
-lines.append("# Modulos del Kernel por Edicion — TapeOS (docs/MODULOS.md)")
-lines.append("")
-lines.append("> Generado automaticamente por `tools/gen_module_report.py` a partir de")
-lines.append("> `framework/editions/{free,full}/MODULES.txt`, `modules.builtin` y de los 67 perfiles de")
-lines.append("> `framework/profiles/`. Ambas ediciones incluyen soporte automatico para GPUs integradas y dedicadas.")
-lines.append("")
-lines.append("## Resumen de ediciones")
-lines.append("")
-lines.append("| Edicion | Descripcion | Kernel | Modulos compilados (`.ko`) | Integrados (`=y`) |")
-lines.append("|---|---|---|---|---|")
-ED_DESC = {
-    "free": "TapeOS Free (sin servicios de Google)",
-    "full": "TapeOS Completa (con servicios de Google)",
-}
-for ed in EDITIONS:
-    meta = ROOT / "framework" / "editions" / ed / "EDITION.json"
-    krel = "?"
-    if meta.is_file():
-        try:
-            krel = json.loads(meta.read_text(encoding="utf-8"))["kernel_release"]
-        except Exception:
-            pass
-    lines.append(f"| `{ed}` | {ED_DESC.get(ed, ed)} | `{krel}` | {len(MODS[ed])} | {len(BUILTINS[ed])} |")
-lines.append("")
-lines.append("## Modulos requeridos por cada perfil y su estado por edicion")
-lines.append("")
-lines.append("Leyenda: `SI` = modulo `.ko` presente; `SI (=y)` = integrado en `vmlinux`; `--` = no incluido en esa edicion.")
-lines.append("")
-for prof in sorted(profile_reqs):
-    lines.append(f"### `{prof}`")
+    lines = []
+    lines.append("# Modulos del Kernel por Edicion — TapeOS (docs/MODULOS.md)")
     lines.append("")
-    lines.append("| Modulo | free | full |")
-    lines.append("|---|---|---|")
-    for mod in profile_reqs[prof]:
-        row = [f"`{mod}`"]
-        for ed in EDITIONS:
-            if mod in BY_BASE[ed]:
-                row.append("SI")
-            elif mod in BUILTINS[ed]:
-                row.append("SI (=y)")
-            else:
-                row.append("--")
-        lines.append("| " + " | ".join(row) + " |")
+    lines.append("> Generado automaticamente por `tools/gen_module_report.py` a partir de")
+    lines.append("> `framework/editions/{free,full}/MODULES.txt`, `modules.builtin` y de los 67 perfiles de")
+    lines.append("> `framework/profiles/`. Ambas ediciones incluyen soporte automatico para GPUs integradas y dedicadas.")
+    lines.append("")
+    lines.append("## Resumen de ediciones")
+    lines.append("")
+    lines.append("| Edicion | Descripcion | Kernel | Modulos compilados (`.ko`) | Integrados (`=y`) |")
+    lines.append("|---|---|---|---|---|")
+    ed_desc = {
+        "free": "TapeOS Free (sin servicios de Google)",
+        "full": "TapeOS Completa (con servicios de Google)",
+    }
+    for ed in EDITIONS:
+        meta = ROOT / "framework" / "editions" / ed / "EDITION.json"
+        krel = "?"
+        if meta.is_file():
+            try:
+                krel = json.loads(meta.read_text(encoding="utf-8"))["kernel_release"]
+            except Exception:
+                pass
+        lines.append(f"| `{ed}` | {ed_desc.get(ed, ed)} | `{krel}` | {len(mods[ed])} | {len(builtins[ed])} |")
+    lines.append("")
+    lines.append("## Modulos requeridos por cada perfil y su estado por edicion")
+    lines.append("")
+    lines.append("Leyenda: `SI` = modulo `.ko` presente; `SI (=y)` = integrado en `vmlinux`; `--` = no incluido en esa edicion.")
+    lines.append("")
+    for prof in sorted(profile_reqs):
+        lines.append(f"### `{prof}`")
+        lines.append("")
+        lines.append("| Modulo | free | full |")
+        lines.append("|---|---|---|")
+        for mod in profile_reqs[prof]:
+            row = [f"`{mod}`"]
+            for ed in EDITIONS:
+                if mod in by_base[ed]:
+                    row.append("SI")
+                elif mod in builtins[ed]:
+                    row.append("SI (=y)")
+                else:
+                    row.append("--")
+            lines.append("| " + " | ".join(row) + " |")
+        lines.append("")
+
+    lines.append("## Inventario por subsistema")
+    lines.append("")
+    lines.append("| Subsistema | Modulos incluidos |")
+    lines.append("|---|---|")
+    for subs in sorted(subsystems):
+        names = sorted(subsystems[subs])
+        cell = ", ".join(f"`{n}`" for n in names[:40])
+        if len(names) > 40:
+            cell += f", ... (+{len(names) - 40})"
+        lines.append(f"| `{subs}` | {cell} |")
     lines.append("")
 
-lines.append("## Inventario por subsistema")
-lines.append("")
-lines.append("| Subsistema | Modulos incluidos |")
-lines.append("|---|---|")
-for subs in sorted(subsystems):
-    names = sorted(subsystems[subs])
-    cell = ", ".join(f"`{n}`" for n in names[:40])
-    if len(names) > 40:
-        cell += f", ... (+{len(names) - 40})"
-    lines.append(f"| `{subs}` | {cell} |")
-lines.append("")
+    return "\n".join(lines) + "\n", len(profile_reqs), sum(len(v) for v in subsystems.values())
 
-OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
-print(f"Generado {OUT} ({len(profile_reqs)} perfiles con modulos, {sum(len(v) for v in subsystems.values())} modulos unicos)")
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Genera o valida docs/MODULOS.md.")
+    parser.add_argument("output", nargs="?", default=None, help="archivo de salida (por defecto docs/MODULOS.md)")
+    parser.add_argument("--check", action="store_true", help="valida sin escribir")
+    args = parser.parse_args()
+
+    out_path = pathlib.Path(args.output) if args.output else ROOT / "docs" / "MODULOS.md"
+    text, n_profiles, n_unique = build_report()
+
+    if args.check:
+        if not out_path.is_file():
+            print(f"FAIL falta {out_path}", file=sys.stderr)
+            return 1
+        current = out_path.read_text(encoding="utf-8")
+        if current != text:
+            print(f"FAIL {out_path} desactualizado: ejecuta tools/gen_module_report.py", file=sys.stderr)
+            return 1
+        print(f"OK   {out_path} sincronizado ({n_profiles} perfiles, {n_unique} modulos unicos)")
+        return 0
+
+    out_path.write_text(text, encoding="utf-8")
+    print(f"Generado {out_path} ({n_profiles} perfiles con modulos, {n_unique} modulos unicos)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

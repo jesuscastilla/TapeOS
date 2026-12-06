@@ -32,7 +32,17 @@ function Find-TapeOSProjectRoot {
 
 $RepoRoot = Find-TapeOSProjectRoot -StartDir $Here
 $ModuleDir = Join-Path $Here "modules"
-$Script:Version = "2.0.0-alpha.7"
+$Script:Version = "2.5.0-alpha.1"
+$__versionCandidates = @((Join-Path $RepoRoot "version.json"))
+if ($Global:TapeOSEmbeddedAssetsDir) { $__versionCandidates += (Join-Path $Global:TapeOSEmbeddedAssetsDir "version.json") }
+foreach ($__versionFile in $__versionCandidates) {
+    if (Test-Path -LiteralPath $__versionFile) {
+        try {
+            $__resolvedVersion = [string]((Get-Content -LiteralPath $__versionFile -Raw | ConvertFrom-Json).version)
+            if ($__resolvedVersion) { $Script:Version = $__resolvedVersion; break }
+        } catch { }
+    }
+}
 
 $moduleProbes = @(
     @{ Name = "HardwareDetector"; Probe = "Get-TapeOSHardwareReport" },

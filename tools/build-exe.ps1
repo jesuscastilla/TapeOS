@@ -8,7 +8,7 @@
     releases (en cada commit a main se publica el ejecutable en GitHub Releases).
 #>
 param(
-    [string]$Version = "2.0.0-alpha.7",
+    [string]$Version = "",
     [string]$OutputDir = "",
     [string]$IconPath = ""
 )
@@ -25,6 +25,13 @@ if (-not (Test-Path -LiteralPath $InstallerDir)) {
 }
 
 if (-not $OutputDir) { $OutputDir = Join-Path $RepoRoot "dist" }
+if (-not $Version) {
+    $versionFile = Join-Path $RepoRoot "version.json"
+    if (Test-Path -LiteralPath $versionFile) {
+        $Version = [string]((Get-Content -LiteralPath $versionFile -Raw | ConvertFrom-Json).version)
+    }
+}
+if (-not $Version) { throw "No se pudo determinar la version del proyecto (usa -Version o crea version.json)." }
 New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
 
 if (-not $IconPath) { $IconPath = Join-Path $AssetsDir "tapeos.ico" }
@@ -70,6 +77,7 @@ try {
         @{ Name = "tapeos.ico";           Path = (Join-Path $AssetsDir "tapeos.ico") },
         @{ Name = "installer-banner.png"; Path = (Join-Path $AssetsDir "installer-banner.png") },
         @{ Name = "tapeos-config.json";   Path = (Join-Path $RepoRoot "tapeos-config.json") }
+        @{ Name = "version.json";       Path = (Join-Path $RepoRoot "version.json") }
     )
     foreach ($ef in $embedFiles) {
         if (Test-Path -LiteralPath $ef.Path) {
@@ -92,6 +100,10 @@ try {
     $guiPath = Join-Path $InstallerDir "TapeOS-Installer.ps1"
     $guiCode = [System.IO.File]::ReadAllText($guiPath, [System.Text.Encoding]::UTF8).TrimStart([char]0xFEFF)
     $guiCode = [regex]::Replace($guiCode, '(?m)^#Requires\b.*$', '')
+$guiCode = [regex]::Replace($guiCode, '\$Script:Version\s*=\s*"[^"]*"', { param($m) '$Script:Version = "' + $cleanVer + '"' }, 1)
+if (-not $guiCode.Contains('$Script:Version = "' + $cleanVer + '"')) {
+    throw ("No se pudo inyectar la version " + $cleanVer + " en la GUI (literal $Script:Version no encontrado).")
+}
     [void]$sb.AppendLine("# --- GUI principal ---")
     [void]$sb.AppendLine($guiCode)
 
@@ -159,7 +171,8 @@ try {
         [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $asset.FullName, "installer/assets/$($asset.Name)", [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
     }
     foreach ($extra in @(
-        @{ Src = "tapeos-config.json";              Dst = "tapeos-config.json" },
+        @{ Src = "tapeos-config.json";              Dst = "tapeos-config.json" }
+        @{ Src = "version.json";                   Dst = "version.json" },
         @{ Src = "framework\bases\catalog.json";    Dst = "framework/bases/catalog.json" },
         @{ Src = "framework\profiles\catalog.json"; Dst = "framework/profiles/catalog.json" },
         @{ Src = "README.es.md";                    Dst = "README.es.md" },

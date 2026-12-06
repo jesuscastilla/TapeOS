@@ -1,6 +1,6 @@
-# Guía de Instalación en Windows — TapeOS v2
+# Guía de Instalación en Windows — TapeOS
 
-> El instalador de Windows v2 (`v2.0.0-alpha.7`, GUI/CLI/EXE en PowerShell 5.1, sin WSL ni Docker) descarga automáticamente la imagen base limpia desde **Google (`dl.google.com`)**, **cros.tech**, **FydeOS / openFyde** o **Android-x86 / Bliss OS**, extrae en flujo el sistema (`super.img`, `rootfs.img` o `system.efs`/`.sfs`) y construye encima el Framework completo de TapeOS (`6.18.21-tapeos-free` o `6.18.21-tapeos-full`, 67 perfiles modulares, GRUB dual MBR+UEFI y configuración de arranque) directamente en el pendrive USB o en un archivo `.img`.
+> El instalador de Windows (`v2.5.0-alpha.1`, GUI/CLI/EXE en PowerShell 5.1, sin WSL ni Docker para el usuario final) descarga automáticamente la imagen base limpia desde **Google (`dl.google.com`)**, **cros.tech**, **FydeOS / openFyde** o **Android-x86 / Bliss OS**, extrae en flujo el sistema (`super.img`, `rootfs.img` o `system.efs`/`.sfs`) y construye encima el Framework completo de TapeOS (`6.18.21-tapeos-free` o `6.18.21-tapeos-full`, 67 perfiles modulares, GRUB dual MBR+UEFI y configuración de arranque) directamente en el pendrive USB o en un archivo `.img`. En la linea v2.5 el instalador pasa a ser **agnostico del proveedor**: consume el contrato comun de artefactos (payload + kernel + firmware + runtime + arranque), por lo que aceptara payloads compilados de **AOSP + Android-Generic** para `free` igual que los recoveries de Google para `full`.
 
 ## Requisitos previos
 
@@ -25,7 +25,7 @@ Todos los perfiles detectados (y el bloqueo de adaptadores Wi-Fi secundarios cua
 1. Descarga `TapeOS-Installer-<version>.exe` desde GitHub Releases (incluye manifiesto UAC de elevación automática, motor nativo de extracción `.zip`/`.xz`/`.iso`, módulos y recursos embebidos; si los paquetes compilados del Framework no están en caché local, los obtiene automáticamente de Releases verificando SHA-256).
 2. **Paso 1 (Equipo y Edición)**: revisa las tarjetas de hardware detectado y elige **TapeOS Completa (con servicios de Google)** o **TapeOS Free (sin servicios de Google)**.
 3. **Paso 2 (Destino y Origen)**: selecciona el pendrive USB o la generación de archivo `.img` en disco, junto con la descarga automática recomendada (o un archivo `.zip`/`.xz`/`.iso`/`.img` local).
-4. **Paso 3 ( Resumen y Ejecución)**: revisa el resumen y pulsa iniciar; el indicador de 4 etapas mostrará el progreso de descarga, extracción, ensamblado y grabación.
+4. **Paso 3 (Resumen y Ejecución)**: revisa el resumen y pulsa iniciar; el indicador de 4 etapas mostrará el progreso de descarga, extracción, ensamblado y grabación.
 
 ### Método 2: Interfaz gráfica o consola PowerShell 5.1
 ```powershell
@@ -48,3 +48,7 @@ cd installer\windows
 - **Pantalla sin señal o artefactos gráficos**: inicia con la opción *Safe Mode - No Hardware Acceleration* o *Verbose Diagnostics* (`-v`) del menú GRUB y revisa `tapeos/logs/boot-N/stage0-dmesg.txt` y `hwdetect.txt`.
 - **Equipo antiguo (p. ej. Sony Vaio con MBR) o CPU sin AVX2**: utiliza **TapeOS Free (`free`)**, que incluye arranque MBR Legacy y no requiere instrucciones `AVX2`.
 - **Sin sonido en PC de sobremesa con gráfica dedicada**: conecta los altavoces o auriculares a la salida de la placa base o USB; `DESKTOP_LID_OPEN=1` y `audio/gen_config.sh` priorizan automáticamente el códec analógico frente a los nodos HDMI de la tarjeta gráfica.
+
+## Entorno de desarrollo de la plataforma Free
+
+La compilación AOSP de **TapeOS Free** se realiza en WSL2 en el equipo del mantenedor (no es necesaria para instalar TapeOS). Requisitos, presupuesto de espacio y procedimiento: [`docs/PLATAFORMA_FREE.md`](PLATAFORMA_FREE.md).
