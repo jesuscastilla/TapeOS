@@ -1,0 +1,9 @@
+{
+  "schema_version": "1.0",
+  "description": "Conjuntos de firmware por edicion para el volumen desacoplado montado por stage0 en /postinstall/tapeos/firmware. Actualizar blobs no requiere recompilar Android ni el kernel.",
+  "source": "framework/base/runtime/firmware",
+  "sets": {
+    "free": ["*"],
+    "full": ["*"]
+  }
+}

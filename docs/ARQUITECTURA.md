@@ -26,6 +26,8 @@ TapeOS mantiene **dos ediciones oficiales** con modelos de distribucion distinto
 | Runtime | `stage0_init.sh`, `hook.sh`, perfiles, demonios, RRO | Identico |
 | Arranque | MBR Legacy + UEFI x64 | UEFI x64 (+ MBR opcional) |
 
+Canal de actualizacion del firmware desacoplado: 	ools/pack_firmware.py empaqueta los conjuntos declarados en ramework/base/firmware-manifest.json en dist/firmware-{free,full}.zip con su irmware-manifest.json (tamanos y SHA-256). El volumen se monta en /postinstall/tapeos/firmware, de modo que actualizar blobs (Wi-Fi 7, microcodigo Xe, SOF) no recompila Android ni el kernel.
+
 ## 4. Estructura objetivo de repositorios
 
 ```text

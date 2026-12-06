@@ -224,6 +224,20 @@ def check_kernel_fragments():
         bad("fragmentos Kbuild desactualizados: " + result.stdout.strip() + result.stderr.strip())
 
 
+def check_firmware_manifest():
+    manifest = ROOT / "dist" / "firmware-manifest.json"
+    if not manifest.is_file():
+        warn("dist/firmware-manifest.json ausente; omitida validacion del firmware desacoplado")
+        return
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "tools" / "pack_firmware.py"), "--check"],
+        capture_output=True, text=True)
+    if result.returncode == 0:
+        good("firmware desacoplado verificado (pack_firmware.py --check)")
+    else:
+        bad("firmware desacoplado desincronizado: " + result.stdout.strip() + result.stderr.strip())
+
+
 def check_module_doc():
     both = all((ROOT / "framework" / "flavors" / ed / "modules" / "lib" / "modules").is_dir()
                for ed in ("free", "full"))
@@ -316,6 +330,7 @@ def main() -> int:
     check_kernel_fragments()
     check_module_doc()
     check_dist_manifest()
+    check_firmware_manifest()
     check_git_ignore()
     check_file_formats()
     print(f"\nResumen: {ok_count} OK, {warn_count} WARN, {fail_count} FAIL")
