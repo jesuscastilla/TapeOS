@@ -45,7 +45,7 @@ docker run --rm --pull=never --user "$PARTS_UID" \
 docker run --rm --pull=never --user "$PARTS_UID" \
   -v "$ROOT:/src" -v "$WORK/libs:/libs:ro" -v "$BUILD_VOLUME:/build:ro" \
   -w /src/fingerprint \
-  -e CLANG_DIR="$CLANG_DIR" -e LIB_DIR=/libs -e OUTPUT=/src/framework/runtime/tapeos_fp \
+  -e CLANG_DIR="$CLANG_DIR" -e LIB_DIR=/libs -e OUTPUT=/src/framework/base/runtime/tapeos_fp \
   "$BUILD_IMAGE" bash ./build.sh
 
-[ -s "$ROOT/framework/runtime/tapeos_fp" ] || { echo "fingerprint HAL build produced no binary" >&2; exit 1; }
+[ -s "$ROOT/framework/base/runtime/tapeos_fp" ] || { echo "fingerprint HAL build produced no binary" >&2; exit 1; }

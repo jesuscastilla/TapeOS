@@ -76,7 +76,7 @@ source build/envsetup.sh && lunch tapeos_free
 m systemimage vendorimage productimage -j8
 
 # 2c. Empaquetar y probar en QEMU
-sh tools/make_tapeos_image.sh --edition free --source aosp
+sh framework/assemble/make_tapeos_image.sh --edition free --source aosp
 ```
 
 Hito de la fase: `system.efs` + `vendor.efs` + `product.efs` arrancando en QEMU/KVM con el stage0 actual, y despues en hardware Intel/AMD; NVIDIA (`nouveau`/NVK) en la iteracion siguiente.

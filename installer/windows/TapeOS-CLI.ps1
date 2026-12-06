@@ -22,7 +22,7 @@ function Find-TapeOSProjectRoot {
     param([string]$StartDir)
     $cur = $StartDir
     for ($d = 0; $d -le 4 -and $cur; $d++) {
-        if ((Test-Path -LiteralPath (Join-Path $cur "framework\profiles\catalog.json")) -or
+        if ((Test-Path -LiteralPath (Join-Path $cur "framework\base\profiles\catalog.json")) -or
             (Test-Path -LiteralPath (Join-Path $cur "tapeos-config.json"))) {
             return $cur
         }

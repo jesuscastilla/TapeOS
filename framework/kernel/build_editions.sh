@@ -8,7 +8,7 @@
 #   sh framework/kernel/build_editions.sh [--config-only] [all|free|igpu|dgpu ...]
 #
 # Output structure (ready for Late-Binding injection by the TapeOS Installer):
-#   framework/editions/<edition>/
+#   framework/flavors/<edition>/
 #     BOOTX64.EFI              Bootable EFI-stub + BIOS GRUB bzImage with embedded stage0
 #     stage0.cpio              Standalone stage0 initramfs (busybox + init + early storage + profiles)
 #     kernel.config            Resolved Linux .config
@@ -239,8 +239,8 @@ EOF
 
   [ "$CONFIG_ONLY" = "1" ] && continue
 
-  echo "=== [Step 3: $ED] Exporting package to framework/editions/$ED/ ==="
-  ED_DST="$ROOT/framework/editions/$ED"
+  echo "=== [Step 3: $ED] Exporting package to framework/flavors/$ED/ ==="
+  ED_DST="$ROOT/framework/flavors/$ED"
   rm -rf "$ED_DST"
   mkdir -p "$ED_DST/modules/lib" "$ED_DST/kmod" "$ED_DST/grub"
 
@@ -248,7 +248,7 @@ EOF
 set -e
 OUTDIR=/build/out-$ED
 MODROOT=/build/modroot-$ED
-DST=/host/framework/editions/$ED
+DST=/host/framework/flavors/$ED
 
 REL=\$(cat "\$OUTDIR/include/config/kernel.release")
 [ -f "\$MODROOT/lib/modules/\$REL/modules.dep" ] || { echo "Missing modules.dep for \$REL" >&2; exit 1; }
@@ -272,10 +272,10 @@ done
 chown -R $(id -u):$(id -g) "\$DST" 2>/dev/null || true
 EOF
 
-  python3 "$ROOT/tools/render_boot_config.py" --edition "$ED"
+  python3 "$ROOT/framework/assemble/render_boot_config.py" --edition "$ED"
   if [ "$ED" = "free" ]; then
     for b in mbr_boot.bin core_gap.bin; do
-      [ -f "$ROOT/framework/runtime/bios/$b" ] && cp "$ROOT/framework/runtime/bios/$b" "$ED_DST/grub/$b"
+      [ -f "$ROOT/framework/base/runtime/bios/$b" ] && cp "$ROOT/framework/base/runtime/bios/$b" "$ED_DST/grub/$b"
     done
   fi
 
@@ -321,5 +321,5 @@ done
 echo ""
 echo "=== All requested TapeOS editions built successfully! ==="
 for ED in $EDITIONS; do
-  [ -f "$ROOT/framework/editions/$ED/EDITION.json" ] && echo "--- $ED ---" && cat "$ROOT/framework/editions/$ED/EDITION.json" || true
+  [ -f "$ROOT/framework/flavors/$ED/EDITION.json" ] && echo "--- $ED ---" && cat "$ROOT/framework/flavors/$ED/EDITION.json" || true
 done

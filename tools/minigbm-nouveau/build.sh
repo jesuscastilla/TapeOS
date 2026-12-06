@@ -5,7 +5,7 @@
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
-OUT=${1:-$ROOT/framework/runtime/vulkan}
+OUT=${1:-$ROOT/framework/base/runtime/vulkan}
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
 

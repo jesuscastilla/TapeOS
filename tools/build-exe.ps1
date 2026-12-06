@@ -173,8 +173,8 @@ try {
     foreach ($extra in @(
         @{ Src = "tapeos-config.json";              Dst = "tapeos-config.json" }
         @{ Src = "version.json";                   Dst = "version.json" },
-        @{ Src = "framework\bases\catalog.json";    Dst = "framework/bases/catalog.json" },
-        @{ Src = "framework\profiles\catalog.json"; Dst = "framework/profiles/catalog.json" },
+        @{ Src = "framework\assemble\bases\catalog.json";    Dst = "framework/assemble/bases/catalog.json" },
+        @{ Src = "framework\base\profiles\catalog.json"; Dst = "framework/base/profiles/catalog.json" },
         @{ Src = "README.es.md";                    Dst = "README.es.md" },
         @{ Src = "CHANGELOG.md";                    Dst = "CHANGELOG.md" },
         @{ Src = "LICENSE";                         Dst = "LICENSE" }

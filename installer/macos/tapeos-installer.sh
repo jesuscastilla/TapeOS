@@ -90,9 +90,9 @@ else
 fi
 
 if [ -z "$IMG" ]; then
-  if [ -f "$ROOT/tools/make_tapeos_image.sh" ] && command -v python3 >/dev/null 2>&1; then
+  if [ -f "$ROOT/framework/assemble/make_tapeos_image.sh" ] && command -v python3 >/dev/null 2>&1; then
     log "Descargando base oficial ($PROVIDER) y construyendo el Framework de TapeOS ($EDITION) ..."
-    sh "$ROOT/tools/make_tapeos_image.sh" --edition "$EDITION" --provider "$PROVIDER" "$DIST"
+    sh "$ROOT/framework/assemble/make_tapeos_image.sh" --edition "$EDITION" --provider "$PROVIDER" "$DIST"
     IMG=$(ls -t "$DIST"/TapeOS-$EDITION-*.img 2>/dev/null | head -n1 || true)
   fi
 fi

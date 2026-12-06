@@ -8,7 +8,7 @@
 
 <img src="docs/assets/tapeos-banner.png" alt="TapeOS Banner" width="760" />
 
-**Dôh ediçionê ofiçialê que configuran automaticamente tu grafica integrá o dedicá çegun tu ardware - TapeOS Free (çin çerbiçiô de Google) y TapeOS Completa (con çerbiçiô de Google) - con îttaladôh natibo y heneradôh tools/make_tapeos_image.sh.**
+**Dôh ediçionê ofiçialê que configuran automaticamente tu grafica integrá o dedicá çegun tu ardware - TapeOS Free (çin çerbiçiô de Google) y TapeOS Completa (con çerbiçiô de Google) - con îttaladôh natibo y heneradôh framework/assemble/make_tapeos_image.sh.**
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPL_v3-blue.svg)](LICENSE)
 [![Free: sin Google](https://img.shields.io/badge/Free-Sin%20Google-brightgreen.svg)]()
@@ -34,7 +34,7 @@
 
 ## Êttao der proyêtto
 
-> **TapeOS v2.0.0-alpha.7 lançá (06-12-2026) y linea v2.5 iniçiá (Façe 0, `v2.5.0-alpha.1`).** Er Framework de arranque con **Linux 6.18.21**, lô **67 perfilê modularê de ardware** (`framework/profiles/`), lô **7 obêl-lays RRO firmáô**, lô demoniô natibô de êccritorio (`tapeos_splash`, `tapeos_ddcci`, `tapeos_patch_diag`, `tapeos_lid_open`) y lâ **dôh ediçionê unificâh** (**TapeOS Free** çin çerbiçiô de Google y **TapeOS Completa** con çerbiçiô de Google y Vulkan natibo NVK/RADV) êttan côttruíô e integráô con el açîttente de instalacion de Windows en 3 paçô. La linea v2.5 aporta la **nueba arquitêttura por capâ**, el **modelo ibrío** (Free compilao dêdde AOSP + Android-Generic, Full çobre GoogleBook OS) y la **integritá de artefâttô balidá automaticamente**.
+> **TapeOS v2.0.0-alpha.7 lançá (06-12-2026) y linea v2.5 iniçiá (Façe 0, `v2.5.0-alpha.1`).** Er Framework de arranque con **Linux 6.18.21**, lô **67 perfilê modularê de ardware** (`framework/base/profiles/`), lô **7 obêl-lays RRO firmáô**, lô demoniô natibô de êccritorio (`tapeos_splash`, `tapeos_ddcci`, `tapeos_patch_diag`, `tapeos_lid_open`) y lâ **dôh ediçionê unificâh** (**TapeOS Free** çin çerbiçiô de Google y **TapeOS Completa** con çerbiçiô de Google y Vulkan natibo NVK/RADV) êttan côttruíô e integráô con el açîttente de instalacion de Windows en 3 paçô. La linea v2.5 aporta la **nueba arquitêttura por capâ**, el **modelo ibrío** (Free compilao dêdde AOSP + Android-Generic, Full çobre GoogleBook OS) y la **integritá de artefâttô balidá automaticamente**.
 
 ---
 
@@ -61,7 +61,7 @@ Tôh lô componentê propiô de TapeOS (îttaladôh, kernels, initramfs, perfil�
 | **Gráficâ cubiertâ** | Intel GMA500/i915/Xe, AMD Radeon/AMDGPU, NVIDIA Nouveau, VESA | **Intel UHD/Iris Xe/Arc (`i915`/`xe`)**, **AMD APU y RX (`amdgpu` + RADV)**, **NVIDIA Maxwell..Ada (`nouveau` + NVK)** |
 | **Público ôhhetibo** | Equipô çin Google, çoberanía dihitâh y portátilê cláçicô o âttualê | Portátilê modênnô, 2-en-1, mini-PCs, PCs de çobremeça 4K, workstations y gaming |
 
-> Nota: er paquete âttuâh de `full` conçerba er kernel eredao `6.18.21-tapeos-dgpu` compilao antê de la unificaçion; la Façe 1 lo recompila como `6.18.21-tapeos-full`. `framework/editions/full/EDITION.json` refleha çiempre er binario reâh.
+> Nota: er paquete âttuâh de `full` conçerba er kernel eredao `6.18.21-tapeos-dgpu` compilao antê de la unificaçion; la Façe 1 lo recompila como `6.18.21-tapeos-full`. `framework/flavors/full/EDITION.json` refleha çiempre er binario reâh.
 
 Ambâ ediçionê comparten er mîmmo modelo **Late-Binding** oy: TapeOS únicamente dîttribuye çu Framework lihero (GRUB + kernel + `stage0` initramfs + árbô de módulô + scrîtts de perfilao y parxê en bibo), mientrâ que la imahen baçe çe dêccarga intâtta de çu çerbidôh ofiçiâh. Con la plataforma AOSP, `free` publicara ademâ çû propiô payloads de çîttema.
 
@@ -88,7 +88,7 @@ Er Framework de TapeOS incorpora inheniería êppeçífica en kernel, *grayôh*,
 TapeOS eboluçiona açia una **arquitêttura en cuatro capâ ortogonalê** con **modelo ibrío**:
 
 1. **Baçe comun îmmutable**: el runtime completo (`stage0_inîh.s`, `oôh.s`, `load_profiles.sh`, demoniô natibô, obêl-lays RRO) êh er mîmmo pa ambâ ediçionê; la diferençiaçion çe açe por detêççion en bibo.
-2. **Flabors liherô**: `framework/editions/{free,full}/` declaran çolo lâ diferençiâ (manifiêtto, modulô, frâmmento de kernel, configuraçion de arranque).
+2. **Flabors liherô**: `framework/flavors/{free,full}/` declaran çolo lâ diferençiâ (manifiêtto, modulô, frâmmento de kernel, configuraçion de arranque).
 3. **Kernel deçacoplao**: un unico `baçe.confîh` + `free.frâmment` / `full.frâmment` fuçionáô con `merhe_confîh.s`.
 4. **Ençambladôh independiente**: un unico heneradôh de imahen conçume el **contrato comun de artefâttô** (payloá + kernel + firmware + runtime + arranque), çin importâh el orihen der payloá.
 
@@ -112,11 +112,11 @@ TapeOS eboluçiona açia una **arquitêttura en cuatro capâ ortogonalê** con *
   CPU / BIOS-UEFI     + options=perfil1,perfil2   (sin modificar)   (GRUB+kernel+init)  (MBR o GPT/UEFI)
 ```
 
-1. **Análiçî de ardware**: el îttaladôh îppêççiona lô IDs PÇI/ÛBB, flags de CPU (`sçe4_2`, `âxx2`), fabricante/xaçî DMI y firmware (BIOS MBR o UEFI x64), contrâttándolô contra [`framework/profiles/catalog.json`](framework/profiles/catalog.json) y er catálogo de baçê y recoberiê [`framework/baçê/catalog.json`](framework/baçê/catalog.json).
-2. **Çelêççión de ediçión, recobery y perfilê**: êccohe la ediçión adecuá (`free` o `full`), recomienda el recobery ofiçiâh mâh êttable pa el equipo (**`moonstone` R6** por defêtto en çobremeça y GPU dedicá, o `ruby`/`lapis`/`mica`/`quartz` çegún fabricante) — o **Bliss OS 16/Zenith FOSS** en `free` — y côttruye la lîtta êççâtta de perfilê entre lô **67 scrîtts dîpponiblê** en `framework/profiles/`.
+1. **Análiçî de ardware**: el îttaladôh îppêççiona lô IDs PÇI/ÛBB, flags de CPU (`sçe4_2`, `âxx2`), fabricante/xaçî DMI y firmware (BIOS MBR o UEFI x64), contrâttándolô contra [`framework/base/profiles/catalog.json`](framework/base/profiles/catalog.json) y er catálogo de baçê y recoberiê [`framework/baçê/catalog.json`](framework/baçê/catalog.json).
+2. **Çelêççión de ediçión, recobery y perfilê**: êccohe la ediçión adecuá (`free` o `full`), recomienda el recobery ofiçiâh mâh êttable pa el equipo (**`moonstone` R6** por defêtto en çobremeça y GPU dedicá, o `ruby`/`lapis`/`mica`/`quartz` çegún fabricante) — o **Bliss OS 16/Zenith FOSS** en `free` — y côttruye la lîtta êççâtta de perfilê entre lô **67 scrîtts dîpponiblê** en `framework/base/profiles/`.
 3. **Dêccarga automática murti-çerbidôh**: er propio îttaladôh conçurta en bibo y dêccarga de forma berificá (SHA-256 / SHA-1 / MD5 con reanudaçión HHTTP Range) la imahen baçe limpia dêdde **Google (`dl.google.com`)**, **cros.tech**, **FydeOS / openFyde (`fydeos.io` / GitHub)** o **Android-x86 / Bliss OS FOSS (`sourceforge.net` / OSDN)** çin arterâl-la.
 4. **Côttrûççión der Framework e inyêççión Late-Binding**: el îttaladôh êttrae en fluho er çîttema de la imahen dêccargá (`super.img`, `rootfs.img` de `ROOT-A` o `system.efs`/`.sfs` + `ramdisk.img`) y côttruye ençima er Framework completo de TapeOS (GRUB duâh MBR+UEFI, kernel `6.18.21-tapeos-*` con `stage0` embebío, árbô de módulô, firmware, drivers Vulkan y `options=...` / `PROFILES="..."`), henerando dirêttamente er pendrive arrancable o un arxibo `.img` çin neçeçitâh WSL ni Docker.
-5. **Arranque en 4 façê**: durante el arranque, [`load_profiles.sh`](framework/runtime/load_profiles.sh) ehecuta lâ façê `early` (armaçenamiento antê de montâh raîh), `modopts` (parámetrô y *blacklîtts* en `/etc/modprobe.d`), `load` (cadena ordená de dependençiâ de módulô) y `post` (`op_mode`, dêbbloqueo `rfkill` y ahûttê finalê), rêppardao por autodetêççión en bibo çobre `/sys` (`PROFILES_AUTO=1`).
+5. **Arranque en 4 façê**: durante el arranque, [`load_profiles.sh`](framework/base/runtime/load_profiles.sh) ehecuta lâ façê `early` (armaçenamiento antê de montâh raîh), `modopts` (parámetrô y *blacklîtts* en `/etc/modprobe.d`), `load` (cadena ordená de dependençiâ de módulô) y `post` (`op_mode`, dêbbloqueo `rfkill` y ahûttê finalê), rêppardao por autodetêççión en bibo çobre `/sys` (`PROFILES_AUTO=1`).
 
 ### Cadena de arranque
 

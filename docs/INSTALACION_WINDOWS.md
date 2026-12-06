@@ -12,7 +12,7 @@
 
 ## Cómo elige el instalador la edición adecuada
 
-Al abrir el asistente, el analizador cruza el hardware detectado contra [`framework/profiles/catalog.json`](../framework/profiles/catalog.json):
+Al abrir el asistente, el analizador cruza el hardware detectado contra [`framework/base/profiles/catalog.json`](../framework/base/profiles/catalog.json):
 
 1. **TapeOS Free (`free`, sin servicios de Google)**: se selecciona automáticamente si la CPU carece de `AVX2` o cuando el usuario prefiere un sistema 100 % libre de servicios de Google. Descarga **Bliss OS 16 / Zenith FOSS (Android 13/14 AOSP)** (o reserva Android-x86 si la CPU carece de `SSE4.2`), habilita arranque dual MBR + UEFI y configura tanto gráficas integradas como dedicadas (`nouveau` / `amdgpu`).
 2. **TapeOS Completa (`full`, con servicios de Google y Play Store)**: recomendada por defecto en todo equipo con `AVX2`. Unifica en un solo paquete tanto portátiles y mini-PCs con gráficas integradas Intel/AMD como ordenadores de sobremesa y portátiles gaming con gráfica dedicada NVIDIA (`nouveau` + **Mesa NVK**), AMD Radeon RX (`amdgpu` + **Mesa RADV**) o Intel Arc (`xe`), seleccionando el recovery oficial óptimo (**`moonstone` R6** por defecto en sobremesa y dGPU, o **Lenovo `ruby`**, **ASUS `lapis`**, **Dell `mica`** y **HP `quartz`**).

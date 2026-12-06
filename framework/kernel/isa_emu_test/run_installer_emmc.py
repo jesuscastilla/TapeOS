@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""run_installer_emmc.py KERNEL [--boot] [--keep DIR] -- test framework/runtime/install.sh on an emulated eMMC (QEMU q35 + sdhci-pci + emmc).
+"""run_installer_emmc.py KERNEL [--boot] [--keep DIR] -- test framework/base/runtime/install.sh on an emulated eMMC (QEMU q35 + sdhci-pci + emmc).
 
 KERNEL is a BOOTX64.EFI (kernel with the stage0 initramfs). The test builds a fake USB stick (MBR, p1 EFI with KERNEL, p2 FAT "TAPEOS"
 with the real install.sh, hwdetect.sh, installer tools and the other stick files; the big items are small dummies) and a 32 GiB qcow2

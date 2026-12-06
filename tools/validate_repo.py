@@ -90,9 +90,9 @@ def check_version():
 
 
 def check_profiles_catalog():
-    cat_path = ROOT / "framework" / "profiles" / "catalog.json"
+    cat_path = ROOT / "framework" / "base" / "profiles" / "catalog.json"
     if not cat_path.is_file():
-        bad("falta framework/profiles/catalog.json")
+        bad("falta framework/base/profiles/catalog.json")
         return
     data = read_json(cat_path)
     edition_ids = [e.get("id") for e in data.get("editions", [])]
@@ -101,7 +101,7 @@ def check_profiles_catalog():
     else:
         bad(f"catalog de perfiles: ediciones inesperadas {edition_ids}")
 
-    profile_dir = ROOT / "framework" / "profiles"
+    profile_dir = ROOT / "framework" / "base" / "profiles"
     cat_scripts = set()
     problems = 0
     for profile in data.get("profiles", []):
@@ -124,9 +124,9 @@ def check_profiles_catalog():
 
 
 def check_bases_catalog():
-    cat_path = ROOT / "framework" / "bases" / "catalog.json"
+    cat_path = ROOT / "framework" / "assemble" / "bases" / "catalog.json"
     if not cat_path.is_file():
-        bad("falta framework/bases/catalog.json")
+        bad("falta framework/assemble/bases/catalog.json")
         return
     data = read_json(cat_path)
     provider_ids = [p.get("id") for p in data.get("providers", [])]
@@ -150,7 +150,7 @@ def check_bases_catalog():
 
 def check_editions():
     for edition in ("free", "full"):
-        meta_path = ROOT / "framework" / "editions" / edition / "EDITION.json"
+        meta_path = ROOT / "framework" / "flavors" / edition / "EDITION.json"
         if not meta_path.is_file():
             bad(f"[{edition}] falta EDITION.json")
             continue
@@ -179,8 +179,8 @@ def check_editions():
         else:
             warn(f"[{edition}] kernel_release {meta['kernel_release']} != {expected} (binario heredado; recompilar en Fase 1)")
 
-        kernel = ROOT / "framework" / "editions" / edition / "BOOTX64.EFI"
-        stage0 = ROOT / "framework" / "editions" / edition / "stage0.cpio"
+        kernel = ROOT / "framework" / "flavors" / edition / "BOOTX64.EFI"
+        stage0 = ROOT / "framework" / "flavors" / edition / "stage0.cpio"
         if kernel.is_file() and stage0.is_file():
             sys.path.insert(0, str(ROOT / "tools"))
             import refresh_edition_meta as rem
@@ -198,10 +198,10 @@ def check_editions():
 
 def check_boot_templates():
     result = subprocess.run(
-        [sys.executable, str(ROOT / "tools" / "render_boot_config.py"), "--check"],
+        [sys.executable, str(ROOT / "framework" / "assemble" / "render_boot_config.py"), "--check"],
         capture_output=True, text=True)
     if result.returncode == 0:
-        good("plantillas grub.cfg/tapeos.cfg coinciden con tools/render_boot_config.py")
+        good("plantillas grub.cfg/tapeos.cfg coinciden con framework/assemble/render_boot_config.py")
     else:
         bad("plantillas desincronizadas: " + result.stdout.strip() + result.stderr.strip())
 
@@ -212,7 +212,7 @@ def check_kernel_fragments():
     if missing:
         bad(f"faltan fragmentos Kbuild: {missing}")
         return
-    if not any((ROOT / "framework" / "editions" / ed / "kernel.config").is_file() for ed in ("free", "full")):
+    if not any((ROOT / "framework" / "flavors" / ed / "kernel.config").is_file() for ed in ("free", "full")):
         warn("kernel.config ausente; omitida validacion de fragmentos Kbuild")
         return
     result = subprocess.run(
@@ -225,7 +225,7 @@ def check_kernel_fragments():
 
 
 def check_module_doc():
-    both = all((ROOT / "framework" / "editions" / ed / "modules" / "lib" / "modules").is_dir()
+    both = all((ROOT / "framework" / "flavors" / ed / "modules" / "lib" / "modules").is_dir()
                for ed in ("free", "full"))
     if not both:
         warn("arbol de modulos ausente; omitida validacion de docs/MODULOS.md")

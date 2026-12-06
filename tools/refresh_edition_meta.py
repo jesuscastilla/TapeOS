@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenera o valida framework/editions/<ed>/EDITION.json desde los binarios reales.
+"""Regenera o valida framework/flavors/<ed>/EDITION.json desde los binarios reales.
 
 La fuente de verdad de cada manifiesto son los archivos del propio paquete:
 BOOTX64.EFI, stage0.cpio, MODULES.txt y modules/lib/modules/<krel>/tapeos-build-id.
@@ -68,7 +68,7 @@ def module_info(edition_dir: pathlib.Path):
 
 
 def build_meta(edition: str) -> dict:
-    edition_dir = ROOT / "framework" / "editions" / edition
+    edition_dir = ROOT / "framework" / "flavors" / edition
     kernel = edition_dir / "BOOTX64.EFI"
     stage0 = edition_dir / "stage0.cpio"
     modules_txt = edition_dir / "MODULES.txt"
@@ -125,7 +125,7 @@ def main() -> int:
     failures = 0
 
     for edition in editions:
-        meta_path = ROOT / "framework" / "editions" / edition / "EDITION.json"
+        meta_path = ROOT / "framework" / "flavors" / edition / "EDITION.json"
         try:
             expected = build_meta(edition)
         except (FileNotFoundError, SystemExit) as exc:

@@ -1,6 +1,6 @@
 # Compatibilidad de Hardware — TapeOS
 
-> Estado: matriz reescrita el 06-12-2026 para la linea v2.5 (`v2.5.0-alpha.1`). **Dos ediciones oficiales del Framework** (**TapeOS Free `free`** sin servicios de Google y **TapeOS Completa `full`** con servicios de Google) sobre el kernel Linux `6.18.21` y los 67 perfiles modulares (`framework/profiles/catalog.json`). Direccion de la plataforma: [`docs/PLATAFORMA_FREE.md`](PLATAFORMA_FREE.md) y [`docs/ARQUITECTURA.md`](ARQUITECTURA.md).
+> Estado: matriz reescrita el 06-12-2026 para la linea v2.5 (`v2.5.0-alpha.1`). **Dos ediciones oficiales del Framework** (**TapeOS Free `free`** sin servicios de Google y **TapeOS Completa `full`** con servicios de Google) sobre el kernel Linux `6.18.21` y los 67 perfiles modulares (`framework/base/profiles/catalog.json`). Direccion de la plataforma: [`docs/PLATAFORMA_FREE.md`](PLATAFORMA_FREE.md) y [`docs/ARQUITECTURA.md`](ARQUITECTURA.md).
 
 ## Cobertura por edicion del Framework
 

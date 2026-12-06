@@ -22,25 +22,25 @@ work/
 *.exe
 *.tmp
 *.log
-framework/editions/*/BOOTX64.EFI
-framework/editions/*/stage0.cpio
-framework/editions/*/kernel.config
-framework/editions/*/modules/
-framework/editions/*/kmod/
-framework/runtime/firmware/
-framework/runtime/vulkan/
-framework/runtime/patched/
-framework/runtime/ksu/
-framework/runtime/installer/
-framework/runtime/surface/
-framework/runtime/a11y/
-framework/runtime/busybox
-framework/runtime/tapeos_lid_open
-framework/runtime/soft_gk
-framework/runtime/tapeos_fp
-framework/runtime/tapeos_ddcci
-framework/runtime/tapeos_patch_diag
-framework/runtime/tapeos_splash
+framework/flavors/*/BOOTX64.EFI
+framework/flavors/*/stage0.cpio
+framework/flavors/*/kernel.config
+framework/flavors/*/modules/
+framework/flavors/*/kmod/
+framework/base/runtime/firmware/
+framework/base/runtime/vulkan/
+framework/base/runtime/patched/
+framework/base/runtime/ksu/
+framework/base/runtime/installer/
+framework/base/runtime/surface/
+framework/base/runtime/a11y/
+framework/base/runtime/busybox
+framework/base/runtime/tapeos_lid_open
+framework/base/runtime/soft_gk
+framework/base/runtime/tapeos_fp
+framework/base/runtime/tapeos_ddcci
+framework/base/runtime/tapeos_patch_diag
+framework/base/runtime/tapeos_splash
 framework/kernel/out/
 framework/kernel/isa_emu_test/t
 
@@ -57,8 +57,8 @@ framework/kernel/isa_emu_test/t
 *.7z
 
 # Payloads de arranque MBR (pequenos pero imprescindibles: SI se versionan)
-!framework/runtime/bios/*.bin
-!framework/editions/free/grub/*.bin
+!framework/base/runtime/bios/*.bin
+!framework/flavors/free/grub/*.bin
 
 # Python cache
 __pycache__/

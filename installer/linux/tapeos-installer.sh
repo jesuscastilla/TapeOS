@@ -97,11 +97,11 @@ if [ -z "$EDITION" ] || [ -z "$IMG" ]; then
   fi
 
   if [ -z "$IMG" ]; then
-    if [ -f "$ROOT/tools/make_tapeos_image.sh" ] && command -v python3 >/dev/null 2>&1; then
+    if [ -f "$ROOT/framework/assemble/make_tapeos_image.sh" ] && command -v python3 >/dev/null 2>&1; then
       log "Descargando base oficial ($PROVIDER) y construyendo el Framework de TapeOS ($EDITION) ..."
       PROF_ARG=""
       [ -n "$OPTS" ] && PROF_ARG="--profiles=$OPTS"
-      sh "$ROOT/tools/make_tapeos_image.sh" --edition "$EDITION" --provider "$PROVIDER" $PROF_ARG "$DIST"
+      sh "$ROOT/framework/assemble/make_tapeos_image.sh" --edition "$EDITION" --provider "$PROVIDER" $PROF_ARG "$DIST"
       IMG=$(ls -t "$DIST"/TapeOS-$EDITION-*.img 2>/dev/null | head -n1 || true)
     fi
   fi

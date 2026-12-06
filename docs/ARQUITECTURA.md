@@ -12,7 +12,7 @@ TapeOS mantiene **dos ediciones oficiales** con modelos de distribucion distinto
 ## 2. Las cuatro capas ortogonales
 
 1. **Base comun inmutable**: todo el runtime de TapeOS es el mismo para ambas ediciones: `stage0_init.sh`, `hook.sh`, `load_profiles.sh`, `hwdetect.sh`, `optimize.sh`, demonios nativos (`tapeos_splash`, `tapeos_ddcci`, `tapeos_patch_diag`, `tapeos_lid_open`), overlays RRO firmados y firmware comun. No existe `hook_full.sh` ni `hook_free.sh`: la diferenciacion se hace por deteccion en vivo (`/sys/class/drm/card*/device/driver`, DMI, CPU) y por `tapeos.edition=` / `EDITION=` en la configuracion.
-2. **Flavors de producto ligeros**: `framework/editions/{free,full}/` solo declaran lo que varia: `EDITION.json`, lista de modulos, fragmento de kernel, `tapeos.cfg` y plantilla GRUB.
+2. **Flavors de producto ligeros**: `framework/flavors/{free,full}/` solo declaran lo que varia: `EDITION.json`, lista de modulos, fragmento de kernel, `tapeos.cfg` y plantilla GRUB.
 3. **Kernel desacoplado con fragmentos Kbuild**: un unico `base.config` con lo critico integrado (`=y`: EROFS, SquashFS, ISO9660, UDF, OverlayFS, BINDER, PSI) mas `free.fragment` y `full.fragment`, fusionados con `scripts/kconfig/merge_config.sh`. Se elimina la generacion de `.config` mediante logica Python duplicada.
 4. **Ensamblador independiente de Soong**: un unico generador produce la imagen final a partir del contrato de artefactos, sin importar de donde venga el payload.
 
@@ -55,7 +55,7 @@ El monorepo `TapeOS` consume los payloads de `tapeos-platform` por release o por
 
 ## 6. Sistema de perfiles modulares
 
-Los 67 scripts POSIX de `framework/profiles/` (9 categorias) son invocados por `load_profiles.sh` en cuatro fases estrictas: `early` (almacenamiento antes de montar raiz), `modopts` (parametros y blacklists en `/etc/modprobe.d`), `load` (cadenas de modulos en orden determinista) y `post` (submodulos, rfkill, ajustes finales), con autodeteccion en vivo sobre `/sys` (`PROFILES_AUTO=1`). El catalogo `catalog.json` es la unica fuente de verdad de la politica de seleccion; las implementaciones por plataforma (Windows/Linux) deben derivar de el.
+Los 67 scripts POSIX de `framework/base/profiles/` (9 categorias) son invocados por `load_profiles.sh` en cuatro fases estrictas: `early` (almacenamiento antes de montar raiz), `modopts` (parametros y blacklists en `/etc/modprobe.d`), `load` (cadenas de modulos en orden determinista) y `post` (submodulos, rfkill, ajustes finales), con autodeteccion en vivo sobre `/sys` (`PROFILES_AUTO=1`). El catalogo `catalog.json` es la unica fuente de verdad de la politica de seleccion; las implementaciones por plataforma (Windows/Linux) deben derivar de el.
 
 ## 7. Emulacion ISA y seguridad en `full`
 

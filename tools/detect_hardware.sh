@@ -8,7 +8,7 @@
 
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-LOADER="$ROOT/framework/runtime/load_profiles.sh"
+LOADER="$ROOT/framework/base/runtime/load_profiles.sh"
 
 JSON_MODE=0
 [ "${1:-}" = "--json" ] && JSON_MODE=1
@@ -83,7 +83,7 @@ print(json.dumps({
     "dmi_product": dp,
     "pci_gpus": [g.strip() for g in gpus.split(",") if g.strip()],
     "recommended_edition": ed,
-    "edition_bundle_path": f"framework/editions/{ed}",
+    "edition_bundle_path": f"framework/flavors/{ed}",
     "profiles": profs.split(),
     "grub_cmdline_options": f"options={opts}",
     "tapeos_cfg_profiles": f'PROFILES="{profs}"',
@@ -95,7 +95,7 @@ else
   echo "  CPU:                 ${CPU_NAME} (AVX2=${HAS_AVX2})"
   echo "  Firmware Mode:       ${FW_MODE}"
   echo "  GPUs (PCI IDs):      ${GPU_SUMMARY:-none}"
-  echo "  Recommended Edition: ${EDITION} (framework/editions/${EDITION})"
+  echo "  Recommended Edition: ${EDITION} (framework/flavors/${EDITION})"
   echo "  GRUB cmdline:        options=${OPTIONS_CSV}"
   echo "  tapeos.cfg:          PROFILES=\"${PROFILES_LIST}\""
 fi

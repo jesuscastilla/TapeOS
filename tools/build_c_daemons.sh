@@ -1,11 +1,11 @@
 #!/bin/sh
-# Compile static x86_64 musl helper daemons into framework/runtime/:
+# Compile static x86_64 musl helper daemons into framework/base/runtime/:
 #   - tapeos_splash      (/dev/fb0 bootsplash + KMS transition watcher)
 #   - tapeos_ddcci       (VESA DDC/CI monitor brightness probe & daemon)
 #   - tapeos_patch_diag  (in-place DEX patcher for DiagnosticsPrebuilt & SystemUITitan)
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-OUT=${1:-$ROOT/framework/runtime}
+OUT=${1:-$ROOT/framework/base/runtime}
 CC=${CC:-musl-gcc}
 INC="-idirafter /usr/include -idirafter /usr/include/x86_64-linux-gnu"
 

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Build (or, with --check, verify) the signed static RRO APKs in
-# framework/runtime/display/ for desktop hardware polish & TapeOS visual theme:
+# framework/base/runtime/display/ for desktop hardware polish & TapeOS visual theme:
 #   - tapeos-nobattery-settings.apk     (target: com.android.settings,                   prio 999)
 #   - tapeos-nobattery-systemui.apk     (target: com.android.systemui,                   prio 999)
 #   - tapeos-nobattery-framework.apk    (target: android,                                prio 999)
@@ -11,7 +11,7 @@
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 SRC=$ROOT/tools/nobattery-overlays
-OUT=${2:-$ROOT/framework/runtime/display}
+OUT=${2:-$ROOT/framework/base/runtime/display}
 mkdir -p "$OUT"
 
 cmd=build

@@ -8,7 +8,7 @@
 
 <img src="docs/assets/tapeos-banner.png" alt="TapeOS Banner" width="760" />
 
-**Dos ediciones oficiales que configuran automaticamente tu grafica integrada o dedicada segun tu hardware - TapeOS Free (sin servicios de Google) y TapeOS Completa (con servicios de Google) - con instalador nativo y generador tools/make_tapeos_image.sh.**
+**Dos ediciones oficiales que configuran automaticamente tu grafica integrada o dedicada segun tu hardware - TapeOS Free (sin servicios de Google) y TapeOS Completa (con servicios de Google) - con instalador nativo y generador framework/assemble/make_tapeos_image.sh.**
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPL_v3-blue.svg)](LICENSE)
 [![Free: sin Google](https://img.shields.io/badge/Free-Sin%20Google-brightgreen.svg)]()
@@ -34,7 +34,7 @@
 
 ## Estado del proyecto
 
-> **TapeOS v2.0.0-alpha.7 lanzada (06-12-2026) y linea v2.5 iniciada (Fase 0, `v2.5.0-alpha.1`).** El Framework de arranque con **Linux 6.18.21**, los **67 perfiles modulares de hardware** (`framework/profiles/`), los **7 overlays RRO firmados**, los demonios nativos de escritorio (`tapeos_splash`, `tapeos_ddcci`, `tapeos_patch_diag`, `tapeos_lid_open`) y las **dos ediciones unificadas** (**TapeOS Free** sin servicios de Google y **TapeOS Completa** con servicios de Google y Vulkan nativo NVK/RADV) estan construidos e integrados con el asistente de instalacion de Windows en 3 pasos. La linea v2.5 aporta la **nueva arquitectura por capas**, el **modelo hibrido** (Free compilado desde AOSP + Android-Generic, Full sobre GoogleBook OS) y la **integritad de artefactos validada automaticamente**.
+> **TapeOS v2.0.0-alpha.7 lanzada (06-12-2026) y linea v2.5 iniciada (Fase 0, `v2.5.0-alpha.1`).** El Framework de arranque con **Linux 6.18.21**, los **67 perfiles modulares de hardware** (`framework/base/profiles/`), los **7 overlays RRO firmados**, los demonios nativos de escritorio (`tapeos_splash`, `tapeos_ddcci`, `tapeos_patch_diag`, `tapeos_lid_open`) y las **dos ediciones unificadas** (**TapeOS Free** sin servicios de Google y **TapeOS Completa** con servicios de Google y Vulkan nativo NVK/RADV) estan construidos e integrados con el asistente de instalacion de Windows en 3 pasos. La linea v2.5 aporta la **nueva arquitectura por capas**, el **modelo hibrido** (Free compilado desde AOSP + Android-Generic, Full sobre GoogleBook OS) y la **integritad de artefactos validada automaticamente**.
 
 ---
 
@@ -61,7 +61,7 @@ Todos los componentes propios de TapeOS (instalador, kernels, initramfs, perfile
 | **Gráficas cubiertas** | Intel GMA500/i915/Xe, AMD Radeon/AMDGPU, NVIDIA Nouveau, VESA | **Intel UHD/Iris Xe/Arc (`i915`/`xe`)**, **AMD APU y RX (`amdgpu` + RADV)**, **NVIDIA Maxwell..Ada (`nouveau` + NVK)** |
 | **Público objetivo** | Equipos sin Google, soberanía digital y portátiles clásicos o actuales | Portátiles modernos, 2-en-1, mini-PCs, PCs de sobremesa 4K, workstations y gaming |
 
-> Nota: el paquete actual de `full` conserva el kernel heredado `6.18.21-tapeos-dgpu` compilado antes de la unificacion; la Fase 1 lo recompila como `6.18.21-tapeos-full`. `framework/editions/full/EDITION.json` refleja siempre el binario real.
+> Nota: el paquete actual de `full` conserva el kernel heredado `6.18.21-tapeos-dgpu` compilado antes de la unificacion; la Fase 1 lo recompila como `6.18.21-tapeos-full`. `framework/flavors/full/EDITION.json` refleja siempre el binario real.
 
 Ambas ediciones comparten el mismo modelo **Late-Binding** hoy: TapeOS únicamente distribuye su Framework ligero (GRUB + kernel + `stage0` initramfs + árbol de módulos + scripts de perfilado y parches en vivo), mientras que la imagen base se descarga intacta de su servidor oficial. Con la plataforma AOSP, `free` publicara ademas sus propios payloads de sistema.
 
@@ -88,7 +88,7 @@ El Framework de TapeOS incorpora ingeniería específica en kernel, *gralloc*, d
 TapeOS evoluciona hacia una **arquitectura en cuatro capas ortogonales** con **modelo hibrido**:
 
 1. **Base comun inmutable**: el runtime completo (`stage0_init.sh`, `hook.sh`, `load_profiles.sh`, demonios nativos, overlays RRO) es el mismo para ambas ediciones; la diferenciacion se hace por deteccion en vivo.
-2. **Flavors ligeros**: `framework/editions/{free,full}/` declaran solo las diferencias (manifiesto, modulos, fragmento de kernel, configuracion de arranque).
+2. **Flavors ligeros**: `framework/flavors/{free,full}/` declaran solo las diferencias (manifiesto, modulos, fragmento de kernel, configuracion de arranque).
 3. **Kernel desacoplado**: un unico `base.config` + `free.fragment` / `full.fragment` fusionados con `merge_config.sh`.
 4. **Ensamblador independiente**: un unico generador de imagen consume el **contrato comun de artefactos** (payload + kernel + firmware + runtime + arranque), sin importar el origen del payload.
 
@@ -112,11 +112,11 @@ TapeOS evoluciona hacia una **arquitectura en cuatro capas ortogonales** con **m
   CPU / BIOS-UEFI     + options=perfil1,perfil2   (sin modificar)   (GRUB+kernel+init)  (MBR o GPT/UEFI)
 ```
 
-1. **Análisis de hardware**: el instalador inspecciona los IDs PCI/USB, flags de CPU (`sse4_2`, `avx2`), fabricante/chasis DMI y firmware (BIOS MBR o UEFI x64), contrastándolos contra [`framework/profiles/catalog.json`](framework/profiles/catalog.json) y el catálogo de bases y recoveries [`framework/bases/catalog.json`](framework/bases/catalog.json).
-2. **Selección de edición, recovery y perfiles**: escoge la edición adecuada (`free` o `full`), recomienda el recovery oficial más estable para el equipo (**`moonstone` R6** por defecto en sobremesa y GPU dedicada, o `ruby`/`lapis`/`mica`/`quartz` según fabricante) — o **Bliss OS 16/Zenith FOSS** en `free` — y construye la lista exacta de perfiles entre los **67 scripts disponibles** en `framework/profiles/`.
+1. **Análisis de hardware**: el instalador inspecciona los IDs PCI/USB, flags de CPU (`sse4_2`, `avx2`), fabricante/chasis DMI y firmware (BIOS MBR o UEFI x64), contrastándolos contra [`framework/base/profiles/catalog.json`](framework/base/profiles/catalog.json) y el catálogo de bases y recoveries [`framework/assemble/bases/catalog.json`](framework/assemble/bases/catalog.json).
+2. **Selección de edición, recovery y perfiles**: escoge la edición adecuada (`free` o `full`), recomienda el recovery oficial más estable para el equipo (**`moonstone` R6** por defecto en sobremesa y GPU dedicada, o `ruby`/`lapis`/`mica`/`quartz` según fabricante) — o **Bliss OS 16/Zenith FOSS** en `free` — y construye la lista exacta de perfiles entre los **67 scripts disponibles** en `framework/base/profiles/`.
 3. **Descarga automática multi-servidor**: el propio instalador consulta en vivo y descarga de forma verificada (SHA-256 / SHA-1 / MD5 con reanudación HTTP Range) la imagen base limpia desde **Google (`dl.google.com`)**, **cros.tech**, **FydeOS / openFyde (`fydeos.io` / GitHub)** o **Android-x86 / Bliss OS FOSS (`sourceforge.net` / OSDN)** sin alterarla.
 4. **Construcción del Framework e inyección Late-Binding**: el instalador extrae en flujo el sistema de la imagen descargada (`super.img`, `rootfs.img` de `ROOT-A` o `system.efs`/`.sfs` + `ramdisk.img`) y construye encima el Framework completo de TapeOS (GRUB dual MBR+UEFI, kernel `6.18.21-tapeos-*` con `stage0` embebido, árbol de módulos, firmware, drivers Vulkan y `options=...` / `PROFILES="..."`), generando directamente el pendrive arrancable o un archivo `.img` sin necesitar WSL ni Docker.
-5. **Arranque en 4 fases**: durante el arranque, [`load_profiles.sh`](framework/runtime/load_profiles.sh) ejecuta las fases `early` (almacenamiento antes de montar raíz), `modopts` (parámetros y *blacklists* en `/etc/modprobe.d`), `load` (cadena ordenada de dependencias de módulos) y `post` (`op_mode`, desbloqueo `rfkill` y ajustes finales), respaldado por autodetección en vivo sobre `/sys` (`PROFILES_AUTO=1`).
+5. **Arranque en 4 fases**: durante el arranque, [`load_profiles.sh`](framework/base/runtime/load_profiles.sh) ejecuta las fases `early` (almacenamiento antes de montar raíz), `modopts` (parámetros y *blacklists* en `/etc/modprobe.d`), `load` (cadena ordenada de dependencias de módulos) y `post` (`op_mode`, desbloqueo `rfkill` y ajustes finales), respaldado por autodetección en vivo sobre `/sys` (`PROFILES_AUTO=1`).
 
 ### Cadena de arranque
 

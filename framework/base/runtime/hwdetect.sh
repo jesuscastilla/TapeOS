@@ -1,5 +1,5 @@
 # TapeOS dynamic hardware bring-up and boot diagnostics (sourced by stage0_init.sh).
-# Pure POSIX / BusyBox ash. Complements framework/runtime/load_profiles.sh with full sysfs
+# Pure POSIX / BusyBox ash. Complements framework/base/runtime/load_profiles.sh with full sysfs
 # modalias coldplugging and generates logs/boot-N/hwdetect.txt for hardware bug reports.
 
 TAPEOS_FWPATH=/sys/module/firmware_class/parameters/path

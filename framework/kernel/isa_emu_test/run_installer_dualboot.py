@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""run_installer_dualboot.py KERNEL [--boot] [--keep DIR] -- test the dual-boot mode of framework/runtime/install.sh on an emulated NVMe laid out like a
+"""run_installer_dualboot.py KERNEL [--boot] [--keep DIR] -- test the dual-boot mode of framework/base/runtime/install.sh on an emulated NVMe laid out like a
 Windows machine (GPT: p1 "SYSTEM" EFI system partition with a Windows boot manager and a fallback EFI/BOOT/BOOTX64.EFI, p2 a 4 GiB data
 partition with marker bytes, about 28 GiB unallocated).
 

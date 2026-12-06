@@ -1,12 +1,12 @@
 #!/bin/sh
-# Regenera framework/runtime/installer/{bin,lib} con las herramientas estaticas de
+# Regenera framework/base/runtime/installer/{bin,lib} con las herramientas estaticas de
 # Alpine Linux (musl) que necesita el instalador a disco (install.sh):
 #   sfdisk, partx (util-linux), mkfs.fat/fsck.fat (dosfstools), mke2fs/e2fsck
 #   (e2fsprogs), blkid (util-linux), efibootmgr (arranque UEFI) + librerias musl.
 # Requiere docker. El usuario final no necesita nada de esto (solo construir).
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-DST="$ROOT/framework/runtime/installer"
+DST="$ROOT/framework/base/runtime/installer"
 mkdir -p "$DST/bin" "$DST/lib"
 
 docker run --rm --platform linux/amd64 -v "$ROOT":/r -v "$DST":/out alpine:latest sh -c '

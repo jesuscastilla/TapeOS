@@ -18,7 +18,7 @@ en Git bajo los tags `v1.0.0-alpha.*`.
 
 ### Unificación en dos ediciones (`full` y `free`), solución de arranque `Free` en GTX 970, identidad visual limpia y 12 mejoras de escritorio
 
-- **Unificación de la distribución en dos ediciones oficiales (`framework/editions/{free,full}/`, instaladores Windows/Linux/macOS, `configure_editions.py`, `build_editions.sh`, `pack-framework.ps1`)**:
+- **Unificación de la distribución en dos ediciones oficiales (`framework/flavors/{free,full}/`, instaladores Windows/Linux/macOS, `configure_editions.py`, `build_editions.sh`, `pack-framework.ps1`)**:
   - **`TapeOS Completa` (`full`)**: fusiona las anteriores variantes `igpu` y `dgpu` en un único paquete del Framework (`6.18.21-tapeos-full`, superconjunto completo de 2.126 módulos) con servicios de Google y Play Store, cubriendo automáticamente tanto portátiles y mini-PCs con gráficos integrados Intel (`i915`/`xe`) o AMD APU (`amdgpu` + RADV) como equipos de sobremesa y portátiles gaming con gráficas dedicadas NVIDIA (`nouveau` + GSP + `minigbm` + Mesa NVK), AMD Radeon RX (`amdgpu` + Mesa RADV) e Intel Arc (`xe`).
   - **`TapeOS Free` (`free`)**: edición 100 % libre de servicios de Google (`6.18.21-tapeos-free`, 2.334 módulos, BIOS MBR Legacy + UEFI x64, sin requisito `AVX2`) con soporte automático tanto de gráficas integradas como dedicadas (`nouveau` y `amdgpu`).
   - Mantenidos `igpu` y `dgpu` como alias retrocompatibles transparentes hacia `full` en scripts, CLI, catálogo y generadores de imágenes.
@@ -40,7 +40,7 @@ en Git bajo los tags `v1.0.0-alpha.*`.
 
 ### Depuración integral del arranque real (dGPU, iGPU y Free), cargador GRUB UEFI y rediseño del instalador
 
-- **Solución definitiva del bloqueo de arranque en `stage0` y `linkerconfig` (`framework/runtime/stage0_init.sh`, `framework/runtime/hook.sh`, `framework/kernel/build_editions.sh`)**:
+- **Solución definitiva del bloqueo de arranque en `stage0` y `linkerconfig` (`framework/base/runtime/stage0_init.sh`, `framework/base/runtime/hook.sh`, `framework/kernel/build_editions.sh`)**:
   - **Montaje real de `devtmpfs` + `devpts` (`/dev/pts`) + `/dev/ptmx` (`0666`) + `/new/apex` + `/new/linkerconfig`**: al saltar `first_stage_init` hacia `init selinux_setup`, la ausencia de `/dev/ptmx` y `devpts` hacía fallar `logwrapper` (`Cannot create parent ptty`) e impedía ejecutar `linkerconfig`, provocando el cierre repetido de `keystore2` (`libandroidicu.so not found`) y un `InitFatalReboot` / *kernel panic* a los 38 segundos.
   - **Eliminación del apagado prematuro de `printk` (`1 1 1 1`) y mensajes de estado en vivo (`[TapeOS] ...` en `tty0`)**: `stage0` silenciaba la consola en `t = 0.50s`, dejando congelado en pantalla el último mensaje temprano del kernel (`hdaudioC0D2: Unable to configure, disabling`) cuando `nouveau`/`amdgpu`/`i915` tomaba el framebuffer KMS.
   - **Restauración obligatoria de permisos `0666` tras `mdev -s`**: BusyBox `mdev -s` sin `mdev.conf` reescribía `/dev/null` y `/dev/fb0` como `0660 root:root`, haciendo abortar a `adbd` y `system_server` (`failed to open /dev/null: Permission denied`) y bloqueando a `hwcomposer`. Ahora se fuerzan permisos `0666` y `0:1003` (`graphics`) justo antes de `mount --move /dev /new/dev`, y se bloquea `sermouse` para evitar el *panic* en `psmouse_reset` al reiniciar.
@@ -48,7 +48,7 @@ en Git bajo los tags `v1.0.0-alpha.*`.
 - **Soporte completo de `TapeOS Free` (Bliss OS 16 / Android-x86) sobre Linux `6.18.21` (`stage0_init.sh`, `hook.sh`, `build_editions.sh`)**:
   - Eliminados `androidboot.hardware=android-desktop` y `androidboot.slot_suffix=_a` del `CONFIG_CMDLINE` de `free` (y saneado `/new/proc/cmdline` con `mount --bind`), permitiendo que Android `init` cargue `init.bliss_x86_64.rc` / `init.x86.rc` y ejecute ` ANDROID_ROOT=/system switch_root /new /init`.
   - Filtradas las órdenes `rm /dev/dri/card1` y `rm /dev/dri/renderD129` de `init.bliss_x86_64.rc` que dejaban sin GPU dedicada a equipos donde `simpledrm` ocupa `card0`, añadido `fakeboot.xml` para VINTF sin slots A/B, poblado `/apex/com.android.runtime` + `device.prop` DMI y adaptado `/system/etc/init.sh` para detectar tarjetas DRM modernas en `/sys/class/drm/card*` (`GPU_OVERRIDE`) y evitar `NullPointerException` de `KeyButtonDrawable` en modo software (`HWACCEL=0`), además de limitar los overlays RRO `SDK=37` a bases `SDK >= 36`.
-- **Cargador GRUB UEFI autónomo (`framework/runtime/efi/grubx64.efi`, `BootManager.psm1`, `FrameworkBuilder.psm1`, `make_tapeos_image.sh`, `install.sh`)**:
+- **Cargador GRUB UEFI autónomo (`framework/base/runtime/efi/grubx64.efi`, `BootManager.psm1`, `FrameworkBuilder.psm1`, `make_tapeos_image.sh`, `install.sh`)**:
   - Incorporado `grubx64.efi` como `\EFI\BOOT\BOOTX64.EFI` cargando el kernel `\EFI\BOOT\KERNELX64.EFI`, de modo que los equipos UEFI muestran ahora el menú completo de TapeOS (Normal, 4K, Modo Seguro, Diagnóstico e Instalar en disco interno, respetando `loglevel=7`) y aplican siempre `options=` y `modprobe.blacklist=` igual que en BIOS MBR.
   - Invalidación automática de la caché `C:\TapeOS\framework` mediante comparación SHA-256 contra `framework-manifest.json`.
 - **Permisos POSIX en volúmenes `ext4`, Modo Seguro `nomodeset` y máquinas virtuales sin VirGL (`stage0_init.sh`, `hook.sh`, `early_patch.sh`, `install.sh`, `make_tapeos_image.sh`)**:
@@ -66,7 +66,7 @@ en Git bajo los tags `v1.0.0-alpha.*`.
   - Empaquetados y publicados en GitHub Releases (`latest-build`) los cuatro paquetes ligeros (`TapeOS-Framework-free.zip`, `TapeOS-Framework-igpu.zip`, `TapeOS-Framework-dgpu.zip` y `TapeOS-Runtime.zip` + `framework-manifest.json`), añadiendo el parámetro `-Upload` a `tools/pack-framework.ps1` y búsqueda automática de respaldo vía API de GitHub Releases cuando el `.exe` se ejecuta fuera del repositorio.
   - Corregida la búsqueda de raíz del proyecto (`Find-TapeOSProjectRoot` recorriendo hasta 4 niveles padre) para que al ejecutar `dist\TapeOS-Installer-*.exe` localice inmediatamente `framework\` en local sin descargar nada.
   - Sustituida `ZipFile.ExtractToDirectory` por `Expand-TapeOSZipOverwrite` en `.NET 4.x` / PowerShell 5.1 para permitir sobrescritura limpia al instalar múltiples ediciones en `C:\TapeOS\framework`.
-- **Endurecimiento de descargas HTTP y réplicas SourceForge (`BaseDownloader.psm1`, `framework/bases/catalog.json`, `tools/fetch_base.py`)**:
+- **Endurecimiento de descargas HTTP y réplicas SourceForge (`BaseDownloader.psm1`, `framework/assemble/bases/catalog.json`, `tools/fetch_base.py`)**:
   - `Start-TapeOSDownload` emplea `User-Agent: Wget/1.21.4` en enlaces `sourceforge.net` (forzando redirección `302`/`206` al binario `.iso` real en vez de la página HTML de cuenta atrás), bloquea respuestas `text/html` accidentales e incluye siempre la URL exacta y el código HTTP en cualquier excepción de red.
   - Actualizada la variante ligera de Android-x86 a `androidx86-8.1-r6` (`android-x86_64-8.1-r6.iso`), sustituyendo el enlace retirado `cm-x86-14.1-r5`.
 
@@ -91,12 +91,12 @@ en Git bajo los tags `v1.0.0-alpha.*`.
 ### Instaladores multiplataforma, construccion autonoma del Framework y descarga multi-servidor
 
 - **Construccion autonoma del Framework en el propio instalador (`FrameworkBuilder.psm1`, PS 5.1/.NET sin WSL ni Docker)**: motor nativo C# (`TapeOSNativeImageEngine`) que extrae en flujo `recovery.zip` de GoogleBook OS (desde Google o `cros.tech`) -> `super.img` + `super.layout` (`liblp` v10), `.bin.zip` / `.img.xz` de FydeOS/openFyde (via `ZipArchive` y `archiveint.dll` de Windows) -> `rootfs.img` ajustado al superbloque `ext2`/`ext4`, e `.iso` ISO9660 -> `system.efs`/`.sfs` + `ramdisk.img`; ensambla encima el Framework de TapeOS (`6.18.21`, 67 perfiles, `grub.cfg`, `tapeos.cfg` y sectores duales MBR+UEFI) directamente en el pendrive USB o en un archivo `.img` (`tools/pack-framework.ps1` empaqueta los zips ligeros del Framework para Releases).
-- **Descarga automatica desde Google, cros.tech, FydeOS y Android-x86 (`BaseDownloader.psm1`, `tools/fetch_base.py`, `framework/bases/catalog.json`)**: consulta en vivo y verificacion SHA-256/MD5 contra `dl.google.com` y `cros.tech/googlebook/` (descubrimiento dinamico `platform=googlebook`: `moonstone`, `ruby`, `lapis`, `mica`, `quartz`), `fydeos.io` / `openFyde` (`iris`, `apu`, `slim`, `hd`, `openfyde`) y `android-x86` / `blissos-x86` (`androidx86-9.0-r2`, `cm-x86-14.1-r5`, `blissos-16-foss`).
+- **Descarga automatica desde Google, cros.tech, FydeOS y Android-x86 (`BaseDownloader.psm1`, `tools/fetch_base.py`, `framework/assemble/bases/catalog.json`)**: consulta en vivo y verificacion SHA-256/MD5 contra `dl.google.com` y `cros.tech/googlebook/` (descubrimiento dinamico `platform=googlebook`: `moonstone`, `ruby`, `lapis`, `mica`, `quartz`), `fydeos.io` / `openFyde` (`iris`, `apu`, `slim`, `hd`, `openfyde`) y `android-x86` / `blissos-x86` (`androidx86-9.0-r2`, `cm-x86-14.1-r5`, `blissos-16-foss`).
 - **Arranque unificado en `stage0_init.sh`**: soporte simultaneo para `super.img` (GoogleBook OS desde Google o `cros.tech`), `rootfs.img` (FydeOS / openFyde mediante `OverlayFS` con bind de modulos `6.18.21` y firmware superpuesto) y `system.efs` / `system.sfs` + desempaquetado automatico de `ramdisk.img` (Android-x86 clasico y Bliss OS).
 - **Instalador Windows reconstruido (solo espanol, PS 5.1, sin WSL)**: GUI redimensionable `TapeOS-Installer.ps1` (selector de servidor oficial y variante, validacion en Paso 3, confirmacion destructiva, selector de archivo base/imagen local y proteccion `FormClosing`), CLI `TapeOS-CLI.ps1`, lanzador elevado `Run-Installer.cmd`, orquestador `InstallerCore.psm1` y empaquetador `tools/build-exe.ps1` que genera un `.exe` realmente autocontenido (7 modulos + recursos embebidos en Base64, manifiesto UAC `-requireAdmin`, version Win32 valida y ZIP con rutas POSIX).
 - **Nuevos instaladores Linux y macOS (universal)**: `installer/linux/tapeos-installer.sh` (lectura de `recommended_edition`, elevacion `sudo` sin reiniciar el asistente, proteccion de discos del sistema NVMe/eMMC/LVM/LUKS mediante `PKNAME`, `partprobe` y escritura de `grub.cfg` + `tapeos.cfg`) e `installer/macos/tapeos-installer.sh` (deteccion `leaf7_features` AVX2, reserva sin `python3`, coincidencia exacta de disco externo, verificacion de capacidad y `sudo dd`).
-- **Imagenes anteriores retiradas** de `dist/` (pre-fusion); nuevo catalogo `installer/assets/images.json` + `tapeos-config.json` (imagesBaseUrl) para las 3 ediciones, e imagenes MBR+UEFI por defecto en `tools/make_tapeos_image.sh` con fallback automatico a `ext4` si algun payload supera 4 GiB.
-- **MODE fiable en stage0 e instalador a disco interno endurecido**: `stage0_init.sh` acepta `mode=` desde GRUB, carga el arbol de modulos y `hwdetect` antes de ejecutar `install.sh`, soporta `metadata.img` en loop y apaga de forma limpia al terminar. `framework/runtime/install.sh` soporta NVMe/eMMC/SATA (excluyendo USB y tarjetas SD), GPT completo (`TAPEOS_EFI`/`TAPEOS_SYS`/`TAPEOS_META`/`TAPEOS_DATA`), dual-boot junto a Windows respetando la ESP existente (`EFI/tapeos/BOOTX64.EFI`), MBR Legacy y `ACTION=update`, reescribiendo `MODE=boot` en destino.
+- **Imagenes anteriores retiradas** de `dist/` (pre-fusion); nuevo catalogo `installer/assets/images.json` + `tapeos-config.json` (imagesBaseUrl) para las 3 ediciones, e imagenes MBR+UEFI por defecto en `framework/assemble/make_tapeos_image.sh` con fallback automatico a `ext4` si algun payload supera 4 GiB.
+- **MODE fiable en stage0 e instalador a disco interno endurecido**: `stage0_init.sh` acepta `mode=` desde GRUB, carga el arbol de modulos y `hwdetect` antes de ejecutar `install.sh`, soporta `metadata.img` en loop y apaga de forma limpia al terminar. `framework/base/runtime/install.sh` soporta NVMe/eMMC/SATA (excluyendo USB y tarjetas SD), GPT completo (`TAPEOS_EFI`/`TAPEOS_SYS`/`TAPEOS_META`/`TAPEOS_DATA`), dual-boot junto a Windows respetando la ESP existente (`EFI/tapeos/BOOTX64.EFI`), MBR Legacy y `ACTION=update`, reescribiendo `MODE=boot` en destino.
 - **ImagePatcher y UsbFlasher robustos**: rutas relativas corregidas hacia `installer/assets/images.json` y `tapeos-config.json` (sin rutas locales fijas), refresco `Update-HostStorageCache` + `diskpart rescan` tras grabar, descarga con progreso via `Start-TapeOSDownload` (validando HTTP `206 PartialContent`), comprobacion previa de capacidad del USB y alineacion de escritura a 4096 bytes.
 - **Deteccion y descargas corregidas**: HardwareDetector con CPUID fail-safe, separacion de Wi-Fi Qualcomm `ath12k` vs `ath11k` por Device ID, firmware UEFI/BIOS via registro + bcdedit + Get-ComputerInfo, clasificacion AMD por Device ID y MBR soportado por las tres ediciones (`detect_hardware.sh` alineado en chasis de sobremesa y MBR).
 - **Base Free e inventario de modulos**: `tools/iso_extract.py` optimizado (bloques de 1 MiB e ignorando `.`/`..`), `tools/fetch_base.py` con verificacion SHA-256 y `tools/gen_module_report.py` corregido (continuaciones `\`, normalizacion `-`/`_` y lectura de `modules.builtin`) para generar `docs/MODULOS.md` sin falsos negativos.
@@ -106,7 +106,7 @@ en Git bajo los tags `v1.0.0-alpha.*`.
 ## [2.0.0-alpha.2] — 28-11-2026
 
 ### Framework Linux 6.18.21 en 3 variantes, edición Dedicada (NVK/RADV/Arc) y 67 perfiles modulares
-- **Tres paquetes compilados del Framework (`framework/editions/{free,igpu,dgpu}/`)**:
+- **Tres paquetes compilados del Framework (`framework/flavors/{free,igpu,dgpu}/`)**:
   - **`free` (`6.18.21-tapeos-free`)**: 2.334 módulos compilados, arranque dual **BIOS MBR Legacy**
     (`mbr_boot.bin` + `core_gap.bin`) y UEFI x64, `SquashFS` + `ISO9660` + `OverlayFS` integrados,
     sin requisito `AVX2` y soporte completo para hardware clásico (PATA/IDE, SATA1/2, PCMCIA,
@@ -132,14 +132,14 @@ en Git bajo los tags `v1.0.0-alpha.*`.
       (`tapeos_lid_open`) para evitar el silenciamiento de audio, selección dinámica de tarjeta
       ALSA frente a salidas HDMI de la dGPU, Wi-Fi 7 Qualcomm `ath12k` (`0489:e10a`), LAN 2.5G-25G,
       RAID/HBA, sensores `hwmon` de placas/AIO y periféricos gaming con Force-Feedback.
-- **Catálogo de bases modernas y soporte multi-recovery (`framework/bases/catalog.json` + `tools/fetch_base.py`)**:
+- **Catálogo de bases modernas y soporte multi-recovery (`framework/assemble/bases/catalog.json` + `tools/fetch_base.py`)**:
   - **TapeOS Free actualizada a AOSP moderno**: adopción de **Bliss OS 16 / Bliss OS Zenith FOSS**
     (Android 13/14 AOSP, Apache 2.0, sin Google, contenedor `system.efs` EROFS soportado en
     `stage0_init.sh`), manteniendo Android-x86 9.0-r2 únicamente como reserva para CPUs sin `SSE4.2`.
   - **Soporte multi-recovery oficial en `igpu` y `dgpu`**: integración de los cinco recoveries
     oficiales (**`moonstone` R6** [por defecto en sobremesa y `dgpu`], `ruby` Lenovo, `lapis` ASUS,
     `mica` Dell XPS y `quartz` HP) con sincronización en vivo desde `production_recovery.json`.
-- **Suite de 67 perfiles modulares de hardware (`framework/profiles/` + `catalog.json`)**:
+- **Suite de 67 perfiles modulares de hardware (`framework/base/profiles/` + `catalog.json`)**:
   - Catálogo JSON v2.0 para el instalador/grabador y despachador `load_profiles.sh` en 4 fases
     (`early`, `modopts`, `load`, `post`) compatible con `options=` en `grub.cfg`, `PROFILES=` en
     `tapeos.cfg` y autodetección en vivo sobre `/sys`.

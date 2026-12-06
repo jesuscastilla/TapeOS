@@ -13,7 +13,7 @@
     {
       "id": "free",
       "name": "TapeOS Free (sin servicios de Google)",
-      "path": "framework/editions/free",
+      "path": "framework/flavors/free",
       "kernel_suffix": "-tapeos-free",
       "requires_avx2": false,
       "firmware_modes": [
@@ -25,7 +25,7 @@
     {
       "id": "full",
       "name": "TapeOS Completa (con servicios de Google)",
-      "path": "framework/editions/full",
+      "path": "framework/flavors/full",
       "kernel_suffix": "-tapeos-full",
       "requires_avx2": true,
       "firmware_modes": [

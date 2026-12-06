@@ -3,7 +3,7 @@
 
 Cada fragmento es el delta exacto entre framework/kernel/base.config (configuracion
 base comun, integrada =y para EROFS/SquashFS/ISO9660/UDF/OverlayFS/BINDER/PSI) y el
-.config resuelto de la edicion (framework/editions/<ed>/kernel.config, producido por
+.config resuelto de la edicion (framework/flavors/<ed>/kernel.config, producido por
 configure_editions.py + olddefconfig).
 
 build_editions.sh prefiere fusionar base.config + <ed>.fragment con
@@ -88,7 +88,7 @@ def main() -> int:
 
     failures = 0
     for edition in EDITIONS:
-        kcfg = ROOT / "framework" / "editions" / edition / "kernel.config"
+        kcfg = ROOT / "framework" / "flavors" / edition / "kernel.config"
         frag_path = FRAG_DIR / f"{edition}.fragment"
         if not kcfg.is_file():
             print(f"WARN [{edition}] kernel.config ausente; no se puede (re)generar el fragmento", file=sys.stderr)

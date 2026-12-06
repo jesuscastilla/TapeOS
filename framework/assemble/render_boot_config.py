@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fuente unica de las plantillas de arranque de TapeOS: grub.cfg y tapeos.cfg.
 
-Genera o valida las plantillas estaticas de framework/editions/<ed>/ y permite
+Genera o valida las plantillas estaticas de framework/flavors/<ed>/ y permite
 renderizar variantes por equipo (perfiles y blacklists) para instaladores y
 ensambladores. BootManager.psm1 es el puerto PowerShell de esta misma plantilla.
 
@@ -13,7 +13,7 @@ import argparse
 import pathlib
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 EDITIONS = ("free", "full")
 
 DEFAULT_PROFILES = {
@@ -101,8 +101,8 @@ def main() -> int:
     if args.check:
         failures = 0
         for edition in EDITIONS:
-            grub_path = ROOT / "framework" / "editions" / edition / "grub" / "grub.cfg"
-            cfg_path = ROOT / "framework" / "editions" / edition / "tapeos.cfg"
+            grub_path = ROOT / "framework" / "flavors" / edition / "grub" / "grub.cfg"
+            cfg_path = ROOT / "framework" / "flavors" / edition / "tapeos.cfg"
             g, c = render(edition, DEFAULT_PROFILES[edition], [])
             for expected, path in ((g, grub_path), (c, cfg_path)):
                 if not path.is_file():
@@ -126,7 +126,7 @@ def main() -> int:
             (out_dir / "tapeos.cfg").write_text(c, encoding="utf-8", newline="\n")
             print(f"OK   [{edition}] renderizado en {out_dir}")
         else:
-            ed_dir = ROOT / "framework" / "editions" / edition
+            ed_dir = ROOT / "framework" / "flavors" / edition
             (ed_dir / "grub" / "grub.cfg").write_text(g, encoding="utf-8", newline="\n")
             (ed_dir / "tapeos.cfg").write_text(c, encoding="utf-8", newline="\n")
             print(f"OK   [{edition}] plantillas regeneradas")

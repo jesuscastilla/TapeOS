@@ -1,8 +1,8 @@
 # Modulos del Kernel por Edicion — TapeOS (docs/MODULOS.md)
 
 > Generado automaticamente por `tools/gen_module_report.py` a partir de
-> `framework/editions/{free,full}/MODULES.txt`, `modules.builtin` y de los 67 perfiles de
-> `framework/profiles/`. Ambas ediciones incluyen soporte automatico para GPUs integradas y dedicadas.
+> `framework/flavors/{free,full}/MODULES.txt`, `modules.builtin` y de los 67 perfiles de
+> `framework/base/profiles/`. Ambas ediciones incluyen soporte automatico para GPUs integradas y dedicadas.
 
 ## Resumen de ediciones
 

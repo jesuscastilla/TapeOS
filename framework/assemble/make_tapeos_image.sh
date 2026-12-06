@@ -4,10 +4,10 @@
 #   - full : BIOS MBR Legacy + UEFI dual-bootable (Google services, integrated Intel/AMD + dedicated NVIDIA NVK / AMD RADV / Intel Arc)
 #
 # Usage:
-#   sh tools/make_tapeos_image.sh --edition full [--profiles prof1,prof2] [--mbr] [--looper] [--persist N_GB] [OUT_DIR]
+#   sh framework/assemble/make_tapeos_image.sh --edition full [--profiles prof1,prof2] [--mbr] [--looper] [--persist N_GB] [OUT_DIR]
 #   --persist N_GB: anade particion ext4 TAPEOS_DATA de N GiB (obligatoria con --looper)
 set -e
-ROOT=$(cd "$(dirname "$0")/.." && pwd)
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 OUT="$ROOT/dist"
 EDITION="full"
 PROVIDER="auto"
@@ -48,8 +48,8 @@ if [ "$MODE_TYPE" = "looper" ] && [ "${PERSIST_GB:-0}" -le 0 ]; then
   echo "error: --looper requiere --persist N_GB (particion ext4 TAPEOS_DATA persistente)" >&2
   exit 1
 fi
-ED_DIR="$ROOT/framework/editions/$EDITION"
-RT_DIR="$ROOT/framework/runtime"
+ED_DIR="$ROOT/framework/flavors/$EDITION"
+RT_DIR="$ROOT/framework/base/runtime"
 if [ ! -f "$ED_DIR/BOOTX64.EFI" ]; then
   FW_URL="https://github.com/jesuscastilla/TapeOS/releases/download/latest-build"
   if command -v curl >/dev/null 2>&1 && command -v unzip >/dev/null 2>&1; then
@@ -150,7 +150,7 @@ cp "$ED_DIR/grub/grub.cfg" "$STAGE/efi/EFI/BOOT/grub.cfg"
 cp "$ED_DIR/tapeos.cfg" "$T/tapeos.cfg"
 
 if [ -n "$EXTRA_PROFILES" ]; then
-  python3 "$ROOT/tools/render_boot_config.py" --edition "$EDITION" --profiles "$EXTRA_PROFILES" --out "$STAGE/bootcfg"
+  python3 "$ROOT/framework/assemble/render_boot_config.py" --edition "$EDITION" --profiles "$EXTRA_PROFILES" --out "$STAGE/bootcfg"
   cp "$STAGE/bootcfg/grub.cfg" "$STAGE/efi/boot/grub/grub.cfg"
   cp "$STAGE/bootcfg/grub.cfg" "$STAGE/efi/EFI/BOOT/grub.cfg"
   cp "$STAGE/bootcfg/tapeos.cfg" "$T/tapeos.cfg"
@@ -160,7 +160,7 @@ fi
 
 cp -R "$ED_DIR/modules" "$T/modules"
 cp -R "$ED_DIR/kmod" "$T/kmod"
-cp -R "$ROOT/framework/profiles" "$T/profiles"
+cp -R "$ROOT/framework/base/profiles" "$T/profiles"
 
 for f in stage0_init.sh load_profiles.sh hwdetect.sh hook.sh optimize.sh mask_vendor_modules.sh \
          native_zygote.sh apex_patch.sh early_patch.sh crossystem system_ext_manifest.xml \

@@ -3,7 +3,7 @@
 
 Embeds:
   1. busybox + stage0_init.sh (/init)
-  2. framework/runtime/load_profiles.sh + framework/profiles/**/*.sh into /etc/tapeos-profiles
+  2. framework/base/runtime/load_profiles.sh + framework/base/profiles/**/*.sh into /etc/tapeos-profiles
      so early storage/bus profiles run BEFORE the boot partition is mounted.
   3. Boot-critical storage, USB, MMC/SDHCI, UFS, PATA/SATA, FireWire, Virtio, HID/keyboard,
      and wireless/BT modules with full dependency closure from modules.dep.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""run_installer_sata.py KERNEL [--keep DIR] -- test framework/runtime/install.sh on an emulated SATA disk (QEMU q35, ICH9 AHCI + ide-hd).
+"""run_installer_sata.py KERNEL [--keep DIR] -- test framework/base/runtime/install.sh on an emulated SATA disk (QEMU q35, ICH9 AHCI + ide-hd).
 
 KERNEL is a BOOTX64.EFI (kernel with the stage0 initramfs). The test builds a fake USB stick (MBR, p1 EFI with KERNEL, p2 FAT "TAPEOS"
 with the real install.sh, hwdetect.sh, installer tools and the other stick files; the big items are small dummies) and a 32 GiB qcow2

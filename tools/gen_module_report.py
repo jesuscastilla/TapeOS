@@ -15,19 +15,19 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 EDITIONS = ["free", "full"]
-PROFILE_DIR = ROOT / "framework" / "profiles"
+PROFILE_DIR = ROOT / "framework" / "base" / "profiles"
 VALID_MOD_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_-]*$")
 
 
 def load_modules(ed):
-    f = ROOT / "framework" / "editions" / ed / "MODULES.txt"
+    f = ROOT / "framework" / "flavors" / ed / "MODULES.txt"
     if not f.is_file():
         return set()
     return {line.strip() for line in f.read_text(encoding="utf-8", errors="ignore").splitlines() if line.strip()}
 
 
 def load_builtins(ed):
-    mod_root = ROOT / "framework" / "editions" / ed / "modules" / "lib" / "modules"
+    mod_root = ROOT / "framework" / "flavors" / ed / "modules" / "lib" / "modules"
     out = set()
     if mod_root.is_dir():
         for bf in mod_root.glob("*/modules.builtin"):
@@ -110,8 +110,8 @@ def build_report():
     lines.append("# Modulos del Kernel por Edicion — TapeOS (docs/MODULOS.md)")
     lines.append("")
     lines.append("> Generado automaticamente por `tools/gen_module_report.py` a partir de")
-    lines.append("> `framework/editions/{free,full}/MODULES.txt`, `modules.builtin` y de los 67 perfiles de")
-    lines.append("> `framework/profiles/`. Ambas ediciones incluyen soporte automatico para GPUs integradas y dedicadas.")
+    lines.append("> `framework/flavors/{free,full}/MODULES.txt`, `modules.builtin` y de los 67 perfiles de")
+    lines.append("> `framework/base/profiles/`. Ambas ediciones incluyen soporte automatico para GPUs integradas y dedicadas.")
     lines.append("")
     lines.append("## Resumen de ediciones")
     lines.append("")
@@ -122,7 +122,7 @@ def build_report():
         "full": "TapeOS Completa (con servicios de Google)",
     }
     for ed in EDITIONS:
-        meta = ROOT / "framework" / "editions" / ed / "EDITION.json"
+        meta = ROOT / "framework" / "flavors" / ed / "EDITION.json"
         krel = "?"
         if meta.is_file():
             try:

@@ -89,10 +89,10 @@ jobs:
           mkdir -p dist
           COMMON_ITEMS="installer/assets/images.json tapeos-config.json \
             tools/detect_hardware.sh tools/fetch_base.py tools/fetch_google_parts.py \
-            tools/lp_extract.py tools/make_super.py tools/iso_extract.py tools/make_tapeos_image.sh \
+            tools/lp_extract.py tools/make_super.py tools/iso_extract.py framework/assemble/make_tapeos_image.sh \
             tools/build_brand_assets.py tools/build_c_daemons.sh tools/ddcci tools/splash tools/patch-diag \
             tools/build_static_rro.py tools/build_nobattery_overlays.sh tools/nobattery-overlays \
-            framework/profiles framework/bases framework/editions framework/runtime \
+            framework/base/profiles framework/assemble/bases framework/flavors framework/base/runtime \
             README.es.md CHANGELOG.md LICENSE"
           tar -czf dist/TapeOS-Linux-Installer.tar.gz installer/linux $COMMON_ITEMS
           tar -czf dist/TapeOS-macOS-Installer.tar.gz installer/macos $COMMON_ITEMS

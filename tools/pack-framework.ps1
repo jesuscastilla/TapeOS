@@ -58,14 +58,14 @@ $manifest = @{
 }
 
 foreach ($ed in @("free", "full")) {
-    $edDir = Join-Path $FwRoot "editions\$ed"
+    $edDir = Join-Path $FwRoot "flavors\$ed"
     if (-not (Test-Path -LiteralPath (Join-Path $edDir "BOOTX64.EFI"))) {
         Write-Warning "Omitiendo $ed (no esta compilado BOOTX64.EFI localmente)"
         continue
     }
     $zOut = Join-Path $OutputDir "TapeOS-Framework-$ed.zip"
     Write-Host "[TapeOS] Empaquetando $zOut ..."
-    New-TapeOSZipFromSubdirs -BaseDir $FwRoot -RelSubdirs @("editions\$ed") -ZipPath $zOut
+    New-TapeOSZipFromSubdirs -BaseDir $FwRoot -RelSubdirs @("flavors\$ed") -ZipPath $zOut
     $fi = Get-Item -LiteralPath $zOut
     $sha = (Get-FileHash -LiteralPath $zOut -Algorithm SHA256).Hash.ToLower()
     $manifest.packages += @{ name = $fi.Name; bytes = $fi.Length; sha256 = $sha }
@@ -73,7 +73,7 @@ foreach ($ed in @("free", "full")) {
 
 $rtZip = Join-Path $OutputDir "TapeOS-Runtime.zip"
 Write-Host "[TapeOS] Empaquetando $rtZip ..."
-New-TapeOSZipFromSubdirs -BaseDir $FwRoot -RelSubdirs @("runtime", "profiles", "bases") -ZipPath $rtZip
+New-TapeOSZipFromSubdirs -BaseDir $FwRoot -RelSubdirs @("base\runtime", "base\profiles", "assemble\bases") -ZipPath $rtZip
 $rtFi = Get-Item -LiteralPath $rtZip
 $rtSha = (Get-FileHash -LiteralPath $rtZip -Algorithm SHA256).Hash.ToLower()
 $manifest.packages += @{ name = $rtFi.Name; bytes = $rtFi.Length; sha256 = $rtSha }

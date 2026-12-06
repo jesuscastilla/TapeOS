@@ -29,7 +29,7 @@ import zipfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
-CATALOG_PATH = ROOT / "framework/bases/catalog.json"
+CATALOG_PATH = ROOT / "framework/assemble/bases/catalog.json"
 PARTS = ["system_a", "vendor_a", "product_a", "system_ext_a", "system_dlkm_a", "vendor_dlkm_a"]
 CHUNK = 4 << 20
 

@@ -1,11 +1,11 @@
 #!/bin/sh
-# Unit & integration tests for TapeOS framework/runtime/load_profiles.sh,
-# all 58+ framework/profiles/**/*.sh scripts, and framework/profiles/catalog.json.
+# Unit & integration tests for TapeOS framework/base/runtime/load_profiles.sh,
+# all 58+ framework/base/profiles/**/*.sh scripts, and framework/base/profiles/catalog.json.
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-PDIR="$ROOT/framework/profiles"
-LOADER="$ROOT/framework/runtime/load_profiles.sh"
+PDIR="$ROOT/framework/base/profiles"
+LOADER="$ROOT/framework/base/runtime/load_profiles.sh"
 CAT="$PDIR/catalog.json"
 
 W=$(mktemp -d "${TMPDIR:-/tmp}/tapeos_proftest.XXXXXX")
@@ -17,11 +17,11 @@ ok()  { checks=$((checks+1)); echo "ok   $*"; }
 bad() { checks=$((checks+1)); fails=$((fails+1)); echo "FAIL $*" >&2; }
 
 sh -n "$LOADER" && ok "sh -n load_profiles.sh" || bad "sh -n load_profiles.sh"
-sh -n "$ROOT/framework/runtime/stage0_init.sh" && ok "sh -n stage0_init.sh" || bad "sh -n stage0_init.sh"
-sh -n "$ROOT/framework/runtime/hwdetect.sh" && ok "sh -n hwdetect.sh" || bad "sh -n hwdetect.sh"
-sh -n "$ROOT/framework/runtime/install.sh" && ok "sh -n install.sh" || bad "sh -n install.sh"
+sh -n "$ROOT/framework/base/runtime/stage0_init.sh" && ok "sh -n stage0_init.sh" || bad "sh -n stage0_init.sh"
+sh -n "$ROOT/framework/base/runtime/hwdetect.sh" && ok "sh -n hwdetect.sh" || bad "sh -n hwdetect.sh"
+sh -n "$ROOT/framework/base/runtime/install.sh" && ok "sh -n install.sh" || bad "sh -n install.sh"
 sh -n "$ROOT/framework/kernel/build_editions.sh" && ok "sh -n build_editions.sh" || bad "sh -n build_editions.sh"
-sh -n "$ROOT/tools/make_tapeos_image.sh" && ok "sh -n make_tapeos_image.sh" || bad "sh -n make_tapeos_image.sh"
+sh -n "$ROOT/framework/assemble/make_tapeos_image.sh" && ok "sh -n make_tapeos_image.sh" || bad "sh -n make_tapeos_image.sh"
 sh -n "$ROOT/tools/detect_hardware.sh" && ok "sh -n detect_hardware.sh" || bad "sh -n detect_hardware.sh"
 sh -n "$ROOT/installer/linux/tapeos-installer.sh" && ok "sh -n linux/tapeos-installer.sh" || bad "sh -n linux/tapeos-installer.sh"
 sh -n "$ROOT/installer/macos/tapeos-installer.sh" && ok "sh -n macos/tapeos-installer.sh" || bad "sh -n macos/tapeos-installer.sh"
