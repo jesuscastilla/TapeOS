@@ -206,6 +206,24 @@ def check_boot_templates():
         bad("plantillas desincronizadas: " + result.stdout.strip() + result.stderr.strip())
 
 
+def check_kernel_fragments():
+    frag_dir = ROOT / "framework" / "kernel" / "configs"
+    missing = [ed for ed in ("free", "full") if not (frag_dir / f"{ed}.fragment").is_file()]
+    if missing:
+        bad(f"faltan fragmentos Kbuild: {missing}")
+        return
+    if not any((ROOT / "framework" / "editions" / ed / "kernel.config").is_file() for ed in ("free", "full")):
+        warn("kernel.config ausente; omitida validacion de fragmentos Kbuild")
+        return
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "tools" / "split_kernel_configs.py"), "--check"],
+        capture_output=True, text=True)
+    if result.returncode == 0:
+        good("fragmentos Kbuild reproducen kernel.config")
+    else:
+        bad("fragmentos Kbuild desactualizados: " + result.stdout.strip() + result.stderr.strip())
+
+
 def check_module_doc():
     both = all((ROOT / "framework" / "editions" / ed / "modules" / "lib" / "modules").is_dir()
                for ed in ("free", "full"))
@@ -295,6 +313,7 @@ def main() -> int:
     check_bases_catalog()
     check_editions()
     check_boot_templates()
+    check_kernel_fragments()
     check_module_doc()
     check_dist_manifest()
     check_git_ignore()

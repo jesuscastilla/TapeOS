@@ -202,7 +202,11 @@ if [ "$CONFIG_ONLY" != "1" ] && [ "$ED" != "free" ] && [ ! -f "\$OUTDIR/vmlinux"
 fi
 mkdir -p "\$OUTDIR"
 
-python3 /host/framework/kernel/configure_editions.py --edition $ED --ksrc /build/src /cfg/base.config "\$OUTDIR/.config"
+if [ -f /host/framework/kernel/configs/$ED.fragment ]; then
+  ARCH=x86_64 /build/src/scripts/kconfig/merge_config.sh -O "\$OUTDIR" /host/framework/kernel/base.config /host/framework/kernel/configs/$ED.fragment > /dev/null
+else
+  python3 /host/framework/kernel/configure_editions.py --edition $ED --ksrc /build/src /cfg/base.config "\$OUTDIR/.config"
+fi
 CMDLINE=\$(cat /host/framework/kernel/cmdline.txt)
 if [ "$ED" = "free" ]; then
   CMDLINE=\$(echo "\$CMDLINE" | sed -e 's/androidboot\.hardware=[^ ]* *//g' -e 's/androidboot\.slot_suffix=[^ ]* *//g')
