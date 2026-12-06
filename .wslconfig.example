@@ -5,4 +5,4 @@
 memory=24GB
 processors=10
 swap=64GB
-swapFile=D:\WSL\swap.vhdx
+swapFile=D:\\WSL\\swap.vhdx

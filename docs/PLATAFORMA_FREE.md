@@ -55,7 +55,7 @@ swap=64GB
 swapFile=D:\WSL\swap.vhdx
 ```
 
-- Distro dedicada `TapeOS-AOSP` con Ubuntu 24.04, VHDX en `C:\WSL\TapeOS-AOSP`.
+- Distro dedicada `TapeOS-AOSP` con Ubuntu 26.04 LTS (la imagen WSL oficial de 24.04 ya no se publica; 22.04/24.04 son los entornos oficiales de AOSP 15/16 y se podran importar si vuelve a haber rootfs publicados), VHDX en `C:\WSL\TapeOS-AOSP`.
 - No reutilizar la distro `Ubuntu` existente. Exportar con `wsl --export` antes de cambios grandes.
 - Windows Insider build 29712 + WSL 3.0.5: congelar actualizaciones durante el spike.
 
@@ -63,7 +63,7 @@ swapFile=D:\WSL\swap.vhdx
 
 ```sh
 # 2a. Preparar distro dedicada y dependencias
-wsl --install -d Ubuntu-24.04 --name TapeOS-AOSP
+wsl --install -d Ubuntu-26.04 --name TapeOS-AOSP
 wsl --manage TapeOS-AOSP --move C:\WSL\TapeOS-AOSP
 wsl -d TapeOS-AOSP -- bash tools/setup_wsl_aosp.sh   # ejecutar dentro del workspace clonado
 wsl -d TapeOS-AOSP -- bash tools/check_aosp_prereqs.sh
@@ -99,7 +99,7 @@ Hito de la fase: `system.efs` + `vendor.efs` + `product.efs` arrancando en QEMU/
 
 ## 9. Estado
 
-- [ ] Fase 2a: distro dedicada y dependencias.
+- [x] Fase 2a: distro dedicada y dependencias.
 - [ ] Fase 2b: sync parcial y primera compilacion.
 - [ ] Fase 2c: arranque en QEMU/KVM.
 - [ ] Fase 3: paridad en hardware Intel/AMD y NVIDIA.

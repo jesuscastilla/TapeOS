@@ -67,8 +67,9 @@ if [ -n "${WSL_DISTRO_NAME:-}" ]; then ok "WSL2: $WSL_DISTRO_NAME"; else warn "n
 if [ -r /etc/os-release ]; then
     . /etc/os-release
     case "${VERSION_ID:-}" in
-        24.04) ok "Distribucion: $PRETTY_NAME" ;;
-        *) warn "Distribucion: $PRETTY_NAME (recomendado Ubuntu 24.04)" ;;
+        24.04|26.04) ok "Distribucion: $PRETTY_NAME" ;;
+        *) warn "Distribucion: $PRETTY_NAME (recomendado Ubuntu 24.04/26.04)" ;;
+
     esac
 fi
 

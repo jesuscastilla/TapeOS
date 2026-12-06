@@ -24,6 +24,15 @@ apt-get update
 apt-get install -y \
     git git-lfs curl ca-certificates \
     python3 python3-pip \
+    openjdk-21-jdk \
+    build-essential ccache \
+    bison flex libelf-dev libssl-dev lz4 libbrotli-dev \
+    zip unzip rsync \
+    ninja-build meson pkg-config \
+    libxml2-utils xsltproc zlib1g-dev libc6-dev libncurses-dev || \
+apt-get install -y \
+    git git-lfs curl ca-certificates \
+    python3 python3-pip \
     openjdk-17-jdk \
     build-essential ccache \
     bison flex libelf-dev libssl-dev liblz4-tool libbrotli-dev \

@@ -65,7 +65,7 @@ Las builds de escritorio de Google compilan con `GFNI`, `AVX-VNNI`, `SHA-NI`, `V
 
 ## 8. Entorno de compilacion de la plataforma Free
 
-Compilacion AOSP prevista en WSL2 (Ubuntu 24.04 dedicada) sobre el equipo del mantenedor: Intel Core i5-11600K (12 hilos), 34 GB de RAM y SSD con presupuesto ajustado de 200-220 GB para el VHDX. Requisitos, procedimiento, presupuesto de espacio y criterios de aborto: [PLATAFORMA_FREE.md](PLATAFORMA_FREE.md).
+Compilacion AOSP prevista en WSL2 (Ubuntu 26.04 LTS dedicada; 24.04 sin imagen WSL oficial) sobre el equipo del mantenedor: Intel Core i5-11600K (12 hilos), 34 GB de RAM y SSD con presupuesto ajustado de 200-220 GB para el VHDX. Requisitos, procedimiento, presupuesto de espacio y criterios de aborto: [PLATAFORMA_FREE.md](PLATAFORMA_FREE.md).
 
 ## 9. Licencias
 
