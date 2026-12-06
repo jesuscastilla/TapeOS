@@ -114,3 +114,4 @@ copilot-instructions.md
 .github/copilot-instructions.md
 .codex/
 .cavemanrc
+/.codex/*.md
