@@ -196,6 +196,16 @@ def check_editions():
             warn(f"[{edition}] binarios ausentes; omitida comprobacion de integridad")
 
 
+def check_boot_templates():
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "tools" / "render_boot_config.py"), "--check"],
+        capture_output=True, text=True)
+    if result.returncode == 0:
+        good("plantillas grub.cfg/tapeos.cfg coinciden con tools/render_boot_config.py")
+    else:
+        bad("plantillas desincronizadas: " + result.stdout.strip() + result.stderr.strip())
+
+
 def check_module_doc():
     both = all((ROOT / "framework" / "editions" / ed / "modules" / "lib" / "modules").is_dir()
                for ed in ("free", "full"))
@@ -284,6 +294,7 @@ def main() -> int:
     check_profiles_catalog()
     check_bases_catalog()
     check_editions()
+    check_boot_templates()
     check_module_doc()
     check_dist_manifest()
     check_git_ignore()

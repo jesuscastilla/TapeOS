@@ -150,9 +150,11 @@ cp "$ED_DIR/grub/grub.cfg" "$STAGE/efi/EFI/BOOT/grub.cfg"
 cp "$ED_DIR/tapeos.cfg" "$T/tapeos.cfg"
 
 if [ -n "$EXTRA_PROFILES" ]; then
-  PROFS_SP=$(echo "$EXTRA_PROFILES" | tr ',' ' ')
-  sed -i "s|options=gpu-vesa-safe,[^ ]*|__SAFE_OPTS__|g; s|options=[^ ]*|options=$EXTRA_PROFILES|g; s|__SAFE_OPTS__|options=gpu-vesa-safe,$EXTRA_PROFILES|g" "$STAGE/efi/boot/grub/grub.cfg" "$STAGE/efi/EFI/BOOT/grub.cfg"
-  sed -i "s|^PROFILES=.*|PROFILES=\"$PROFS_SP\"|" "$T/tapeos.cfg"
+  python3 "$ROOT/tools/render_boot_config.py" --edition "$EDITION" --profiles "$EXTRA_PROFILES" --out "$STAGE/bootcfg"
+  cp "$STAGE/bootcfg/grub.cfg" "$STAGE/efi/boot/grub/grub.cfg"
+  cp "$STAGE/bootcfg/grub.cfg" "$STAGE/efi/EFI/BOOT/grub.cfg"
+  cp "$STAGE/bootcfg/tapeos.cfg" "$T/tapeos.cfg"
+  rm -rf "$STAGE/bootcfg"
 fi
 [ "$MODE_TYPE" = "looper" ] && sed -i 's/^MODE=.*/MODE=boot/' "$T/tapeos.cfg"
 

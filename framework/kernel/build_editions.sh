@@ -268,101 +268,12 @@ done
 chown -R $(id -u):$(id -g) "\$DST" 2>/dev/null || true
 EOF
 
-  case "$ED" in
-    free)
-      DEF_OPTS="storage-legacy-ide-pata,storage-sata-ahci,storage-nvme-vmd,storage-filesystems,input-ps2-legacy,input-touchpad-i2c-rmi"
-      cat > "$ED_DST/grub/grub.cfg" <<GRUBEOF
-set timeout=4
-set default=0
-set menu_color_normal=cyan/black
-set menu_color_highlight=black/cyan
-
-set kimg=/EFI/BOOT/KERNELX64.EFI
-
-menuentry "TapeOS Free" {
-    linux \$kimg quiet loglevel=0 vt.global_cursor_default=0 fbcon=vc:2-6 options=$DEF_OPTS nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 nouveau.pstate=1 usbcore.autosuspend=-1
-}
-
-menuentry "TapeOS Free (Safe Mode - No Hardware Acceleration)" {
-    linux \$kimg nomodeset HWACCEL=0 -v loglevel=7 options=gpu-vesa-safe,$DEF_OPTS usbcore.autosuspend=-1
-}
-
-menuentry "TapeOS Free (Verbose Diagnostics)" {
-    linux \$kimg -v loglevel=7 options=$DEF_OPTS nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 nouveau.pstate=1 usbcore.autosuspend=-1
-}
-
-menuentry "Install TapeOS Free to Internal Disk" {
-    linux \$kimg mode=install -v loglevel=4 options=$DEF_OPTS nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 usbcore.autosuspend=-1
-}
-
-menuentry "Power Off" {
-    halt
-}
-GRUBEOF
-      cat > "$ED_DST/tapeos.cfg" <<CFGEOF
-# MODE: boot | live | ask = boot Android; install = run install.sh
-MODE=boot
-EDITION=free
-REQUIRE_AVX=0
-DENSITY=auto
-DEVICE_NAME=TapeOS
-HIDE_BATTERY=auto
-DESKTOP_LID_OPEN=1
-HWDETECT=1
-PROFILES="$(echo "$DEF_OPTS" | tr ',' ' ')"
-PROFILES_AUTO=1
-MODOPTS="nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 nouveau.pstate=1 btusb.enable_autosuspend=0 mt7921_common.disable_clc=1"
-CFGEOF
-      for b in mbr_boot.bin core_gap.bin; do
-        [ -f "$ROOT/framework/runtime/bios/$b" ] && cp "$ROOT/framework/runtime/bios/$b" "$ED_DST/grub/$b"
-      done
-      ;;
-    full)
-      DEF_OPTS="storage-nvme-vmd,storage-sata-ahci,storage-emmc-ufs-cardreader,input-touchpad-i2c-rmi,audio-intel-sof-soundwire,audio-amd-acp"
-      cat > "$ED_DST/grub/grub.cfg" <<GRUBEOF
-set timeout=4
-set default=0
-set menu_color_normal=cyan/black
-set menu_color_highlight=black/cyan
-
-set kimg=/EFI/BOOT/KERNELX64.EFI
-
-menuentry "TapeOS" {
-    linux \$kimg quiet loglevel=0 vt.global_cursor_default=0 fbcon=vc:2-6 options=$DEF_OPTS nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 nouveau.pstate=1 usbcore.autosuspend=-1
-}
-
-menuentry "TapeOS (Safe Mode - No Hardware Acceleration)" {
-    linux \$kimg nomodeset -v loglevel=7 options=gpu-vesa-safe,$DEF_OPTS usbcore.autosuspend=-1
-}
-
-menuentry "TapeOS (Verbose Diagnostics)" {
-    linux \$kimg -v loglevel=7 options=$DEF_OPTS nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 nouveau.pstate=1 usbcore.autosuspend=-1
-}
-
-menuentry "Install TapeOS to Internal Disk" {
-    linux \$kimg mode=install -v loglevel=4 options=$DEF_OPTS nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 usbcore.autosuspend=-1
-}
-
-menuentry "Power Off" {
-    halt
-}
-GRUBEOF
-      cat > "$ED_DST/tapeos.cfg" <<CFGEOF
-# MODE: boot | live | ask = boot Android; install = run install.sh
-MODE=boot
-EDITION=full
-REQUIRE_AVX=1
-DENSITY=auto
-DEVICE_NAME=TapeOS
-HIDE_BATTERY=auto
-DESKTOP_LID_OPEN=1
-HWDETECT=1
-PROFILES="$(echo "$DEF_OPTS" | tr ',' ' ')"
-PROFILES_AUTO=1
-MODOPTS="nouveau.modeset=1 nouveau.atomic=1 nouveau.tapeos_cap_1080p=0 nouveau.pstate=1 btusb.enable_autosuspend=0 mt7921_common.disable_clc=1"
-CFGEOF
-      ;;
-  esac
+  python3 "$ROOT/tools/render_boot_config.py" --edition "$ED"
+  if [ "$ED" = "free" ]; then
+    for b in mbr_boot.bin core_gap.bin; do
+      [ -f "$ROOT/framework/runtime/bios/$b" ] && cp "$ROOT/framework/runtime/bios/$b" "$ED_DST/grub/$b"
+    done
+  fi
 
   python3 - "$ED" "$ED_DST" <<'PY'
 import datetime, hashlib, json, pathlib, sys
