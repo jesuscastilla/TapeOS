@@ -13,7 +13,7 @@
 [![License: GPL v3](https://img.shields.io/badge/License-GPL_v3-blue.svg)](LICENSE)
 [![Free: sin Google](https://img.shields.io/badge/Free-Sin%20Google-brightgreen.svg)]()
 [![Full: con Google (NVK/RADV/Arc)](https://img.shields.io/badge/Full-Con%20Google%20(NVK%2FRADV%2FArc)-blueviolet.svg)]()
-[![Estado: v2.5.0-alpha.1](https://img.shields.io/badge/Estado-v2.5.0--alpha.1-orange.svg)]()
+[![Estado: v2.5.0-alpha.2](https://img.shields.io/badge/Estado-v2.5.0--alpha.2-orange.svg)]()
 
 [Estado](#estado-del-proyecto) ·
 [Vision General](#visión-general) ·
@@ -202,11 +202,12 @@ TapeOS/
   docs/                        # arquitectura, compatibilidad, instalación, plataforma Free, inventario de módulos
     assets/                    # logotipos, banner, splash y recursos gráficos limpios
   framework/
-    bases/                     # catalog.json (Bliss OS 16/Zenith FOSS + 5 recoveries oficiales: moonstone, ruby, lapis, mica, quartz)
-    editions/                  # manifiestos, listas de módulos y plantillas GRUB (free y full)
+    base/
+      profiles/                # catalog.json + 67 scripts modulares (cpu, gpu, wifi, bt, net, storage, audio, input, platform)
+      runtime/                 # stage0_init.sh, load_profiles.sh, hwdetect.sh, hook.sh, optimize.sh, audio/, display/ y overlays RRO
+    flavors/                   # ediciones free y full: manifiestos, listas de módulos y plantillas GRUB
     kernel/                    # configurador Kconfig de las 2 ediciones, parches GPL y constructor stage0
-    profiles/                  # catalog.json + 67 scripts modulares (cpu, gpu, wifi, bt, net, storage, audio, input, platform)
-    runtime/                   # stage0_init.sh, load_profiles.sh, hwdetect.sh, hook.sh, optimize.sh, audio/, display/ y overlays RRO
+    assemble/                  # render_boot_config.py, make_tapeos_image.sh y bases/catalog.json (Bliss OS 16/Zenith FOSS + 5 recoveries oficiales)
   tools/                       # fetch_base.py, make_tapeos_image.sh, detect_hardware.sh, test_profiles.sh, build_brand_assets.py, build_c_daemons.sh, epa-translate.py, validate_repo.py, refresh_edition_meta.py, gen_module_report.py, check_aosp_prereqs.sh, setup_wsl_aosp.sh y constructores NVK/RADV/minigbm/RRO
   version.json                 # fuente unica de version
   README.md                    # documentación principal en andalûh (EPA)
