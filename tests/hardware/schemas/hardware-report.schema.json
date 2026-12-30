@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:tapeos:hvl:hardware-report:v1",
+  "title": "TapeOS Hardware Validation Lab report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "project",
+    "tapeos_version",
+    "git_commit",
+    "edition",
+    "suite",
+    "timestamp_utc",
+    "duration_ms",
+    "environment",
+    "device",
+    "tests",
+    "summary"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "project": {"const": "TapeOS"},
+    "tapeos_version": {"type": "string", "minLength": 1},
+    "git_commit": {"type": ["string", "null"], "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"},
+    "edition": {"enum": ["free", "full", "unknown"]},
+    "suite": {"type": "string", "minLength": 1},
+    "timestamp_utc": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"},
+    "duration_ms": {"type": "integer", "minimum": 0},
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "role", "firmware", "kernel"],
+      "properties": {
+        "kind": {"enum": ["host", "qemu", "vm", "container", "bare-metal"]},
+        "role": {"enum": ["host", "guest"]},
+        "firmware": {"enum": ["bios", "uefi", "unknown"]},
+        "kernel": {"type": "string", "minLength": 1}
+      },
+      "oneOf": [
+        {"properties": {"kind": {"const": "host"}, "role": {"const": "host"}}, "required": ["kind", "role"]},
+        {"properties": {"kind": {"const": "qemu"}, "role": {"const": "guest"}}, "required": ["kind", "role"]},
+        {"properties": {"kind": {"const": "vm"}, "role": {"const": "guest"}}, "required": ["kind", "role"]},
+        {"properties": {"kind": {"const": "container"}, "role": {"const": "guest"}}, "required": ["kind", "role"]},
+        {"properties": {"kind": {"const": "bare-metal"}, "role": {"const": "host"}}, "required": ["kind", "role"]}
+      ]
+    },
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cpu", "pci_devices", "usb_devices", "dmi", "serials_redacted", "mac_addresses_redacted"],
+      "properties": {
+        "cpu": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["vendor", "model", "family", "model_number", "stepping", "microcode", "flags", "logical_cpus"],
+          "properties": {
+            "vendor": {"type": ["string", "null"]},
+            "model": {"type": ["string", "null"]},
+            "family": {"type": ["string", "null"]},
+            "model_number": {"type": ["string", "null"]},
+            "stepping": {"type": ["string", "null"]},
+            "microcode": {"type": ["string", "null"]},
+            "flags": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+            "logical_cpus": {"type": ["integer", "null"], "minimum": 1}
+          }
+        },
+        "pci_devices": {"type": "array", "items": {"$ref": "#/$defs/bus_device"}},
+        "usb_devices": {"type": "array", "items": {"$ref": "#/$defs/bus_device"}},
+        "dmi": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sys_vendor", "product_name", "board_name", "bios_vendor", "bios_version", "bios_date", "chassis_type"],
+          "properties": {
+            "sys_vendor": {"type": ["string", "null"]},
+            "product_name": {"type": ["string", "null"]},
+            "board_name": {"type": ["string", "null"]},
+            "bios_vendor": {"type": ["string", "null"]},
+            "bios_version": {"type": ["string", "null"]},
+            "bios_date": {"type": ["string", "null"]},
+            "chassis_type": {"type": ["string", "null"]}
+          }
+        },
+        "serials_redacted": {"const": true},
+        "mac_addresses_redacted": {"const": true}
+      }
+    },
+    "tests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "status", "duration_ms", "evidence"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$"},
+          "status": {"enum": ["PASS", "FAIL", "WARN", "SKIP", "UNSUPPORTED", "ERROR"]},
+          "duration_ms": {"type": "integer", "minimum": 0},
+          "message": {"type": "string"},
+          "evidence": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pass", "fail", "warn", "skip", "unsupported", "error"],
+      "properties": {
+        "pass": {"type": "integer", "minimum": 0},
+        "fail": {"type": "integer", "minimum": 0},
+        "warn": {"type": "integer", "minimum": 0},
+        "skip": {"type": "integer", "minimum": 0},
+        "unsupported": {"type": "integer", "minimum": 0},
+        "error": {"type": "integer", "minimum": 0}
+      }
+    }
+  },
+  "$defs": {
+    "bus_device": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "vendor_id", "device_id", "class", "driver", "manufacturer", "product", "interfaces"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "vendor_id": {"type": ["string", "null"], "pattern": "^[0-9a-f]{1,8}$"},
+        "device_id": {"type": ["string", "null"], "pattern": "^[0-9a-f]{1,8}$"},
+        "class": {"type": ["string", "null"], "pattern": "^[0-9a-f]{1,8}$"},
+        "driver": {"type": ["string", "null"]},
+        "manufacturer": {"type": ["string", "null"]},
+        "product": {"type": ["string", "null"]},
+        "interfaces": {"type": "array", "items": {"$ref": "#/$defs/bus_interface"}}
+      }
+    },
+    "bus_interface": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "class", "driver"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "class": {"type": ["string", "null"], "pattern": "^[0-9a-f]{1,8}$"},
+        "driver": {"type": ["string", "null"]}
+      }
+    }
+  }
+}

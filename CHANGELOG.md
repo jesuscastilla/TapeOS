@@ -4,6 +4,21 @@ Todas las modificaciones notables de este proyecto se documentarán en este arch
 El historial completo de la v1 (ChromeOS/Brunch/openFyde, hasta v1.0.0-alpha.56) permanece
 en Git bajo los tags `v1.0.0-alpha.*`.
 
+## [2.5.0-alpha.2] — 30-12-2026
+
+### HVL-1: runner e inventario inicial de hardware
+
+- Añadidos un runner Python con suite `inventory` allowlisted, inventario CPU/PCI/USB/DMI y reporte JSON validado con esquema versionado.
+- Los campos de serial y UUID no se recopilan; direcciones MAC y UUID que aparezcan en textos descriptivos se redactan. Los estados de fuentes ausentes se conservan como `WARN` o `ERROR`, sin afirmar compatibilidad funcional.
+- Añadidas fixtures y pruebas unitarias para inventario incompleto, privacidad, coherencia de contadores y rechazo de suites no permitidas; CI ejecuta estas pruebas en PRs y en `main` (`.github/workflows/ci.yml`).
+
+### Revisión independiente de seguridad y robustez (auditoría DeepSeek/Gemini)
+
+- Distinción explícita de fuentes: ausente/ilegible -> `ERROR`, ruta ausente bajo `/sys` montado o 0 dispositivos -> `WARN`, CPU no x86_64 -> `UNSUPPORTED`; nodos de dispositivo sin `vendor`/`device` se contabilizan y degradan a `WARN`.
+- `kernel` y `firmware` se leen del árbol probado (`/proc/sys/kernel/osrelease`, `/sys/firmware/efi`), nunca del host; `--role` se deriva del entorno y se rechazan combinaciones contradictorias; `timestamp_utc` se valida de verdad (patrón + fecha real con stdlib).
+- Inventario USB por interfaz (`bInterfaceClass` y drivers funcionales), `chassis_type` en DMI y normalización de IDs hex (`0x8086` -> `8086`) alineada con `catalog.json`.
+- Redacción ampliada (MAC punteadas y secuencias hex largas), `--git-commit` con SHA-1/SHA-256, validación sin dependencia obligatoria de `jsonschema` (`--no-validate`) y dependencias de CI fijadas por hash SHA-256 (PEP 668).
+
 ## [2.5.0-alpha.1] — 06-12-2026
 
 ### Fase 0 de la linea v2.5: reescritura de la documentacion, integridad de artefactos y version unica

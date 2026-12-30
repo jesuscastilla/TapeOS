@@ -13,7 +13,7 @@
 [![License: GPL v3](https://img.shields.io/badge/License-GPL_v3-blue.svg)](LICENSE)
 [![Free: sin Google](https://img.shields.io/badge/Free-Sin%20Google-brightgreen.svg)]()
 [![Full: con Google (NVK/RADV/Arc)](https://img.shields.io/badge/Full-Con%20Google%20(NVK%2FRADV%2FArc)-blueviolet.svg)]()
-[![Estado: v2.5.0-alpha.1](https://img.shields.io/badge/Estado-v2.5.0--alpha.1-orange.svg)]()
+[![Estado: v2.5.0-alpha.2](https://img.shields.io/badge/Estado-v2.5.0--alpha.2-orange.svg)]()
 
 [Êttao](#êttao-del-proyêtto) ·
 [Biçion Henerâh](#biçión-henerâh) ·
@@ -112,7 +112,7 @@ TapeOS eboluçiona açia una **arquitêttura en cuatro capâ ortogonalê** con *
   CPU / BIOS-UEFI     + options=perfil1,perfil2   (sin modificar)   (GRUB+kernel+init)  (MBR o GPT/UEFI)
 ```
 
-1. **Análiçî de ardware**: el îttaladôh îppêççiona lô IDs PÇI/ÛBB, flags de CPU (`sçe4_2`, `âxx2`), fabricante/xaçî DMI y firmware (BIOS MBR o UEFI x64), contrâttándolô contra [`framework/base/profiles/catalog.json`](framework/base/profiles/catalog.json) y er catálogo de baçê y recoberiê [`framework/baçê/catalog.json`](framework/baçê/catalog.json).
+1. **Análiçî de ardware**: el îttaladôh îppêççiona lô IDs PÇI/ÛBB, flags de CPU (`sçe4_2`, `âxx2`), fabricante/xaçî DMI y firmware (BIOS MBR o UEFI x64), contrâttándolô contra [`framework/base/profiles/catalog.json`](framework/base/profiles/catalog.json) y er catálogo de baçê y recoberiê [`framework/assemble/bases/catalog.json`](framework/assemble/bases/catalog.json).
 2. **Çelêççión de ediçión, recobery y perfilê**: êccohe la ediçión adecuá (`free` o `full`), recomienda el recobery ofiçiâh mâh êttable pa el equipo (**`moonstone` R6** por defêtto en çobremeça y GPU dedicá, o `ruby`/`lapis`/`mica`/`quartz` çegún fabricante) — o **Bliss OS 16/Zenith FOSS** en `free` — y côttruye la lîtta êççâtta de perfilê entre lô **67 scrîtts dîpponiblê** en `framework/base/profiles/`.
 3. **Dêccarga automática murti-çerbidôh**: er propio îttaladôh conçurta en bibo y dêccarga de forma berificá (SHA-256 / SHA-1 / MD5 con reanudaçión HHTTP Range) la imahen baçe limpia dêdde **Google (`dl.google.com`)**, **cros.tech**, **FydeOS / openFyde (`fydeos.io` / GitHub)** o **Android-x86 / Bliss OS FOSS (`sourceforge.net` / OSDN)** çin arterâl-la.
 4. **Côttrûççión der Framework e inyêççión Late-Binding**: el îttaladôh êttrae en fluho er çîttema de la imahen dêccargá (`super.img`, `rootfs.img` de `ROOT-A` o `system.efs`/`.sfs` + `ramdisk.img`) y côttruye ençima er Framework completo de TapeOS (GRUB duâh MBR+UEFI, kernel `6.18.21-tapeos-*` con `stage0` embebío, árbô de módulô, firmware, drivers Vulkan y `options=...` / `PROFILES="..."`), henerando dirêttamente er pendrive arrancable o un arxibo `.img` çin neçeçitâh WSL ni Docker.
@@ -202,11 +202,12 @@ TapeOS/
   docs/                        # arquitectura, compatibilidad, instalación, plataforma Free, inventario de módulos
     assets/                    # logotipos, banner, splash y recursos gráficos limpios
   framework/
-    bases/                     # catalog.json (Bliss OS 16/Zenith FOSS + 5 recoveries oficiales: moonstone, ruby, lapis, mica, quartz)
-    editions/                  # manifiestos, listas de módulos y plantillas GRUB (free y full)
+    base/
+      profiles/                # catalog.json + 67 scripts modulares (cpu, gpu, wifi, bt, net, storage, audio, input, platform)
+      runtime/                 # stage0_init.sh, load_profiles.sh, hwdetect.sh, hook.sh, optimize.sh, audio/, display/ y overlays RRO
+    flavors/                   # ediciones free y full: manifiestos, listas de módulos y plantillas GRUB
     kernel/                    # configurador Kconfig de las 2 ediciones, parches GPL y constructor stage0
-    profiles/                  # catalog.json + 67 scripts modulares (cpu, gpu, wifi, bt, net, storage, audio, input, platform)
-    runtime/                   # stage0_init.sh, load_profiles.sh, hwdetect.sh, hook.sh, optimize.sh, audio/, display/ y overlays RRO
+    assemble/                  # render_boot_config.py, make_tapeos_image.sh y bases/catalog.json (Bliss OS 16/Zenith FOSS + 5 recoveries oficiales)
   tools/                       # fetch_base.py, make_tapeos_image.sh, detect_hardware.sh, test_profiles.sh, build_brand_assets.py, build_c_daemons.sh, epa-translate.py, validate_repo.py, refresh_edition_meta.py, gen_module_report.py, check_aosp_prereqs.sh, setup_wsl_aosp.sh y constructores NVK/RADV/minigbm/RRO
   version.json                 # fuente unica de version
   README.md                    # documentación principal en andalûh (EPA)
