@@ -1,6 +1,6 @@
 # TapeOS Hardware Validation Lab (HVL)
 
-> Estado: especificación de implementación. No implica que las pruebas estén implementadas ni que un dispositivo esté certificado.
+> Estado: HVL-1 implementado en `tests/hardware/`. No implica que las pruebas QEMU/bare-metal estén implementadas ni que un dispositivo esté certificado.
 
 ## 1. Objetivo
 
@@ -149,7 +149,7 @@ Certificar modelo y revisión exactos, no familias completas. La GTX 970 del man
 ## 10. Fases y aceptación
 
 ### HVL-1 — Runner, schema e inventario
-CLI, JSON Schema, CPU/PCI/USB/DMI, fixtures y tests. Aceptación: informe válido reproducible y unit tests verdes.
+Implementado: CLI Python con suite `inventory` allowlisted, JSON Schema Draft 2020-12, inventario CPU/PCI/USB/DMI, fixtures anonimizadas y pruebas unitarias. Comando de pruebas: `python3 -m unittest discover -s tests/hardware -p 'test_*.py' -v`. Solo valida inventario; no prueba binding de drivers ni funcionalidad de dispositivos.
 
 ### HVL-2 — Perfiles y drivers
 Consumir catalog.json, comprobar selección/fases/módulos y hardware desconocido. Aceptación: cobertura representativa sin falsos PASS.

@@ -1,0 +1,8 @@
+processor : 0
+vendor_id : GenuineIntel
+cpu family : 6
+model : 170
+model name : Example CPU 1000
+stepping : 1
+microcode : 0x12345678
+flags : sse4_2 aes

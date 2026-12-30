@@ -6,6 +6,12 @@ en Git bajo los tags `v1.0.0-alpha.*`.
 
 ## [2.5.0-alpha.1] — 06-12-2026
 
+### HVL-1: runner e inventario inicial de hardware
+
+- Añadidos un runner Python con suite `inventory` allowlisted, inventario CPU/PCI/USB/DMI y reporte JSON validado con esquema versionado.
+- Los campos de serial y UUID no se recopilan; direcciones MAC y UUID que aparezcan en textos descriptivos se redactan. Los estados de fuentes ausentes se conservan como `WARN` o `ERROR`, sin afirmar compatibilidad funcional.
+- Añadidas fixtures y pruebas unitarias para inventario incompleto, privacidad, coherencia de contadores y rechazo de suites no permitidas; CI ejecuta estas pruebas.
+
 ### Fase 0 de la linea v2.5: reescritura de la documentacion, integridad de artefactos y version unica
 
 - **Documentacion reescrita por completo para la nueva arquitectura hibrida**: `README.es.md` (maestro) y `README.md` (EPA) actualizados con el modelo hibrido (**TapeOS Free** hacia AOSP + Android-Generic, **TapeOS Completa** sobre GoogleBook OS), la arquitectura en cuatro capas ortogonales, el contrato comun de artefactos y la numeracion `v2.5 -> v2.6 -> v3.0`; `docs/ARQUITECTURA.md` reescrito, `docs/COMPATIBILIDAD.md` y `docs/INSTALACION_WINDOWS.md` actualizados, y nuevo `docs/PLATAFORMA_FREE.md` con el entorno WSL2, el presupuesto de espacio y los criterios de aborto.
