@@ -22,6 +22,7 @@ work/
 *.exe
 *.tmp
 *.log
+hvl-report*.json
 framework/flavors/*/BOOTX64.EFI
 framework/flavors/*/stage0.cpio
 framework/flavors/*/kernel.config
@@ -88,8 +89,6 @@ REGLAS_*.md
 reglas.md
 RULES.md
 rules.md
-AGENTS.md
-agents.md
 CLAUDE.md
 claude.md
 GEMINI.md

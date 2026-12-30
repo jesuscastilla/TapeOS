@@ -5,7 +5,7 @@ Aplican a DeepSeek, Gemini, ChatGPT/Codex y cualquier agente que contribuya al r
 ## 1. Autoridad y fuentes de verdad
 
 - El mantenedor humano decide prioridades, alcance, arquitectura y aceptación.
-- Leer primero `README.md`, `docs/ARQUITECTURA.md`, `docs/COMPATIBILIDAD.md` y la especificación de la tarea.
+- Leer primero `README.es.md` (maestro; `README.md` es la variante EPA), `docs/ARQUITECTURA.md`, `docs/COMPATIBILIDAD.md` y la especificación de la tarea.
 - Para perfiles, `framework/base/profiles/catalog.json` es la fuente de verdad. No duplicar reglas.
 - Para versiones, respetar `version.json` y el mecanismo de generación/validación existente.
 - Para ensamblado, inspeccionar `framework/assemble/`; no inventar nombres, formatos ni opciones CLI.

@@ -32,7 +32,7 @@ function Find-TapeOSProjectRoot {
 
 $RepoRoot = Find-TapeOSProjectRoot -StartDir $Here
 $ModuleDir = Join-Path $Here "modules"
-$Script:Version = "2.5.0-alpha.1"
+$Script:Version = "2.5.0-alpha.2"
 $__versionCandidates = @((Join-Path $RepoRoot "version.json"))
 if ($Global:TapeOSEmbeddedAssetsDir) { $__versionCandidates += (Join-Path $Global:TapeOSEmbeddedAssetsDir "version.json") }
 foreach ($__versionFile in $__versionCandidates) {

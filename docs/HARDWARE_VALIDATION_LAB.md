@@ -76,13 +76,28 @@ Ejemplo orientativo:
 {
   "schema_version": 1,
   "project": "TapeOS",
-  "tapeos_version": "2.6.0-dev",
-  "git_commit": "COMMIT_SHA",
+  "tapeos_version": "2.5.0-alpha.2",
+  "git_commit": "0123456789abcdef0123456789abcdef01234567",
   "edition": "free",
-  "environment": {"kind": "qemu", "firmware": "uefi", "kernel": "KERNEL_RELEASE"},
-  "device": {"cpu": "CPU_MODEL", "pci_devices": ["10de:XXXX"], "serials_redacted": true},
-  "tests": [{"id": "inventory.pci", "status": "PASS", "duration_ms": 120, "evidence": ["logs/pci.txt"]}],
-  "summary": {"pass": 1, "fail": 0, "warn": 0, "skip": 0, "unsupported": 0, "error": 0}
+  "suite": "inventory",
+  "timestamp_utc": "2026-12-30T12:00:00Z",
+  "duration_ms": 25,
+  "environment": {"kind": "qemu", "role": "guest", "firmware": "uefi", "kernel": "6.18.21-tapeos-free"},
+  "device": {
+    "cpu": {"vendor": "GenuineIntel", "model": "CPU_MODEL", "family": "6", "model_number": "170", "stepping": "1", "microcode": "0x12345678", "flags": ["sse4_2"], "logical_cpus": 8},
+    "pci_devices": [{"id": "0000:00:02.0", "vendor_id": "8086", "device_id": "1234", "class": "030000", "driver": "i915", "manufacturer": null, "product": null, "interfaces": []}],
+    "usb_devices": [{"id": "1-1", "vendor_id": "1234", "device_id": "5678", "class": "00", "driver": null, "manufacturer": "Vendor", "product": "Device", "interfaces": [{"id": "1-1:1.0", "class": "03", "driver": "usbhid"}]}],
+    "dmi": {"sys_vendor": "QEMU", "product_name": "Standard PC (Q35)", "board_name": "Q35", "bios_vendor": "SeaBIOS", "bios_version": "1.0", "bios_date": "01/01/2026", "chassis_type": "3"},
+    "serials_redacted": true,
+    "mac_addresses_redacted": true
+  },
+  "tests": [
+    {"id": "inventory.cpu", "status": "PASS", "duration_ms": 3, "message": "CPU data collected", "evidence": ["proc/cpuinfo"]},
+    {"id": "inventory.pci", "status": "PASS", "duration_ms": 5, "message": "Collected 1 device(s)", "evidence": ["sys/bus/pci/devices"]},
+    {"id": "inventory.usb", "status": "PASS", "duration_ms": 4, "message": "Collected 1 device(s)", "evidence": ["sys/bus/usb/devices"]},
+    {"id": "inventory.dmi", "status": "PASS", "duration_ms": 2, "message": "Available DMI fields collected", "evidence": ["sys/class/dmi/id"]}
+  ],
+  "summary": {"pass": 4, "fail": 0, "warn": 0, "skip": 0, "unsupported": 0, "error": 0}
 }
 ```
 
@@ -149,7 +164,7 @@ Certificar modelo y revisión exactos, no familias completas. La GTX 970 del man
 ## 10. Fases y aceptación
 
 ### HVL-1 — Runner, schema e inventario
-Implementado: CLI Python con suite `inventory` allowlisted, JSON Schema Draft 2020-12, inventario CPU/PCI/USB/DMI, fixtures anonimizadas y pruebas unitarias. Comando de pruebas: `python3 -m unittest discover -s tests/hardware -p 'test_*.py' -v`. Solo valida inventario; no prueba binding de drivers ni funcionalidad de dispositivos.
+Implementado: CLI Python con suite `inventory` allowlisted, JSON Schema Draft 2020-12, inventario CPU/PCI/USB/DMI, fixtures anonimizadas y pruebas unitarias. Comando de pruebas: `python3 -m unittest discover -s tests/hardware -p 'test_*.py' -v`. CI en PRs y `main` (`.github/workflows/ci.yml`). Distingue `ERROR` (fuente ausente/ilegible), `WARN` (0 dispositivos, ruta ausente bajo `/sys` montado, nodos descartados), `UNSUPPORTED` (CPU no x86_64) y `PASS` (datos recolectados). Solo valida inventario; no prueba binding de drivers ni funcionalidad de dispositivos.
 
 ### HVL-2 — Perfiles y drivers
 Consumir catalog.json, comprobar selección/fases/módulos y hardware desconocido. Aceptación: cobertura representativa sin falsos PASS.

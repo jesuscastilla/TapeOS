@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import argparse
 import json
-from collections import Counter
-from pathlib import Path
 import sys
+from collections import Counter
+from datetime import datetime
+from pathlib import Path
 from typing import Any
-
-from jsonschema import Draft202012Validator, FormatChecker
 
 
 STATUS_KEYS = {
@@ -23,15 +22,31 @@ STATUS_KEYS = {
 DEFAULT_SCHEMA = Path(__file__).resolve().parent / "schemas/hardware-report.schema.json"
 
 
+def _validator(schema: dict[str, Any]):
+    """Construye el validador JSON Schema 2020-12 con import diferido de jsonschema."""
+    try:
+        from jsonschema import Draft202012Validator
+        from jsonschema.exceptions import SchemaError
+    except ImportError as error:
+        raise ValueError(
+            "jsonschema no esta instalado; instala tests/hardware/requirements.txt "
+            "o ejecuta el runner con --no-validate"
+        ) from error
+    try:
+        return Draft202012Validator(schema)
+    except SchemaError as error:
+        raise ValueError(f"JSON Schema invalido: {error.message}") from error
+
+
 def make_summary(tests: list[dict[str, Any]]) -> dict[str, int]:
     counts = Counter(test["status"] for test in tests)
     return {key: counts[status] for status, key in STATUS_KEYS.items()}
 
 
 def validate_report(report: dict[str, Any], schema_path: str | Path = DEFAULT_SCHEMA) -> None:
-    """Raise ValueError for schema errors or mismatched status counters."""
+    """Lanza ValueError si el informe no cumple el schema, la fecha o los contadores."""
     schema = json.loads(Path(schema_path).read_text(encoding="utf-8"))
-    validator = Draft202012Validator(schema, format_checker=FormatChecker())
+    validator = _validator(schema)
     errors = sorted(validator.iter_errors(report), key=lambda error: (list(error.absolute_path), error.message))
     if errors:
         details = "; ".join(
@@ -39,6 +54,11 @@ def validate_report(report: dict[str, Any], schema_path: str | Path = DEFAULT_SC
             for error in errors
         )
         raise ValueError(f"HVL report does not match JSON Schema: {details}")
+    timestamp = report.get("timestamp_utc")
+    try:
+        datetime.fromisoformat(str(timestamp).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        raise ValueError(f"HVL report timestamp_utc no es una fecha valida: {timestamp!r}")
     expected = make_summary(report["tests"])
     if report["summary"] != expected:
         raise ValueError(f"HVL report summary does not match test results: expected {expected}")
