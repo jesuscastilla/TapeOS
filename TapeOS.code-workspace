@@ -1,0 +1,23 @@
+{
+	"folders": [
+		{
+			"path": "."
+		}
+	],
+	"settings": {
+		"chat.agent.sandbox.network.allowLocalNetwork": true,
+		"chat.agentsControl.enabled": "badge",
+		"chat.editing.explainChanges.enabled": true,
+		"chat.restoreLastPanelSession": true,
+		"chat.viewProgressBadge.enabled": true,
+		"chat.viewSessions.openChatIn": "chatArea",
+		"chat.tools.compressOutput.enabled": true,
+		"chat.agentFilesLocations": {
+			"REGLAS.md": true
+		},
+		"chat.instructionsFilesLocations": {
+			"REGLAS.md": true
+		},
+		"chat.useNestedAgentsMdFiles": true
+	}
+}
