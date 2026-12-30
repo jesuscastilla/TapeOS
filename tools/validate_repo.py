@@ -280,10 +280,17 @@ def check_git_ignore():
     if not git:
         warn("git no disponible; omitidas comprobaciones de versionado")
         return
+    tracked_files = []
     for tracked in (".vscode/settings.json", "CONTEXT.md", "REGLAS.md"):
         result = subprocess.run([git, "-C", str(ROOT), "ls-files", "--error-unmatch", tracked],
-                                capture_output=True)
+                                capture_output=True, text=True)
         if result.returncode == 0:
+            tracked_files.append(tracked)
+        elif result.returncode != 1:
+            bad(f"no se pudo comprobar el estado Git de {tracked}: {result.stderr.strip()}")
+            return
+    if tracked_files:
+        for tracked in tracked_files:
             bad(f"{tracked} esta versionado en Git y no deberia")
     else:
         good("archivos privados/IDE no versionados")

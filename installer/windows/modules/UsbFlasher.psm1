@@ -157,9 +157,14 @@ function Start-TapeOSUsbFlash {
         try {
             Set-Content -Path $dpScript -Value ("select disk $DiskNum`r`nclean") -Encoding ASCII
             $dpOut = (& diskpart.exe /s $dpScript 2>&1 | Out-String)
-            Write-Verbose ("diskpart clean: " + ($dpOut.Trim() -replace "`r`n", "; "))
+            $dpExitCode = $LASTEXITCODE
+            Write-Verbose ("diskpart clean (exit=$dpExitCode): " + ($dpOut.Trim() -replace "`r`n", "; "))
+            if ($dpExitCode -ne 0 -or
+                $dpOut -match '(?im)^\s*(error|virtual disk service error|diskpart has encountered|error del servicio de disco virtual)') {
+                throw "DiskPart no pudo limpiar el disco $DiskNum (codigo $dpExitCode): $($dpOut.Trim())"
+            }
         } catch {
-            Write-Warning "diskpart no disponible: $_"
+            throw "No se pudo preparar de forma segura el disco $DiskNum. Se cancela el flasheo: $_"
         } finally {
             Remove-Item -LiteralPath $dpScript -Force -ErrorAction SilentlyContinue
         }
@@ -223,7 +228,11 @@ function Start-TapeOSUsbFlash {
                 }
             }
 
-            $null = [TapeOSWin32.NativeMethods]::FlushFileBuffers($hFile)
+            $flushed = [TapeOSWin32.NativeMethods]::FlushFileBuffers($hFile)
+            if (-not $flushed) {
+                $flushError = [System.Runtime.InteropServices.Marshal]::GetLastWin32Error()
+                throw "FlushFileBuffers fallo (error Win32 $flushError). No se puede confirmar la escritura."
+            }
             $stopwatch.Stop()
             $done = $true
             Write-Host "[TapeOS] Grabacion finalizada en $([math]::Round($stopwatch.Elapsed.TotalSeconds, 1)) segundos." -ForegroundColor Green

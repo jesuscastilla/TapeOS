@@ -146,6 +146,13 @@ copy_and_verify_payloads() {
     _src_sz=$(stat -c %s "$_f" 2>/dev/null || wc -c < "$_f" | tr -d ' ')
     _dst_sz=$(stat -c %s "$_dst_t/$_rel" 2>/dev/null || echo -1)
     [ "$_src_sz" = "$_dst_sz" ] || die "verify failed for $_rel ($_src_sz vs $_dst_sz)"
+    if command -v sha256sum >/dev/null 2>&1; then
+      _src_hash=$(sha256sum "$_f" | awk '{print $1}')
+      _dst_hash=$(sha256sum "$_dst_t/$_rel" | awk '{print $1}')
+      [ -n "$_src_hash" ] && [ "$_src_hash" = "$_dst_hash" ] || die "SHA-256 verify failed for $_rel"
+    else
+      die "sha256sum unavailable; refusing unverified copy of $_rel"
+    fi
   done
 
   chmod 0755 "$(dirname "$_dst_t")" "$_dst_t" 2>/dev/null || true
